@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\Domain\BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\..\Application\BuildingBlocks.Application.csproj" />
+    <ProjectReference Include="..\..\Testing\BuildingBlocks.Testing.csproj" />
+    <ProjectReference Include="..\..\Messaging\BuildingBlocks.Messaging.csproj" />
+    <ProjectReference Include="..\..\Tenancy\BuildingBlocks.Tenancy.csproj" />
+    <ProjectReference Include="..\..\Web\BuildingBlocks.Web.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

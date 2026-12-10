@@ -1,0 +1,22 @@
+using BuildingBlocks.Tenancy;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Evaluation.Infrastructure.Persistence;
+
+/// <summary>Utilisée uniquement par dotnet ef pour générer les migrations.</summary>
+internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<EvaluationDbContext>
+{
+    public EvaluationDbContext CreateDbContext(string[] args)
+    {
+        var options = new DbContextOptionsBuilder<EvaluationDbContext>()
+            .UseNpgsql("Host=localhost;Database=evaluation_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .Options;
+        return new EvaluationDbContext(options, new NoTenant());
+    }
+
+    private sealed class NoTenant : ITenantContext
+    {
+        public Guid? TenantId => null;
+    }
+}

@@ -1,0 +1,87 @@
+name: identite
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "services/identite/**"
+      - "building-blocks/**"
+      - ".github/workflows/identite.yml"
+  pull_request:
+    paths:
+      - "services/identite/**"
+      - "building-blocks/**"
+      - ".github/workflows/identite.yml"
+
+env:
+  SERVICE: identite
+  REGISTRY: ${{ vars.CONTAINER_REGISTRY || 'ghcr.io' }}
+  IMAGE: ${{ vars.CONTAINER_REGISTRY || 'ghcr.io' }}/${{ github.repository_owner }}/ecole-identite
+  DOTNET_NOLOGO: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore services/identite/Identite.slnf
+      - name: Build
+        run: dotnet build services/identite/Identite.slnf --no-restore -c Release
+      # Tests unitaires, d'architecture et d'intégration (Testcontainers : Docker est disponible sur ubuntu-latest).
+      - name: Test
+        run: dotnet test services/identite/Identite.slnf --no-build -c Release --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-identite
+          path: TestResults
+
+  image:
+    needs: build-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ vars.CONTAINER_REGISTRY_USER || github.actor }}
+          password: ${{ secrets.CONTAINER_REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/identite/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+  deploy:
+    needs: image
+    # Désactivé par défaut : passer la variable de dépôt DEPLOY_ENABLED à true.
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: azure/k8s-set-context@v4
+        with:
+          method: kubeconfig
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - name: Helm upgrade
+        run: >
+          helm upgrade --install ecole-identite deploy/helm/ecole-service
+          --namespace ecole --create-namespace
+          --set service.slug=identite
+          --set image.repository=${{ env.IMAGE }}
+          --set image.tag=${{ github.sha }}
+          --set existingSecret=ecole-identite-secrets
+          --wait

@@ -1,0 +1,46 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Domain.Results;
+using BuildingBlocks.Domain;
+using Finance.Application.Abstractions;
+using Finance.Application.Echanges;
+using Finance.Domain.Encaissement;
+using Finance.Domain.Facturation;
+
+namespace Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
+
+internal sealed class InitierPaiementMobileMoneyHandler(
+    IEcheancierRepository echeanciers,
+    IPaiementRepository paiements,
+    IPasserelleMobileMoney passerelle,
+    TimeProvider temps) : ICommandHandler<InitierPaiementMobileMoneyCommand, Result<Guid>>
+{
+    public async Task<Result<Guid>> Handle(InitierPaiementMobileMoneyCommand request, CancellationToken cancellationToken)
+    {
+        var echeancier = await echeanciers.GetAsync(new EcheancierId(request.EcheancierId), cancellationToken);
+        if (echeancier is null)
+        {
+            return FinanceErrors.EcheancierIntrouvable;
+        }
+
+        var numero = NumeroMobileMoney.Depuis(request.NumeroPayeur);
+        if (numero.IsFailure)
+        {
+            return numero.Error;
+        }
+
+        var montant = Money.FromXof(request.Montant);
+        var paiement = Paiement.InitierMobileMoney(new EcoleId(echeancier.TenantId), echeancier.Eleve, echeancier.Id, montant, request.Operateur.VersDomaine(), numero.Value, temps);
+        if (paiement.IsFailure)
+        {
+            return paiement.Error;
+        }
+
+        if (!await passerelle.DemanderPaiementAsync(paiement.Value.Id, request.Operateur.VersDomaine(), numero.Value, montant, cancellationToken))
+        {
+            return FinanceErrors.PasserelleIndisponible;
+        }
+
+        paiements.Add(paiement.Value);
+        return paiement.Value.Id.Value;
+    }
+}

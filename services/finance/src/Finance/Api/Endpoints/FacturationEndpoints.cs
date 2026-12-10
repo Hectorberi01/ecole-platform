@@ -1,0 +1,25 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Web.Api;
+using Finance.Application.Facturation.Commands.AccorderReduction;
+using Finance.Application.Facturation.Queries.ImpayesParClasse;
+using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+
+namespace Finance.Api.Endpoints;
+
+internal static class FacturationEndpoints
+{
+    public static void MapFacturationEndpoints(this RouteGroupBuilder api)
+    {
+        var facturation = api.SousDomaine("Facturation");
+
+        facturation.MapPost("/echeanciers/{id:guid}/reductions", (Guid id, ReductionRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new AccorderReductionCommand(id, body.Type, body.Montant, body.Motif), ct).SansContenu())
+            .Pour<AccorderReductionCommand>();
+
+        facturation.MapGet("/eleves/{eleveId:guid}/solde", (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new ObtenirSoldeEleveQuery(eleveId), ct).Ok())
+            .Pour<ObtenirSoldeEleveQuery>();
+
+        facturation.MapGet("/impayes", (Guid? classeId, ISender sender, CancellationToken ct) => sender.Send(new ImpayesParClasseQuery(classeId), ct).Ok())
+            .Pour<ImpayesParClasseQuery>();
+    }
+}

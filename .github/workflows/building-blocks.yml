@@ -1,0 +1,28 @@
+name: building-blocks
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "building-blocks/**", "templates/**", "tests/**", "Directory.*.props", "global.json", ".github/workflows/building-blocks.yml" ]
+  pull_request:
+    paths: [ "building-blocks/**", "templates/**", "tests/**", "Directory.*.props", "global.json", ".github/workflows/building-blocks.yml" ]
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: dotnet build building-blocks/tests/UnitTests -c Release
+      - run: dotnet build building-blocks/tests/IntegrationTests -c Release
+      - run: dotnet test building-blocks/tests/UnitTests --no-build -c Release
+      - run: dotnet test building-blocks/tests/IntegrationTests --no-build -c Release
+      - name: Parcours témoin de bout en bout (Scolarite -> Kafka -> Finance)
+        run: dotnet test tests/Ecole.EndToEnd.Tests -c Release
+      - name: Modèle de service (dotnet new ecole-service)
+        run: |
+          dotnet new install ./templates/ecole-service
+          dotnet new ecole-service -n Essai -o services/essai
+          dotnet test services/essai/tests/Essai.Tests -c Release

@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "../../EcolePlatform.sln",
+    "projects": [
+      "services/scolarite/src/Scolarite/Scolarite.csproj",
+      "services/scolarite/src/Contracts/Scolarite.Contracts.csproj",
+      "services/scolarite/tests/Scolarite.Tests/Scolarite.Tests.csproj"
+    ]
+  }
+}

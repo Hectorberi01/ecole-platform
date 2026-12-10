@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Adaptateurs techniques communs : stockage objet (MinIO), PDF (QuestPDF), Redis, tâches planifiées (Quartz). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Persistence\BuildingBlocks.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Minio" />
+    <PackageReference Include="QuestPDF" />
+    <PackageReference Include="Quartz.Extensions.Hosting" />
+    <PackageReference Include="StackExchange.Redis" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

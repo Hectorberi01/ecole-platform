@@ -1,0 +1,27 @@
+<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>ecole-apphost</UserSecretsId>
+    <!-- Bundle de la CLI Aspire non utilisé : lancement par dotnet run. -->
+    <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.PostgreSQL" />
+    <PackageReference Include="Aspire.Hosting.Kafka" />
+    <PackageReference Include="Aspire.Hosting.Redis" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\services\identite\src\Identite\Identite.csproj" />
+    <ProjectReference Include="..\..\services\plateforme\src\Plateforme\Plateforme.csproj" />
+    <ProjectReference Include="..\..\services\scolarite\src\Scolarite\Scolarite.csproj" />
+    <ProjectReference Include="..\..\services\evaluation\src\Evaluation\Evaluation.csproj" />
+    <ProjectReference Include="..\..\services\vie-scolaire\src\VieScolaire\VieScolaire.csproj" />
+    <ProjectReference Include="..\..\services\finance\src\Finance\Finance.csproj" />
+    <ProjectReference Include="..\..\services\rh\src\Rh\Rh.csproj" />
+    <ProjectReference Include="..\..\services\communication\src\Communication\Communication.csproj" />
+    <ProjectReference Include="..\..\services\reporting\src\Reporting\Reporting.csproj" />
+    <ProjectReference Include="..\..\services\administratif\src\Administratif\Administratif.csproj" />
+    <ProjectReference Include="..\..\gateway\Ecole.Gateway\Ecole.Gateway.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Événements publiés par le service : AUCUNE dépendance, consommés par les autres services. -->
+</Project>

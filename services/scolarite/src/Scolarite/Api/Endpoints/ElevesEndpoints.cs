@@ -1,0 +1,46 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Web.Api;
+using Scolarite.Application.Eleves.Commands.CreerEleve;
+using Scolarite.Application.Eleves.Commands.ImporterEleves;
+using Scolarite.Application.Eleves.Commands.RattacherTuteur;
+using Scolarite.Application.Eleves.Queries.ObtenirFicheEleve;
+using Scolarite.Application.Eleves.Queries.ObtenirRapportImport;
+using Scolarite.Application.Eleves.Queries.RechercherEleves;
+
+namespace Scolarite.Api.Endpoints;
+
+internal static class ElevesEndpoints
+{
+    public static void MapElevesEndpoints(this RouteGroupBuilder api)
+    {
+        var eleves = api.SousDomaine("Élèves");
+
+        eleves.MapPost("/eleves", (CreerEleveCommand body, ISender sender, CancellationToken ct) =>
+                sender.Send(body, ct).Cree(eleve => $"/api/scolarite/v1/eleves/{eleve.Id}"))
+            .Pour<CreerEleveCommand>();
+
+        eleves.MapGet("/eleves", ([AsParameters] PageDemandee page, string? q, Guid? classeId, Guid? anneeScolaireId, ISender sender, CancellationToken ct) =>
+                sender.Send(new RechercherElevesQuery(page.Pagination, q, classeId, anneeScolaireId), ct).Pagine())
+            .Pour<RechercherElevesQuery>();
+
+        eleves.MapGet("/eleves/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirFicheEleveQuery(id), ct).Ok())
+            .Pour<ObtenirFicheEleveQuery>();
+
+        eleves.MapPost("/eleves/{id:guid}/tuteurs", (Guid id, TuteurRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RattacherTuteurCommand(id, body.Nom, body.Prenoms, body.Telephone, body.Lien), ct)
+                    .Cree(tuteur => $"/api/scolarite/v1/eleves/{id}/tuteurs/{tuteur}"))
+            .Pour<RattacherTuteurCommand>();
+
+        // Fichier Excel en multipart (champ "fichier") ; le rapport reste consultable sur /imports/{id}.
+        eleves.MapPost("/imports/eleves", async (IFormFile fichier, ISender sender, CancellationToken ct) =>
+                {
+                    await using var contenu = fichier.OpenReadStream();
+                    return await sender.Send(new ImporterElevesCommand(contenu), ct).Cree(rapport => $"/api/scolarite/v1/imports/{rapport.Id}");
+                })
+            .DisableAntiforgery()
+            .Pour<ImporterElevesCommand>();
+
+        eleves.MapGet("/imports/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirRapportImportQuery(id), ct).Ok())
+            .Pour<ObtenirRapportImportQuery>();
+    }
+}

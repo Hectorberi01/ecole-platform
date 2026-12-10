@@ -1,0 +1,15 @@
+using Administratif.Domain.Documents;
+
+namespace Administratif.Application.Abstractions;
+
+public interface IDocumentRepository
+{
+    void Add(Document document);
+
+    Task<Document?> GetAsync(DocumentId id, CancellationToken cancellationToken);
+
+    Task<Document?> ParNumeroAsync(string numero, CancellationToken cancellationToken);
+
+    /// <summary>Toutes écoles : vérification publique par le jeton du QR.</summary>
+    Task<Document?> ParJetonAsync(string jeton, CancellationToken cancellationToken);
+}

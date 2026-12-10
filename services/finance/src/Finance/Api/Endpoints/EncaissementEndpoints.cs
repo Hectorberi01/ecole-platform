@@ -1,0 +1,42 @@
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Web.Api;
+using Finance.Application.Encaissement.Commands.AnnulerRecu;
+using Finance.Application.Encaissement.Commands.EncaisserEspeces;
+using Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
+using Finance.Application.Encaissement.Commands.RapprocherMobileMoney;
+using Finance.Application.Encaissement.Queries.ObtenirPaiement;
+using Finance.Application.Encaissement.Queries.VerifierRecu;
+
+namespace Finance.Api.Endpoints;
+
+internal static class EncaissementEndpoints
+{
+    public static void MapEncaissementEndpoints(this RouteGroupBuilder api)
+    {
+        var encaissement = api.SousDomaine("Encaissement");
+
+        // Encaissement hors ligne rejoué : Idempotency-Key obligatoire.
+        encaissement.MapPost("/encaissements/especes", (CleIdempotence cle, EspecesRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new EncaisserEspecesCommand(cle.Valeur, body.SaisieLe, body.EcheancierId, body.Montant), ct)
+                    .Cree(recu => $"/api/finance/v1/paiements/{recu.PaiementId}"))
+            .Pour<EncaisserEspecesCommand>();
+
+        // 202 : la confirmation arrive par le webhook de l'opérateur ; suivi sur /paiements/{id}.
+        encaissement.MapPost("/paiements/mobile-money", (InitierPaiementMobileMoneyCommand body, ISender sender, CancellationToken ct) =>
+                sender.Send(body, ct).Accepte(id => $"/api/finance/v1/paiements/{id}"))
+            .Pour<InitierPaiementMobileMoneyCommand>();
+
+        encaissement.MapGet("/paiements/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirPaiementQuery(id), ct).Ok())
+            .Pour<ObtenirPaiementQuery>();
+
+        encaissement.MapPost("/recus/{numero}/annulation", (string numero, MotifRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new AnnulerRecuCommand(numero, body.Motif), ct).SansContenu())
+            .Pour<AnnulerRecuCommand>();
+
+        encaissement.MapGet("/recus/verification/{jeton}", (string jeton, ISender sender, CancellationToken ct) => sender.Send(new VerifierRecuQuery(jeton), ct).Ok())
+            .Pour<VerifierRecuQuery>();
+
+        encaissement.MapPost("/rapprochements/mobile-money", (RapprocherMobileMoneyCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).Ok())
+            .Pour<RapprocherMobileMoneyCommand>();
+    }
+}

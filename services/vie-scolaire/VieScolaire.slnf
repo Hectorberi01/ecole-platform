@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "../../EcolePlatform.sln",
+    "projects": [
+      "services/vie-scolaire/src/VieScolaire/VieScolaire.csproj",
+      "services/vie-scolaire/src/Contracts/VieScolaire.Contracts.csproj",
+      "services/vie-scolaire/tests/VieScolaire.Tests/VieScolaire.Tests.csproj"
+    ]
+  }
+}

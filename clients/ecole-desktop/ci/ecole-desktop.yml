@@ -1,0 +1,101 @@
+name: ecole-desktop
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "desktop-v*" ]
+    paths: [ "clients/ecole-desktop/**", ".github/workflows/ecole-desktop.yml" ]
+  pull_request:
+    paths: [ "clients/ecole-desktop/**", ".github/workflows/ecole-desktop.yml" ]
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/ecole-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: clients/ecole-desktop/package-lock.json
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ecole-desktop-playwright
+          path: clients/ecole-desktop/test-results
+
+  # Installateur Windows : uniquement sur un tag desktop-vX.Y.Z (ex. desktop-v0.2.0).
+  windows:
+    needs: tests
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: clients/ecole-desktop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: clients/ecole-desktop/package-lock.json
+      - run: npm ci
+      - name: Version depuis le tag
+        run: npm version "${GITHUB_REF_NAME#desktop-v}" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      # Signature : secrets WIN_CSC_LINK (certificat .pfx en base64) et WIN_CSC_KEY_PASSWORD. Sans eux, l'installateur n'est pas signé.
+      - name: Installateur NSIS
+        run: npx electron-builder --win nsis --x64 --publish never -c.publish.url="${UPDATE_URL}"
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          UPDATE_URL: ${{ vars.ECOLE_DESKTOP_UPDATE_URL || 'https://ecole.hbatechettrade.com/desktop/' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecole-desktop-windows
+          path: |
+            clients/ecole-desktop/release/*.exe
+            clients/ecole-desktop/release/*.blockmap
+            clients/ecole-desktop/release/latest.yml
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            clients/ecole-desktop/release/*.exe
+            clients/ecole-desktop/release/*.blockmap
+            clients/ecole-desktop/release/latest.yml
+
+  # Copie vers le serveur de mises à jour. Désactivé par défaut : variable de dépôt DESKTOP_DEPLOY_ENABLED à true.
+  publication:
+    needs: windows
+    if: vars.DESKTOP_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ecole-desktop-windows
+          path: release
+      - uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.UPDATE_SSH_HOST }}
+          username: ${{ secrets.UPDATE_SSH_USER }}
+          key: ${{ secrets.UPDATE_SSH_KEY }}
+          source: "release/*"
+          target: ${{ vars.UPDATE_SSH_PATH || '/srv/ecole-desktop' }}
+          strip_components: 1

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- Un seul projet par service : couches en dossiers (Domain, Application, Infrastructure, Api), règles vérifiées par les tests d'architecture. -->
+  <PropertyGroup>
+    <UserSecretsId>ecole-scolarite</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Contracts\Scolarite.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\evaluation\src\Contracts\Evaluation.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\finance\src\Contracts\Finance.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\identite\src\Contracts\Identite.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\Adapters\BuildingBlocks.Adapters.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\Persistence\BuildingBlocks.Persistence.csproj" />
+    <ProjectReference Include="..\..\..\..\building-blocks\Web\BuildingBlocks.Web.csproj" />
+    <ProjectReference Include="..\..\..\..\aspire\Ecole.ServiceDefaults\Ecole.ServiceDefaults.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

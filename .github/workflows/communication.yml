@@ -1,0 +1,87 @@
+name: communication
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "services/communication/**"
+      - "building-blocks/**"
+      - ".github/workflows/communication.yml"
+  pull_request:
+    paths:
+      - "services/communication/**"
+      - "building-blocks/**"
+      - ".github/workflows/communication.yml"
+
+env:
+  SERVICE: communication
+  REGISTRY: ${{ vars.CONTAINER_REGISTRY || 'ghcr.io' }}
+  IMAGE: ${{ vars.CONTAINER_REGISTRY || 'ghcr.io' }}/${{ github.repository_owner }}/ecole-communication
+  DOTNET_NOLOGO: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore services/communication/Communication.slnf
+      - name: Build
+        run: dotnet build services/communication/Communication.slnf --no-restore -c Release
+      # Tests unitaires, d'architecture et d'intégration (Testcontainers : Docker est disponible sur ubuntu-latest).
+      - name: Test
+        run: dotnet test services/communication/Communication.slnf --no-build -c Release --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tests-communication
+          path: TestResults
+
+  image:
+    needs: build-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ vars.CONTAINER_REGISTRY_USER || github.actor }}
+          password: ${{ secrets.CONTAINER_REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: services/communication/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+
+  deploy:
+    needs: image
+    # Désactivé par défaut : passer la variable de dépôt DEPLOY_ENABLED à true.
+    if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: azure/k8s-set-context@v4
+        with:
+          method: kubeconfig
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - name: Helm upgrade
+        run: >
+          helm upgrade --install ecole-communication deploy/helm/ecole-service
+          --namespace ecole --create-namespace
+          --set service.slug=communication
+          --set image.repository=${{ env.IMAGE }}
+          --set image.tag=${{ github.sha }}
+          --set existingSecret=ecole-communication-secrets
+          --wait

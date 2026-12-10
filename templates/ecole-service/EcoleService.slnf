@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "../../EcolePlatform.sln",
+    "projects": [
+      "services/srv-slug/src/EcoleService/EcoleService.csproj",
+      "services/srv-slug/src/Contracts/EcoleService.Contracts.csproj",
+      "services/srv-slug/tests/EcoleService.Tests/EcoleService.Tests.csproj"
+    ]
+  }
+}

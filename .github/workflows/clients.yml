@@ -1,0 +1,79 @@
+name: clients
+
+on:
+  push:
+    branches: [ main ]
+    paths: [ "clients/**", ".github/workflows/clients.yml" ]
+  pull_request:
+    paths: [ "clients/**", ".github/workflows/clients.yml" ]
+
+env:
+  FLUTTER_VERSION: "3.47.8"
+
+jobs:
+  analyse-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Génération (freezed, json_serializable, drift)
+        run: |
+          (cd packages/core/api_client && dart run build_runner build --delete-conflicting-outputs)
+          (cd packages/core/offline_sync && dart run build_runner build --delete-conflicting-outputs)
+      - run: flutter analyze
+      - name: flutter test dans chaque package
+        run: |
+          for p in ecole_app packages/core/* packages/features/*; do
+            echo "::group::$p"; (cd "$p" && flutter test); echo "::endgroup::"
+          done
+
+  windows:
+    needs: analyse-tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: clients/ecole_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build windows --release --dart-define=GATEWAY_URL=${{ vars.GATEWAY_URL || 'http://localhost:5080' }}
+      - name: Installateur MSIX
+        run: dart run msix:create --build-windows false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecole-windows-msix
+          path: clients/ecole_app/build/windows/x64/runner/Release/*.msix
+
+  android:
+    needs: analyse-tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/ecole_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter build appbundle --release --dart-define=GATEWAY_URL=${{ vars.GATEWAY_URL || 'http://10.0.2.2:5080' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecole-android-aab
+          path: clients/ecole_app/build/app/outputs/bundle/release/*.aab

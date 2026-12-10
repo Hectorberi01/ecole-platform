@@ -1,0 +1,21 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+.vscode/
+TestResults/
+*.swp
+.DS_Store
+.agent/
+.logs/
+# Flutter
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.g.dart.bak
+deploy/.env
+
+# Electron
+node_modules/

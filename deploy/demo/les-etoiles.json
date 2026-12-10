@@ -1,0 +1,36 @@
+{
+  "ecole": {
+    "tenantId": "0193a5b0-7c1e-7a00-8000-000000000001",
+    "slug": "les-etoiles",
+    "nom": "Complexe Scolaire Les Étoiles — Abomey-Calavi",
+    "ville": "Abomey-Calavi",
+    "pays": "BJ",
+    "devise": "XOF"
+  },
+  "eleves": [
+    {
+      "nom": "Agossou",
+      "prenoms": "Kossi",
+      "sexe": "Masculin",
+      "dateNaissance": "2014-05-20"
+    },
+    {
+      "nom": "Houngbédji",
+      "prenoms": "Afiavi",
+      "sexe": "Feminin",
+      "dateNaissance": "2013-11-02"
+    },
+    {
+      "nom": "Dossou",
+      "prenoms": "Mawuena",
+      "sexe": "Feminin",
+      "dateNaissance": "2015-01-17"
+    },
+    {
+      "nom": "Zinsou",
+      "prenoms": "Sèna",
+      "sexe": "Feminin",
+      "dateNaissance": "2012-09-30"
+    }
+  ]
+}

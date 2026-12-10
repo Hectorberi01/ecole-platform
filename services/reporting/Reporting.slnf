@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "../../EcolePlatform.sln",
+    "projects": [
+      "services/reporting/src/Reporting/Reporting.csproj",
+      "services/reporting/src/Contracts/Reporting.Contracts.csproj",
+      "services/reporting/tests/Reporting.Tests/Reporting.Tests.csproj"
+    ]
+  }
+}

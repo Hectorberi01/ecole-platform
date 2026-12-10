@@ -1,0 +1,10 @@
+{
+  "solution": {
+    "path": "../../EcolePlatform.sln",
+    "projects": [
+      "services/identite/src/Identite/Identite.csproj",
+      "services/identite/src/Contracts/Identite.Contracts.csproj",
+      "services/identite/tests/Identite.Tests/Identite.Tests.csproj"
+    ]
+  }
+}
