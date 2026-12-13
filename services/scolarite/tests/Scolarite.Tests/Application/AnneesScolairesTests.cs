@@ -29,9 +29,17 @@ public sealed class AnneesScolairesTests : IDisposable
     }
 
     [Fact]
-    public async Task Un_parent_ne_liste_pas_les_annees()
+    public async Task Un_parent_lit_les_annees_pour_les_bulletins_de_ses_enfants()
     {
         _app.Utilisateur.Devient(Ecole.Value, Roles.Parent);
+
+        (await _app.Envoyer(new ListerAnneesScolairesQuery())).IsSuccess.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Un_intrus_sans_role_ne_liste_pas_les_annees()
+    {
+        _app.Utilisateur.Devient(Ecole.Value);
 
         await Should.ThrowAsync<AccesRefuseException>(() => _app.Envoyer(new ListerAnneesScolairesQuery()));
     }

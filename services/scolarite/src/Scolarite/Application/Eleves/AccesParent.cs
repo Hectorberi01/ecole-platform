@@ -18,6 +18,6 @@ internal sealed class AccesParent(ITuteurRepository tuteurs, IUtilisateurCourant
         return eleve.Tuteurs.Any(t => siens.Contains(t.Id));
     }
 
-    /// <summary>Vrai si l'utilisateur n'agit qu'en parent (aucun rôle du personnel).</summary>
-    public bool AgitEnParent => !courant.AUnDe(Roles.Personnel);
+    /// <summary>Vrai si l'utilisateur n'agit qu'en parent (aucun rôle du personnel). Un élève n'accède qu'à lui-même, par la portée du jeton.</summary>
+    public bool AgitEnParent => !courant.AUnDe(Roles.Personnel) && (courant.A(Roles.Parent) || courant.A(Roles.ParentHistorique));
 }
