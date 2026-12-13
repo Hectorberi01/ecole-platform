@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Identite.Application.Autorisations.Commands.AttribuerRole;
 using Identite.Application.Autorisations.Commands.RetirerRole;
+using Identite.Application.Comptes.Commands.CreerCompteEleve;
 using Identite.Application.Comptes.Commands.CreerComptePersonnel;
 using Identite.Application.Comptes.Commands.DebloquerUtilisateur;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
@@ -21,6 +22,10 @@ internal static class UtilisateursEndpoints
         utilisateurs.MapPost(string.Empty, (CreerComptePersonnelCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/identite/v1/utilisateurs/{id}"))
             .Pour<CreerComptePersonnelCommand>();
+
+        utilisateurs.MapPost("/eleves", (CreerCompteEleveCommand body, ISender sender, CancellationToken ct) =>
+                sender.Send(body, ct).Cree(id => $"/api/identite/v1/utilisateurs/{id}"))
+            .Pour<CreerCompteEleveCommand>();
 
         utilisateurs.MapPost("/{id:guid}/roles", (Guid id, AttribuerRoleRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new AttribuerRoleCommand(id, body.Role, body.ClasseId), ct).Cree(attribution => $"/api/identite/v1/utilisateurs/{id}/roles/{attribution}"))
