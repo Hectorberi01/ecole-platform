@@ -1,11 +1,12 @@
-using BuildingBlocks.Application.Messaging;
-using BuildingBlocks.Web.Api;
 using Administratif.Application.Cartes.Commands.EmettreCarteEleve;
 using Administratif.Application.Documents.Commands.AnnulerDocument;
 using Administratif.Application.Documents.Commands.DelivrerDocument;
 using Administratif.Application.Documents.Commands.DemanderDocument;
+using Administratif.Application.Documents.Queries.DocumentsEleve;
 using Administratif.Application.Documents.Queries.TelechargerDocument;
 using Administratif.Application.Documents.Queries.VerifierDocument;
+using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Web.Api;
 
 namespace Administratif.Api.Endpoints;
 
@@ -24,6 +25,9 @@ internal static class DocumentsEndpoints
             .Pour<DelivrerDocumentCommand>();
 
         // PDF du document délivré.
+        documents.MapGet("/eleves/{eleveId:guid}/documents", (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new DocumentsEleveQuery(eleveId), ct).Ok())
+            .Pour<DocumentsEleveQuery>();
+
         documents.MapGet("/documents/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new TelechargerDocumentQuery(id), ct).Fichier())
             .Pour<TelechargerDocumentQuery>();
 

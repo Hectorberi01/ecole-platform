@@ -1,6 +1,7 @@
 using Administratif.Application.Documents.Commands.AnnulerDocument;
 using Administratif.Application.Documents.Commands.DelivrerDocument;
 using Administratif.Application.Documents.Commands.DemanderDocument;
+using Administratif.Application.Documents.Queries.DocumentsEleve;
 using Administratif.Application.Documents.Queries.TelechargerDocument;
 using Administratif.Application.Documents.Queries.VerifierDocument;
 using Administratif.Application.Echanges;
@@ -51,6 +52,24 @@ public sealed class DocumentsTests : IDisposable
         (await _app.Envoyer(new AnnulerDocumentCommand(document.Id.Value, "Erreur de nom"))).IsSuccess.ShouldBeTrue();
         _app.Utilisateur.Devient(null);
         (await _app.Envoyer(new VerifierDocumentQuery(document.Jeton.Valeur))).Value.Annule.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Le_parent_suit_ses_demandes_et_les_documents_delivres()
+    {
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        var demande = (await _app.Envoyer(new DemanderDocumentCommand(Afi, TypeDocumentDto.CertificatScolarite))).Value;
+        (await _app.Envoyer(new DocumentsEleveQuery(Afi))).Value.Demandes.ShouldHaveSingleItem().Statut.ShouldBe("EnAttente");
+        _app.Utilisateur.Devient(Ecole, Roles.Secretaire);
+        var numero = (await _app.Envoyer(new DelivrerDocumentCommand(demande))).Value;
+
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        var dossier = (await _app.Envoyer(new DocumentsEleveQuery(Afi))).Value;
+
+        var document = dossier.Documents.ShouldHaveSingleItem();
+        document.Numero.ShouldBe(numero);
+        dossier.Demandes.ShouldHaveSingleItem().DocumentId.ShouldBe(document.Id);
+        (await _app.Envoyer(new DocumentsEleveQuery(Guid.CreateVersion7()))).Value.Documents.ShouldBeEmpty();
     }
 
     [Fact]

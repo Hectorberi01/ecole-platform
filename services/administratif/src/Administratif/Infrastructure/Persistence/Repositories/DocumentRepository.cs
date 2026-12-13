@@ -11,6 +11,9 @@ internal sealed class DocumentRepository(AdministratifDbContext db) : IDocumentR
 
     public Task<Document?> GetAsync(DocumentId id, CancellationToken cancellationToken) => db.Set<Document>().SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<Document>> DeLEleveAsync(Guid eleve, CancellationToken cancellationToken) =>
+        await db.Set<Document>().AsNoTracking().Where(d => d.Eleve == eleve).OrderByDescending(d => d.DelivreLe).ToListAsync(cancellationToken);
+
     public Task<Document?> ParNumeroAsync(string numero, CancellationToken cancellationToken) =>
         db.Set<Document>().SingleOrDefaultAsync(d => d.Numero == NumeroDocument.FromValue(numero), cancellationToken);
 
