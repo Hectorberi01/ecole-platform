@@ -94,7 +94,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var lue = (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().AnnoncesAsync(Ct)).ShouldHaveSingleItem();
         lue.Cible.ShouldBe("Classes");
         lue.Classes.ShouldBe(classes, ignoreOrder: true);
-        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().RendezVousAsync(Ct)).ShouldBeEmpty();
+        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().RendezVousAsync(null, Ct)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -128,6 +128,9 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         (await annuaire.ParentsDeLaClasseAsync(classe, Ct)).ShouldHaveSingleItem().ShouldBe(new Contact(compte, true, "0197000002", "parent@exemple.bj"));
         (await annuaire.NomEleveAsync(eleve, Ct)).ShouldBe("Afi Houngbédji");
         (await annuaire.ContactAsync(compte, Ct))!.Email.ShouldBe("parent@exemple.bj");
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurCommunication>();
+        (await lecteur.ClassesDesElevesAsync([eleve, Guid.CreateVersion7()], Ct)).ShouldHaveSingleItem().ShouldBe(classe);
+        (await lecteur.ClassesDesElevesAsync([], Ct)).ShouldBeEmpty();
 
         await using var autre = Scope(new EcoleId(Guid.CreateVersion7()));
         (await autre.ServiceProvider.GetRequiredService<IAnnuaireContacts>().ParentsDeLEleveAsync(eleve, Ct)).ShouldBeEmpty();

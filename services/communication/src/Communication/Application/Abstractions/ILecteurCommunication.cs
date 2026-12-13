@@ -16,5 +16,9 @@ public interface ILecteurCommunication
 
     Task<IReadOnlyList<AnnonceDto>> AnnoncesAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<RendezVousDto>> RendezVousAsync(CancellationToken cancellationToken);
+    /// <summary>Tous les rendez-vous de l'école, ou ceux d'un demandeur.</summary>
+    Task<IReadOnlyList<RendezVousDto>> RendezVousAsync(Guid? demandeur, CancellationToken cancellationToken);
+
+    /// <summary>Classes des élèves donnés (annuaire reçu de Scolarite).</summary>
+    Task<IReadOnlyList<Guid>> ClassesDesElevesAsync(IReadOnlyCollection<Guid> eleves, CancellationToken cancellationToken);
 }
