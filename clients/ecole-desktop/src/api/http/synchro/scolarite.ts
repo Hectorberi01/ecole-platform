@@ -4,7 +4,7 @@ import { scolarite, type AnneeScolaire, type Classe, type Eleve, type Inscriptio
 
 const BASE = '/api/scolarite/v1';
 
-interface AnneeApi {
+export interface AnneeApi {
   id: string;
   libelle: string;
   debut: string;
@@ -13,7 +13,7 @@ interface AnneeApi {
   periodes: Array<{ id: string; numero: number; debut: string; fin: string }>;
 }
 
-interface ClasseApi {
+export interface ClasseApi {
   id: string;
   anneeScolaireId: string;
   niveau: string;
@@ -48,7 +48,16 @@ interface InscriptionApi {
   motifAnnulation: string | null;
 }
 
-interface FicheApi {
+export interface FicheApi {
+  id: string;
+  matricule: string;
+  identifiantPlateforme: string;
+  nom: string;
+  prenoms: string;
+  sexe: 'Masculin' | 'Feminin';
+  dateNaissance: string;
+  lieuNaissance: string | null;
+  classe: string | null;
   tuteurs: Array<{ id: string; nom: string; prenoms: string; telephone: string; lien: string; contactPrincipal: boolean }>;
 }
 
@@ -75,7 +84,7 @@ const LIENS_API: Record<Tuteur['lien'], string> = { Père: 'Pere', Mère: 'Mere'
 const STATUTS_ANNEE: Record<AnneeApi['statut'], AnneeScolaire['statut']> = { EnPreparation: 'preparation', Ouverte: 'ouverte', Cloturee: 'cloturee' };
 const ORDINAUX = ['1er', '2e', '3e'];
 
-const versAnnee = (a: AnneeApi): AnneeScolaire => ({
+export const versAnnee = (a: AnneeApi): AnneeScolaire => ({
   id: a.id,
   libelle: a.libelle,
   debut: a.debut,
@@ -84,7 +93,7 @@ const versAnnee = (a: AnneeApi): AnneeScolaire => ({
   periodes: a.periodes.map((p) => ({ id: p.id, libelle: `${ORDINAUX[p.numero - 1] ?? `${p.numero}e`} ${a.periodes.length === 2 ? 'semestre' : 'trimestre'}`, debut: p.debut, fin: p.fin })),
 });
 
-const versClasse = (c: ClasseApi): Classe => ({ id: c.id, nom: c.nom, niveau: NIVEAUX[c.niveau] ?? 'CI', serie: c.serie ?? undefined, capacite: c.capacite, statut: c.statut === 'Ouverte' ? 'ouverte' : 'fermee' });
+export const versClasse = (c: ClasseApi): Classe => ({ id: c.id, nom: c.nom, niveau: NIVEAUX[c.niveau] ?? 'CI', serie: c.serie ?? undefined, capacite: c.capacite, statut: c.statut === 'Ouverte' ? 'ouverte' : 'fermee' });
 
 const versEleve = (e: EleveApi, existant?: Eleve): Eleve => ({
   id: e.id,
@@ -152,10 +161,12 @@ export async function chargerScolarite() {
   scolarite.modifier((s) => ({ ...s, annees, classes, eleves: eleves.map((e) => versEleve(e, actuels.get(e.id))) }));
 }
 
+export const versTuteurs = (fiche: FicheApi): Tuteur[] =>
+  fiche.tuteurs.map((t) => ({ id: t.id, nom: `${t.prenoms} ${t.nom}`, lien: LIENS[t.lien] ?? 'Tuteur légal', telephone: t.telephone, urgence: t.contactPrincipal }));
+
 /** Tuteurs de la fiche (GET /eleves/{id}). */
 export async function chargerFiche(eleveId: string) {
-  const fiche = await passerelle.get<FicheApi>(`${BASE}/eleves/${eleveId}`);
-  const tuteurs: Tuteur[] = fiche.tuteurs.map((t) => ({ id: t.id, nom: `${t.prenoms} ${t.nom}`, lien: LIENS[t.lien] ?? 'Tuteur légal', telephone: t.telephone, urgence: t.contactPrincipal }));
+  const tuteurs = versTuteurs(await passerelle.get<FicheApi>(`${BASE}/eleves/${eleveId}`));
   scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs } : e)) }));
 }
 

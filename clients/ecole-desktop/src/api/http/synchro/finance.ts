@@ -54,7 +54,7 @@ interface DepenseApi {
   fournisseurId: string | null;
 }
 
-const STATUTS: Record<EcheanceApi['statut'], Tranche['statut']> = { AVenir: 'a-venir', EnRetard: 'en-retard', Payee: 'payee' };
+export const STATUTS_ECHEANCE: Record<string, Tranche['statut']> = { AVenir: 'a-venir', EnRetard: 'en-retard', Payee: 'payee' };
 const OPERATEURS: Record<string, ModePaiement> = { Mtn: 'mtn-momo', Moov: 'moov-money', Celtiis: 'celtiis-cash' };
 const POSTES: Record<string, string> = { P01: 'Caisse principale (P01)', P02: 'Caisse annexe (P02)' };
 const CATEGORIES: Record<string, string> = {
@@ -165,7 +165,7 @@ async function chargerEcheances() {
   const parEleve: Record<string, Tranche[]> = {};
   const echeanciers: Record<string, string> = {};
   for (const e of echeances) {
-    (parEleve[e.eleveId] ??= []).push({ libelle: e.libelle, echeance: e.dateLimite, montant: e.montant, paye: e.paye, statut: STATUTS[e.statut] ?? 'a-venir' });
+    (parEleve[e.eleveId] ??= []).push({ libelle: e.libelle, echeance: e.dateLimite, montant: e.montant, paye: e.paye, statut: STATUTS_ECHEANCE[e.statut] ?? 'a-venir' });
     echeanciers[e.eleveId] ??= e.echeancierId;
   }
   finance.modifier((f) => ({ ...f, echeancesApi: parEleve, echeanciers }));

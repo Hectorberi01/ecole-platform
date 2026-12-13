@@ -7,6 +7,11 @@ import { montantFacture, plateforme, resteDu, statutFacture } from '../demo/plat
 import { employeParId, heuresParSemaine, masse, MATIERES_SECONDAIRE, MOI_ENSEIGNANT, rh, type PeriodePaie } from '../demo/rh';
 import { ENFANTS_DEMO, nomComplet, scolarite, type Niveau } from '../demo/scolarite';
 import { DEVOIRS_DEMO, vieScolaire } from '../demo/vieScolaire';
+
+const MODE_DEMO = (import.meta.env.VITE_API_MODE ?? 'demo') === 'demo';
+const debutDuMois = AUJOURDHUI.slice(0, 8) + '01';
+/** Index du jour dans l'emploi du temps (lundi = 0). */
+const jourDuJour = () => (new Date().getDay() + 6) % 7;
 import type {
   AccueilCaissier,
   AccueilCenseur,
@@ -435,8 +440,9 @@ export class DemoApi implements EcoleApi {
     const ev = evaluation.lire();
     const vs = vieScolaire.lire();
     const fin = finance.lire();
-    const enfants: EnfantResume[] = ENFANTS_DEMO.map((id) => {
-      const e = sco.eleves.find((x) => x.id === id)!;
+    const presents = ENFANTS_DEMO.map((id) => sco.eleves.find((x) => x.id === id)).filter((e) => e !== undefined);
+    const enfants: EnfantResume[] = presents.map((e) => {
+      const id = e.id;
       const prochaine = echeancier(id, fin).find((t) => t.statut !== 'payee');
       return {
         eleveId: id,
@@ -444,17 +450,17 @@ export class DemoApi implements EcoleApi {
         classe: sco.classes.find((c) => c.id === e.classeId)?.nom ?? '',
         ecole: 'CS Les Lauriers Calavi',
         moyenne: e.classeId ? moyenneGenerale(id, e.classeId, ev) : null,
-        absencesMois: vs.absences.filter((a) => a.eleveId === id && a.date >= '2026-12-01').length,
+        absencesMois: vs.absences.filter((a) => a.eleveId === id && a.date >= debutDuMois).length,
         soldeAPayer: soldeEleve(id, fin).reste,
         prochaineEcheance: prochaine ? dateCourte(prochaine.echeance) : undefined,
         lectureSeule: false,
       };
     });
     // Enfant transféré : historique conservé de l'ancienne école, en lecture seule.
-    enfants.push({ nom: 'Élie Tossou', classe: 'CE1', ecole: 'CS La Rosée (ancienne école)', moyenne: 12.1, absencesMois: 0, soldeAPayer: 0, lectureSeule: true });
+    if (MODE_DEMO) enfants.push({ nom: 'Élie Tossou', classe: 'CE1', ecole: 'CS La Rosée (ancienne école)', moyenne: 12.1, absencesMois: 0, soldeAPayer: 0, lectureSeule: true });
     const notes = ev.evaluations
       .filter((e) => e.statut === 'publiee')
-      .flatMap((e) => ENFANTS_DEMO.filter((id) => typeof e.notes[id] === 'number').map((id) => ({ enfant: sco.eleves.find((x) => x.id === id)!.prenoms, matiere: e.matiere, note: e.notes[id] as number, sur: e.bareme, date: e.date })))
+      .flatMap((e) => presents.filter((x) => typeof e.notes[x.id] === 'number').map(({ id, prenoms }) => ({ enfant: prenoms, matiere: e.matiere, note: e.notes[id] as number, sur: e.bareme, date: e.date })))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 5)
       .map((n) => ({ ...n, date: dateCourte(n.date).slice(0, 5) }));
@@ -465,13 +471,18 @@ export class DemoApi implements EcoleApi {
     const sco = scolarite.lire();
     const ev = evaluation.lire();
     const vs = vieScolaire.lire();
-    const moi = sco.eleves.find((e) => e.id === ENFANTS_DEMO[0])!;
-    const classeId = moi.classeId!;
-    const plan = planDe(sco.classes.find((c) => c.id === classeId)!.niveau, ev)!;
+    const moi = sco.eleves.find((e) => e.id === ENFANTS_DEMO[0]);
+    const classeId = moi?.classeId ?? '';
+    const niveau = sco.classes.find((c) => c.id === classeId)?.niveau;
+    const plan = niveau ? planDe(niveau, ev) : undefined;
+    // Mode http : rang et moyenne du bulletin publié (les notes des camarades ne sont pas lisibles).
+    const serveur = moi ? ev.bulletinsServeur[moi.id] : undefined;
     const rang = classement(classeId, ev);
-    const maLigne = rang.find((l) => l.eleve.id === moi.id)!;
+    const maLigne = serveur ? { moyenne: serveur.moyenne, rang: serveur.rang ?? 0 } : (rang.find((l) => l.eleve.id === moi?.id) ?? { moyenne: null, rang: 0 });
+    const effectif = serveur?.effectif ?? rang.length;
+    const idMoi = moi?.id ?? '';
     const maintenant = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
-    const coursDuJour = vs.cours.filter((c) => c.classeId === classeId && c.jour === 3).sort((a, b) => a.debut.localeCompare(b.debut));
+    const coursDuJour = vs.cours.filter((c) => c.classeId === classeId && c.jour === (MODE_DEMO ? 3 : jourDuJour())).sort((a, b) => a.debut.localeCompare(b.debut));
     const prochain = coursDuJour.find((c) => c.debut > maintenant) ?? coursDuJour[0];
     const ABREGES: Record<string, string> = { Mathématiques: 'Maths', 'Physique-Chimie': 'PCT', 'Histoire-Géographie': 'Hist.-Géo.' };
     return attendre({
@@ -480,13 +491,13 @@ export class DemoApi implements EcoleApi {
         : { matiere: '—', debut: '—', salle: '—', enseignant: '—' },
       devoirs: DEVOIRS_DEMO.map((d) => ({ matiere: d.matiere, intitule: d.intitule, pour: dateCourte(d.pour).slice(0, 5) })),
       dernieresNotes: ev.evaluations
-        .filter((e) => e.classeId === classeId && e.statut === 'publiee' && typeof e.notes[moi.id] === 'number')
+        .filter((e) => e.classeId === classeId && e.statut === 'publiee' && typeof e.notes[idMoi] === 'number')
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, 4)
-        .map((e) => ({ matiere: e.matiere, note: e.notes[moi.id] as number, sur: e.bareme, date: dateCourte(e.date).slice(0, 5) })),
-      moyennesParMatiere: plan.matieres.map((m) => ({ matiere: ABREGES[m.matiere] ?? m.matiere, moyenne: moyenneMatiere(moi.id, classeId, m.matiere, ev) ?? 0 })),
+        .map((e) => ({ matiere: e.matiere, note: e.notes[idMoi] as number, sur: e.bareme, date: dateCourte(e.date).slice(0, 5) })),
+      moyennesParMatiere: (plan?.matieres ?? []).map((m) => ({ matiere: ABREGES[m.matiere] ?? m.matiere, moyenne: moyenneMatiere(idMoi, classeId, m.matiere, ev) ?? 0 })),
       moyenneGenerale: maLigne.moyenne ?? 0,
-      rang: `${maLigne.rang}${maLigne.rang === 1 ? 'er' : 'e'} / ${rang.length}`,
+      rang: maLigne.rang ? `${maLigne.rang}${maLigne.rang === 1 ? 'er' : 'e'} / ${effectif}` : '—',
     });
   }
 

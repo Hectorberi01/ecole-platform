@@ -215,6 +215,8 @@ for (const [nom, prenoms, sexe, classeId, payes] of enAttente) {
 // Famille de démonstration (rôles parent et élève) : Ulrich (3e A) et Grâce (CM2 B) Tossou.
 const tuteurTossou: Tuteur = { id: 'tossou-pere', nom: 'Fiacre Tossou', lien: 'Père', telephone: '+229 01 97 12 34 56', urgence: true };
 export const ENFANTS_DEMO: string[] = [];
+/** Mode http : les enfants (ou l'élève) du compte connecté remplacent la famille de démonstration. */
+export const definirEnfants = (ids: string[]) => ENFANTS_DEMO.splice(0, ENFANTS_DEMO.length, ...ids);
 for (const [classeId, prenoms, sexe] of [['c15', 'Ulrich', 'M'], ['c9', 'Grâce', 'F']] as const) {
   const e = eleves.find((x) => x.classeId === classeId)!;
   Object.assign(e, { nom: 'Tossou', prenoms, sexe, tuteurs: [tuteurTossou] });

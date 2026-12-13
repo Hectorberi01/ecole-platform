@@ -1,13 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { familleHttp } from '../../api/http/synchro/famille';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { QrVerification } from '../../components/document';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
 import { Etapes, Frise } from '../../components/navigation';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Grille, Infos, Liste, PageHeader, StatTile, Tableau, Vide, type Ton } from '../../components/ui';
-import { dateCourte, entier, fcfa } from '../../domain/format';
+import { AUJOURDHUI, dateCourte, entier, fcfa } from '../../domain/format';
 import { actionsAdministratif, administratif, TYPES_DOCUMENT, type TypeDocument } from '../../demo/administratif';
 import { actionsFinance, echeancier, finance, LIBELLE_MODE, soldeEleve, type ModePaiement, type Recu } from '../../demo/finance';
 import {
@@ -88,7 +91,7 @@ export function PaiementsPage() {
         {enfants.map((e) => {
           const s = soldeEleve(e.id, fin);
           return (
-            <Card key={e.id} titre={nomComplet(e)} sousTitre={classeDe(scolarite.lire(), e.classeId)?.nom} action={<Bouton variante="primaire" icone={Wallet} desactive={s.reste === 0} onClick={() => ouvrirPayer(e.id)}>Payer</Bouton>}>
+            <Card key={e.id} titre={nomComplet(e)} sousTitre={classeDe(scolarite.lire(), e.classeId)?.nom} action={<Bouton variante="primaire" icone={Wallet} desactive={s.reste === 0} onClick={() => (MODE_DEMO ? ouvrirPayer(e.id) : notifier('Paiement Mobile Money : pas encore branché sur le serveur.', 'critique'))}>Payer</Bouton>}>
               <Grille colonnes={2}>
                 <StatTile libelle="Reste à payer" valeur={entier(s.reste)} unite="FCFA" statut={s.retard > 0 ? { ton: 'critique', texte: `${fcfa(s.retard)} en retard` } : { ton: 'bon', texte: 'À jour' }} />
                 <StatTile libelle="Déjà payé" valeur={entier(s.paye)} unite="FCFA" />
@@ -283,7 +286,7 @@ export function DevoirsPage() {
                 .map((d) => (
                   <li key={d.intitule}>
                     <span>{d.intitule}</span>
-                    <Badge ton={d.pour <= '2026-12-11' ? 'attention' : 'neutre'}>{`Pour le ${dateCourte(d.pour)}`}</Badge>
+                    <Badge ton={d.pour <= AUJOURDHUI ? 'attention' : 'neutre'}>{`Pour le ${dateCourte(d.pour)}`}</Badge>
                   </li>
                 ))}
             </Liste>
@@ -303,6 +306,7 @@ const JUSTIF: Record<Absence['justification'], { ton: Ton; libelle: string }> = 
 
 /** Absences des enfants de la famille de démonstration, avec deux absences anciennes d'Ulrich. */
 function absencesFamille(toutes: Absence[], aine: string): Absence[] {
+  if (!MODE_DEMO) return toutes.filter((a) => ENFANTS_DEMO.includes(a.eleveId)).sort((a, b) => b.date.localeCompare(a.date));
   return [
     ...toutes.filter((a) => ENFANTS_DEMO.includes(a.eleveId)),
     { id: 'abs-demo-1', eleveId: aine, date: '2026-12-08', seance: '07:30 – 12:30', justification: 'non-justifiee', parentPrevenu: true },
@@ -353,9 +357,11 @@ export function AbsencesFamillePage() {
       {justif && (
         <JustifierAbsence
           fermer={fermerJustif}
-          envoye={() => {
+          envoyer={async (motif) => {
+            if (!MODE_DEMO) return reussir(() => familleHttp.justifierAbsence(justif.id, motif), 'Justificatif envoyé à la vie scolaire.');
             setEnvoyes([...envoyes, justif.id]);
             notifier('Justificatif envoyé à la vie scolaire.');
+            return true;
           }}
         />
       )}
@@ -363,7 +369,7 @@ export function AbsencesFamillePage() {
   );
 }
 
-function JustifierAbsence({ fermer, envoye }: { fermer: () => void; envoye: () => void }) {
+function JustifierAbsence({ fermer, envoyer }: { fermer: () => void; envoyer: (motif: string) => Promise<boolean> }) {
   const [motif, setMotif] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   return (
@@ -376,10 +382,7 @@ function JustifierAbsence({ fermer, envoye }: { fermer: () => void; envoye: () =
           <Bouton
             variante="primaire"
             desactive={motif.trim().length < 3}
-            onClick={() => {
-              envoye();
-              fermer();
-            }}
+            onClick={() => void envoyer(motif.trim()).then((ok) => ok && fermer())}
           >
             Envoyer
           </Bouton>
@@ -775,7 +778,9 @@ export function BulletinsFamillePage() {
   const classe = classeDe(sco, e.classeId);
   const secondaire = !!classe && SECONDAIRE.includes(classe.niveau);
   const publie = secondaire && bulletinPublie(classe.id, ev);
-  const rang = publie ? classement(classe.id, ev).find((r) => r.eleve.id === e.id) : undefined;
+  const serveur = ev.bulletinsServeur[e.id];
+  const rang = serveur ? { moyenne: serveur.moyenne, rang: serveur.rang ?? 0 } : publie ? classement(classe.id, ev).find((r) => r.eleve.id === e.id) : undefined;
+  const effectif = serveur?.effectif ?? (publie ? classement(classe.id, ev).length : 0);
   return (
     <>
       <PageHeader titre={enfants.length > 1 ? 'Bulletins de mes enfants' : 'Mes bulletins'} sousTitre="Année 2026-2027 et écoles précédentes" actions={<ChoixEnfant valeur={id} onChange={setId} />} />
@@ -789,7 +794,7 @@ export function BulletinsFamillePage() {
                 <span>
                   <strong>1er trimestre</strong>{' '}
                   <span className="muted">
-                    · moyenne {rang.moyenne === null ? '—' : rang.moyenne.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} / 20 · rang {rang.rang} / {classement(classe.id, ev).length}
+                    · moyenne {rang.moyenne === null ? '—' : rang.moyenne.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} / 20 · rang {rang.rang} / {effectif}
                   </span>
                 </span>
                 <Link to={`/bulletins/${e.id}`}>Voir le bulletin</Link>

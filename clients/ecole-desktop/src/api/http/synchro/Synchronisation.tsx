@@ -3,6 +3,7 @@ import { ErreurApi } from '../erreurs';
 import { useSession } from '../../../session/SessionContext';
 import { chargerCommunication } from './communication';
 import { chargerEvaluation } from './evaluation';
+import { chargerFamille } from './famille';
 import { chargerFinance } from './finance';
 import { chargerRh } from './rh';
 import { chargerInscriptions, chargerScolarite } from './scolarite';
@@ -10,6 +11,8 @@ import { chargerVieScolaire } from './vieScolaire';
 
 /** Rôles du personnel de l'école : ils lisent le référentiel et les élèves. */
 const PERSONNEL = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'caissier', 'comptable', 'enseignant', 'surveillant']);
+/** Familles : leurs données partent des élèves du jeton. */
+const FAMILLE = new Set(['parent', 'eleve']);
 /** Rôles autorisés à lister les inscriptions (ListerInscriptionsQuery). */
 const INSCRIPTIONS = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'caissier', 'comptable']);
 
@@ -19,7 +22,15 @@ export function Synchronisation() {
   const [erreur, setErreur] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!ecole || !role || !PERSONNEL.has(role)) return;
+    if (!ecole || !role) return;
+    if (FAMILLE.has(role)) {
+      setErreur(null);
+      chargerFamille(role)
+        .then(() => chargerCommunication(role))
+        .catch((e: unknown) => setErreur(e instanceof ErreurApi ? e.message : 'Passerelle injoignable.'));
+      return;
+    }
+    if (!PERSONNEL.has(role)) return;
     setErreur(null);
     chargerScolarite()
       .then(() => Promise.all([INSCRIPTIONS.has(role) ? chargerInscriptions() : null, chargerFinance(role), chargerRh(role), chargerCommunication(role)]))

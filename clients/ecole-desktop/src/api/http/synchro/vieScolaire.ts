@@ -29,7 +29,7 @@ interface SeanceApi {
   appelValide: boolean;
 }
 
-interface AbsenceApi {
+export interface AbsenceApi {
   id: string;
   eleveId: string;
   date: string;
@@ -119,9 +119,7 @@ async function chargerSeances() {
 }
 
 /** Une absence par élève et par demi-journée, comme dans les écrans (le serveur en compte une par séance). */
-async function chargerAbsences() {
-  const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
-  const liste = await passerelle.get<AbsenceApi[]>(`${BASE}/absences${annee ? `?depuis=${annee.debut}` : ''}`);
+export function enregistrerAbsences(liste: AbsenceApi[]) {
   const groupes = new Map<string, AbsenceApi[]>();
   for (const a of liste) {
     const demi = a.debut && Number(a.debut.slice(0, 2)) >= 13 ? 'Après-midi' : 'Matinée';
@@ -144,6 +142,11 @@ async function chargerAbsences() {
     });
   }
   vieScolaire.modifier((s) => ({ ...s, absences, absenceIds }));
+}
+
+async function chargerAbsences() {
+  const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
+  enregistrerAbsences(await passerelle.get<AbsenceApi[]>(`${BASE}/absences${annee ? `?depuis=${annee.debut}` : ''}`));
 }
 
 async function chargerDiscipline() {

@@ -8,12 +8,12 @@ import { identite } from '../../../demo/identite';
 import { paiements } from '../../../demo/paiements';
 import { plateforme } from '../../../demo/plateforme';
 import { rh } from '../../../demo/rh';
-import { scolarite } from '../../../demo/scolarite';
+import { definirEnfants, scolarite } from '../../../demo/scolarite';
 import type { Store } from '../../../demo/store';
-import { vieScolaire } from '../../../demo/vieScolaire';
+import { definirDevoirs, vieScolaire } from '../../../demo/vieScolaire';
 
 /** Données par identifiant (élève, classe, employé...) : vidées avec les listes. */
-const DICTIONNAIRES = new Set(['payes', 'fraisChoisis', 'affectations', 'bulletins', 'decisions', 'appreciations', 'appels', 'publie', 'cartes', 'cartesEmises', 'budgets', 'echeancesApi', 'echeanciers', 'affectationIds', 'absenceIds']);
+const DICTIONNAIRES = new Set(['payes', 'fraisChoisis', 'affectations', 'bulletins', 'decisions', 'appreciations', 'appels', 'publie', 'cartes', 'cartesEmises', 'budgets', 'echeancesApi', 'echeanciers', 'affectationIds', 'absenceIds', 'bulletinsServeur']);
 
 function vider<T extends object>(store: Store<T>) {
   store.modifier((etat) => {
@@ -32,5 +32,7 @@ function vider<T extends object>(store: Store<T>) {
  * les écrans encore non branchés restent vides.
  */
 export function viderDonneesDemo() {
+  definirEnfants([]);
+  definirDevoirs([]);
   [administratif, communication, comptesStore, envois, evaluation, finance, identite, paiements, plateforme, rh, scolarite, vieScolaire].forEach((s) => vider(s as Store<object>));
 }

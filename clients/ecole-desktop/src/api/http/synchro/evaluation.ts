@@ -73,7 +73,7 @@ const versEvaluation = (e: EvaluationApi): Evaluation => {
   };
 };
 
-async function chargerPlans() {
+export async function chargerPlans() {
   const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
   const plans = await passerelle.get<PlanApi[]>(`${BASE}/plans-evaluation${annee ? `?anneeScolaireId=${annee.id}` : ''}`);
   const parNiveau = new Map<string, PlanEvaluation>();

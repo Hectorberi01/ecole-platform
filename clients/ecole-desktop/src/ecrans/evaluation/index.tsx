@@ -710,9 +710,12 @@ export function DocumentBulletin({ classe, eleve }: { classe: Classe; eleve: Ele
   const ev = useStore(evaluation);
   const plan = planDe(classe.niveau, ev);
   const rangs = classement(classe.id, ev);
-  const moi = rangs.find((r) => r.eleve.id === eleve.id);
+  // Famille en mode http : seules ses notes sont lisibles, la moyenne et le rang viennent du serveur.
+  const serveur = ev.bulletinsServeur[eleve.id];
+  const moi = serveur ? { moyenne: serveur.moyenne, rang: serveur.rang ?? 0 } : rangs.find((r) => r.eleve.id === eleve.id);
   if (!plan || !moi) return null;
-  const moyennesClasse = rangs.map((r) => r.moyenne).filter((m): m is number => m !== null);
+  const effectif = serveur?.effectif ?? rangs.length;
+  const moyennesClasse = serveur ? [] : rangs.map((r) => r.moyenne).filter((m): m is number => m !== null);
   return (
   <Feuille>
     <EnteteEcole ecole="Complexe scolaire Les Lauriers — Abomey-Calavi" sousTitre="Année scolaire 2026-2027" />
@@ -729,7 +732,7 @@ export function DocumentBulletin({ classe, eleve }: { classe: Classe; eleve: Ele
           <th>Classe</th>
           <td>{classe.nom}</td>
           <th>Effectif</th>
-          <td>{rangs.length}</td>
+          <td>{effectif}</td>
         </tr>
       </tbody>
     </table>
@@ -769,19 +772,19 @@ export function DocumentBulletin({ classe, eleve }: { classe: Classe; eleve: Ele
           <td>
             <strong>
               {moi.rang}
-              {moi.rang === 1 ? 'er' : 'e'} / {rangs.length}
+              {moi.rang === 1 ? 'er' : 'e'} / {effectif}
             </strong>
           </td>
         </tr>
         <tr>
           <th>Plus forte moyenne</th>
-          <td>{fmt(Math.max(...moyennesClasse))}</td>
+          <td>{moyennesClasse.length ? fmt(Math.max(...moyennesClasse)) : '—'}</td>
           <th>Plus faible moyenne</th>
-          <td>{fmt(Math.min(...moyennesClasse))}</td>
+          <td>{moyennesClasse.length ? fmt(Math.min(...moyennesClasse)) : '—'}</td>
         </tr>
         <tr>
           <th>Appréciation du conseil</th>
-          <td colSpan={3}>{appreciationGenerale(eleve.id, moi.moyenne, ev)}</td>
+          <td colSpan={3}>{serveur?.appreciation ?? appreciationGenerale(eleve.id, moi.moyenne, ev)}</td>
         </tr>
       </tbody>
     </table>

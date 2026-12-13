@@ -131,15 +131,17 @@ async function chargerRendezVous() {
   }));
 }
 
-const DIRECTION = new Set(['fondateur', 'directeur', 'censeur', 'secretaire']);
-const PERSONNEL = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'intendant', 'caissier', 'comptable', 'enseignant', 'surveillant']);
+/** Parent : ses propres demandes seulement (filtrées par le serveur). */
+const RENDEZ_VOUS = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'parent']);
+/** Familles : annonces de l'école, des parents et des classes de leurs élèves. */
+const ANNONCES = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'intendant', 'caissier', 'comptable', 'enseignant', 'surveillant', 'parent', 'eleve']);
 
 /** Lectures autorisées par rôle (requêtes Communication). */
 export async function chargerCommunication(role: string) {
   await Promise.all([
     role === 'fondateur' || role === 'directeur' ? chargerModeles() : null,
-    PERSONNEL.has(role) ? chargerAnnonces() : null,
-    DIRECTION.has(role) ? chargerRendezVous() : null,
+    ANNONCES.has(role) ? chargerAnnonces() : null,
+    RENDEZ_VOUS.has(role) ? chargerRendezVous() : null,
     role !== 'caissier' ? chargerConversations() : null,
   ]);
 }

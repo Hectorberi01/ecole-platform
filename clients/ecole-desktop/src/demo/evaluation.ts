@@ -205,7 +205,16 @@ export const evaluation = creerStore({
   /** Appréciations saisies, par élève ; à défaut, celle proposée d'après la moyenne. */
   appreciations: {} as Record<string, Appreciations>,
   bulletinsExternes,
+  /** Mode http, famille : moyenne et rang calculés par le serveur (les notes des camarades ne sont pas lisibles). */
+  bulletinsServeur: {} as Record<string, BulletinServeur>,
 });
+
+export interface BulletinServeur {
+  moyenne: number | null;
+  rang: number | null;
+  effectif: number | null;
+  appreciation: string | null;
+}
 
 export interface Appreciations {
   generale?: string;
