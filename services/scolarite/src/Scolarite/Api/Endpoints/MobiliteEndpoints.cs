@@ -6,6 +6,7 @@ using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
 using Scolarite.Application.Mobilite.Queries.ObtenirTransfert;
+using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 
 namespace Scolarite.Api.Endpoints;
 
@@ -19,6 +20,9 @@ internal static class MobiliteEndpoints
         transferts.MapPost(string.Empty, (DemanderTransfertCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/scolarite/v1/transferts/{id}"))
             .Pour<DemanderTransfertCommand>();
+
+        transferts.MapGet(string.Empty, (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new TransfertsEleveQuery(eleveId), ct).Ok())
+            .Pour<TransfertsEleveQuery>();
 
         transferts.MapGet("/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirTransfertQuery(id), ct).Ok())
             .Pour<ObtenirTransfertQuery>();

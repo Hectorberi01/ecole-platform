@@ -6,6 +6,7 @@ using Scolarite.Application.Mobilite.Commands.ConsentirTransfert;
 using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
+using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 using Scolarite.Domain.Mobilite;
 using Scolarite.Tests.Application.Fakes;
 using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
@@ -27,6 +28,8 @@ public sealed class TransfertTests : IDisposable
 
         var demande = (await _app.Envoyer(new DemanderTransfertCommand(eleve, LePhare.Value))).Value;
         (await _app.Envoyer(new ConsentirTransfertCommand(demande, ConfirmationOtpDeTest.Code))).IsSuccess.ShouldBeTrue();
+        var suivi = (await _app.Envoyer(new TransfertsEleveQuery(eleve))).Value.ShouldHaveSingleItem();
+        (suivi.Id, suivi.Statut, suivi.EcoleAccueilId).ShouldBe((demande, "Consenti", LePhare.Value));
         _app.Utilisateur.Devient(LePhare.Value, Roles.Secretaire);
         (await _app.Envoyer(new AccepterTransfertCommand(demande, classeAccueil))).IsSuccess.ShouldBeTrue();
         _app.Utilisateur.Devient(LesEtoiles.Value, Roles.Directeur);

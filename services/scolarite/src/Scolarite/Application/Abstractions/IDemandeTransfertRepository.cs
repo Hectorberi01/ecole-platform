@@ -1,3 +1,4 @@
+using Scolarite.Domain.Eleves;
 using Scolarite.Domain.Mobilite;
 
 namespace Scolarite.Application.Abstractions;
@@ -8,4 +9,7 @@ public interface IDemandeTransfertRepository
     void Add(DemandeTransfert demande);
 
     Task<DemandeTransfert?> GetAsync(DemandeTransfertId id, CancellationToken cancellationToken);
+
+    /// <summary>Départs d'un élève de l'école courante, des plus récents aux plus anciens.</summary>
+    Task<IReadOnlyList<DemandeTransfert>> DepartsDeLEleveAsync(EleveId eleve, CancellationToken cancellationToken);
 }
