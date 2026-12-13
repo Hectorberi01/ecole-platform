@@ -21,6 +21,7 @@ public sealed class Amorcage(OptionsAmorcage options)
         new EtapeVieScolaire(),
         new EtapeCommunication(),
         new EtapeComptesEleves(),
+        new EtapeDocuments(),
         new EtapeAutresEcoles(),
         new EtapeIdentifiants(),
     ];
