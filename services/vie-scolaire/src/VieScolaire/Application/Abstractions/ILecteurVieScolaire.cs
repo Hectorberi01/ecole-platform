@@ -22,7 +22,8 @@ public interface ILecteurVieScolaire
 
     Task<IReadOnlyList<CreneauClasseDto>> CreneauxAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken);
+    /// <summary>Absences depuis la date (toutes si nulle), de tous les élèves ou d'un seul.</summary>
+    Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken);
 

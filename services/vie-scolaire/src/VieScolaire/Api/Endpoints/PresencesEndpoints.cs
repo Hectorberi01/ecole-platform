@@ -5,6 +5,7 @@ using VieScolaire.Application.Presences.Commands.DeciderJustificatif;
 using VieScolaire.Application.Presences.Commands.JustifierAbsence;
 using VieScolaire.Application.Presences.Commands.SignalerRetard;
 using VieScolaire.Application.Presences.Commands.ValiderAppel;
+using VieScolaire.Application.Presences.Queries.AbsencesEleve;
 using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
 using VieScolaire.Application.Presences.Queries.ListerAbsences;
 
@@ -40,6 +41,9 @@ internal static class PresencesEndpoints
 
         presences.MapGet("/absences", (DateOnly? depuis, ISender sender, CancellationToken ct) => sender.Send(new ListerAbsencesQuery(depuis), ct).Ok())
             .Pour<ListerAbsencesQuery>();
+
+        presences.MapGet("/eleves/{eleveId:guid}/absences", (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new AbsencesEleveQuery(eleveId), ct).Ok())
+            .Pour<AbsencesEleveQuery>();
 
         presences.MapGet("/absences/aujourd-hui", (ISender sender, CancellationToken ct) => sender.Send(new AbsentsDuJourQuery(), ct).Ok())
             .Pour<AbsentsDuJourQuery>();

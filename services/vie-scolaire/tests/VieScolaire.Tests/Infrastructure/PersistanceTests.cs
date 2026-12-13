@@ -58,7 +58,9 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         seanceLue.AppelValide.ShouldBeTrue();
         seanceLue.Debut.ShouldBe(new TimeOnly(8, 0));
         (await lecteur.SeancesAsync(new DateOnly(2026, 10, 6), new DateOnly(2026, 10, 9), classe, Ct)).ShouldBeEmpty();
-        var absence = (await lecteur.AbsencesAsync(new DateOnly(2026, 10, 1), Ct)).ShouldHaveSingleItem();
+        var absence = (await lecteur.AbsencesAsync(new DateOnly(2026, 10, 1), null, Ct)).ShouldHaveSingleItem();
+        (await lecteur.AbsencesAsync(null, absence.EleveId, Ct)).ShouldHaveSingleItem();
+        (await lecteur.AbsencesAsync(null, Guid.CreateVersion7(), Ct)).ShouldBeEmpty();
         absence.EleveId.ShouldBe(absent);
         absence.Debut.ShouldBe(new TimeOnly(8, 0));
     }

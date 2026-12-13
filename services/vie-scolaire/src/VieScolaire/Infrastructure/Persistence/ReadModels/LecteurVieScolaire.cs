@@ -88,15 +88,15 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             new { tenant = tenant.RequireTenantId() },
             cancellationToken);
 
-    public async Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken) =>
         await db.ListeAsync<AbsenceDto>(
             """
             SELECT a.id, a.eleve_id, a.classe_id, a.seance_id, a.date, s.debut, s.fin, a.statut, a.justificatif_motif, a.motif_refus
             FROM absences a LEFT JOIN seances s ON s.id = a.seance_id
-            WHERE a.tenant_id = @tenant AND (@depuis IS NULL OR a.date >= @depuis)
+            WHERE a.tenant_id = @tenant AND (@depuis IS NULL OR a.date >= @depuis) AND (@eleve IS NULL OR a.eleve_id = @eleve)
             ORDER BY a.date DESC, s.debut
             """,
-            new { tenant = tenant.RequireTenantId(), depuis },
+            new { tenant = tenant.RequireTenantId(), depuis, eleve },
             cancellationToken);
 
     public async Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken)
