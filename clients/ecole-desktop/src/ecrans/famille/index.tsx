@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
-import { familleHttp } from '../../api/http/synchro/famille';
+import { familleHttp, TYPES_DOCUMENT_API } from '../../api/http/synchro/famille';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { QrVerification } from '../../components/document';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
@@ -91,7 +91,7 @@ export function PaiementsPage() {
         {enfants.map((e) => {
           const s = soldeEleve(e.id, fin);
           return (
-            <Card key={e.id} titre={nomComplet(e)} sousTitre={classeDe(scolarite.lire(), e.classeId)?.nom} action={<Bouton variante="primaire" icone={Wallet} desactive={s.reste === 0} onClick={() => (MODE_DEMO ? ouvrirPayer(e.id) : notifier('Paiement Mobile Money : pas encore branché sur le serveur.', 'critique'))}>Payer</Bouton>}>
+            <Card key={e.id} titre={nomComplet(e)} sousTitre={classeDe(scolarite.lire(), e.classeId)?.nom} action={<Bouton variante="primaire" icone={Wallet} desactive={s.reste === 0} onClick={() => ouvrirPayer(e.id)}>Payer</Bouton>}>
               <Grille colonnes={2}>
                 <StatTile libelle="Reste à payer" valeur={entier(s.reste)} unite="FCFA" statut={s.retard > 0 ? { ton: 'critique', texte: `${fcfa(s.retard)} en retard` } : { ton: 'bon', texte: 'À jour' }} />
                 <StatTile libelle="Déjà payé" valeur={entier(s.paye)} unite="FCFA" />
@@ -129,20 +129,39 @@ function PayerMobileMoney({ eleveId, fermer }: { eleveId: string; fermer: () => 
   const { ecole } = useSession();
   const ecoleId = ecole?.id ?? '';
   const etatPaiements = useStore(paiements);
-  const disponibles = moyensDisponibles(ecoleId, 'parent', etatPaiements).map((x) => x.moyen as ModePaiement);
+  // Mode http : les trois opérateurs ; l'école n'a pas encore de réglage des moyens de paiement côté serveur.
+  const disponibles = MODE_DEMO ? moyensDisponibles(ecoleId, 'parent', etatPaiements).map((x) => x.moyen as ModePaiement) : (['mtn-momo', 'moov-money', 'celtiis-cash'] as ModePaiement[]);
   const operateur = (disponibles.includes(choixOperateur) ? choixOperateur : disponibles[0]) as MoyenMobile | undefined;
-  const frais = operateur && typeof montant === 'number' ? fraisParent(ecoleId, operateur, montant, etatPaiements) : 0;
+  const frais = MODE_DEMO && operateur && typeof montant === 'number' ? fraisParent(ecoleId, operateur, montant, etatPaiements) : 0;
   const [numero, setNumero] = useState('+229 01 97 12 34 56');
   const [etat, setEtat] = useState<'saisie' | 'attente' | 'reussi' | 'echec'>('saisie');
-  const [recu, setRecu] = useState<Recu | null>(null);
+  const [recu, setRecu] = useState<Pick<Recu, 'numero' | 'montant'> | null>(null);
   useEffect(() => {
     if (etat !== 'attente') return;
+    if (!MODE_DEMO) {
+      let actif = true;
+      familleHttp
+        .payer(eleveId, montant as number, operateur!, numero)
+        .then((r) => {
+          if (!actif) return;
+          setRecu(r.recu ? { numero: r.recu, montant: montant as number } : null);
+          setEtat(r.reussi && r.recu ? 'reussi' : 'echec');
+        })
+        .catch((e: unknown) => {
+          if (!actif) return;
+          notifier(e instanceof Error ? e.message : 'Paiement impossible.', 'critique');
+          setEtat('echec');
+        });
+      return () => {
+        actif = false;
+      };
+    }
     const t = setTimeout(() => {
       setRecu(actionsFinance.encaisser(eleveId, montant as number, operateur!));
       setEtat('reussi');
     }, 3000);
     return () => clearTimeout(t);
-  }, [etat, eleveId, montant, operateur]);
+  }, [etat, eleveId, montant, operateur, numero]);
   const e = scolarite.lire().eleves.find((x) => x.id === eleveId)!;
   return (
     <Dialogue titre={`Payer pour ${e.prenoms}`} fermer={fermer}>
@@ -231,9 +250,13 @@ function PayerMobileMoney({ eleveId, fermer }: { eleveId: string; fermer: () => 
           <Loader2 className="spin" size={36} aria-hidden />
           <strong>Validez le paiement sur votre téléphone</strong>
           <p className="muted">Composez votre code secret {operateur && LIBELLE_MODE[operateur]} pour autoriser {fcfa((montant as number) + frais)}.</p>
-          <Bouton variante="fantome" onClick={() => setEtat('echec')}>
-            Simuler un échec
-          </Bouton>
+          {MODE_DEMO ? (
+            <Bouton variante="fantome" onClick={() => setEtat('echec')}>
+              Simuler un échec
+            </Bouton>
+          ) : (
+            <p className="small muted">En local, le simulateur confirme en 3 secondes ; un numéro finissant par 99 est refusé.</p>
+          )}
         </div>
       )}
       {etat === 'reussi' && recu && (
@@ -245,7 +268,7 @@ function PayerMobileMoney({ eleveId, fermer }: { eleveId: string; fermer: () => 
           </p>
           <QrVerification valeur={recu.numero} />
           <div className="row-actions">
-            <Bouton onClick={() => notifier('Reçu téléchargé.', 'info')}>Télécharger</Bouton>
+            {MODE_DEMO && <Bouton onClick={() => notifier('Reçu téléchargé.', 'info')}>Télécharger</Bouton>}
             <Bouton variante="primaire" onClick={fermer}>
               Terminer
             </Bouton>
@@ -455,7 +478,7 @@ export function DocumentsFamillePage() {
                 libelle: '',
                 align: 'droite',
                 rendu: (d) => (
-                  <Bouton variante="fantome" onClick={() => ouvrirDocument(d.numero)}>
+                  <Bouton variante="fantome" onClick={() => (MODE_DEMO || !d.id ? ouvrirDocument(d.numero) : void reussir(() => familleHttp.ouvrirDocument(d.id!)))}>
                     Ouvrir
                   </Bouton>
                 ),
@@ -489,6 +512,7 @@ function DemanderDocumentParent({ fermer }: { fermer: () => void }) {
           <Bouton
             variante="primaire"
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => familleHttp.demanderDocument(eleveId, type), 'Demande envoyée au secrétariat.').then((ok) => ok && fermer());
               actionsAdministratif.demander({ eleveId, type, demandeur: 'Parent', motif });
               notifier('Demande envoyée au secrétariat.');
               fermer();
@@ -503,7 +527,7 @@ function DemanderDocumentParent({ fermer }: { fermer: () => void }) {
         <Choix valeur={eleveId} onChange={setEleveId} options={enfants.map((e) => ({ valeur: e.id, libelle: nomComplet(e) }))} />
       </Champ>
       <Champ libelle="Type">
-        <Choix valeur={type} onChange={setType} options={TYPES_DOCUMENT.filter((t) => t !== 'Certificat de radiation').map((t) => ({ valeur: t, libelle: t }))} />
+        <Choix valeur={type} onChange={setType} options={TYPES_DOCUMENT.filter((t) => (MODE_DEMO ? t !== 'Certificat de radiation' : t in TYPES_DOCUMENT_API)).map((t) => ({ valeur: t, libelle: t }))} />
       </Champ>
       <Champ libelle="Motif">
         <Zone valeur={motif} onChange={setMotif} lignes={2} />
@@ -594,6 +618,7 @@ export function TransfertsFamillePage() {
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
+            if (!MODE_DEMO) return notifier('Refus par le parent : pas encore branché sur le serveur. Contactez l’école.', 'critique');
             actionsScolarite.refuserTransfert(refus.id, `Refusé par le parent${m ? ` : ${m}` : ''}`);
             notifier('Transfert refusé.', 'info');
           }}
@@ -608,6 +633,7 @@ export function TransfertsFamillePage() {
           danger
           fermer={fermerAnnulation}
           confirmer={(m) => {
+            if (!MODE_DEMO) return notifier('Annulation par le parent : pas encore branchée sur le serveur. Contactez l’école.', 'critique');
             actionsScolarite.refuserTransfert(annulation.id, `Annulé par le parent : ${m}`);
             notifier('Transfert annulé.', 'info');
           }}
@@ -633,6 +659,8 @@ function ConsentirTransfert({ t, prenom, fermer }: { t: Transfert; prenom: strin
             variante="primaire"
             desactive={!/^\d{6}$/.test(code)}
             onClick={() => {
+              if (!MODE_DEMO)
+                return void reussir(() => familleHttp.consentirTransfert(t.id, code), `Consentement enregistré. ${t.ecoleAutre} doit maintenant accepter ${prenom}.`).then((ok) => ok && fermer());
               if (code !== CODE_DEMO) return setErreur('Code incorrect. Vérifiez le SMS reçu.');
               actionsScolarite.avancerTransfert(t.id, 1);
               notifier(`Consentement enregistré. ${t.ecoleAutre} doit maintenant accepter ${prenom}.`);
@@ -671,7 +699,7 @@ function ConsentirTransfert({ t, prenom, fermer }: { t: Transfert; prenom: strin
         </div>
       </div>
       <p className="small muted">Les sommes dues à l’école actuelle restent dues : elle peut différer la libération tant qu’elles ne sont pas réglées.</p>
-      <Champ libelle={`Code reçu par SMS au ${compte?.telephone ?? 'numéro du compte'}`} aide={`Démonstration : ${CODE_DEMO}`} erreur={erreur ?? undefined}>
+      <Champ libelle={`Code reçu par SMS au ${compte?.telephone ?? 'numéro du compte'}`} aide={MODE_DEMO ? `Démonstration : ${CODE_DEMO}` : undefined} erreur={erreur ?? undefined}>
         <Texte
           valeur={code}
           onChange={(v) => {
@@ -751,6 +779,8 @@ export function DemanderTransfertParentPage() {
                 variante="primaire"
                 desactive={!eleve || !ecole || !classe}
                 onClick={() => {
+                  // Le serveur attend l'identifiant de l'école d'accueil : pas encore d'annuaire des écoles lisible par les familles.
+                  if (!MODE_DEMO) return notifier('Demande de transfert par le parent : pas encore branchée sur le serveur. Contactez l’école.', 'critique');
                   actionsScolarite.demanderTransfert(eleveId, ecole, classe, memeGroupe, 'parent');
                   notifier('Demande de transfert envoyée.');
                   naviguer('/transfert');

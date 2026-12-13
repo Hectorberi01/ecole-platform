@@ -146,7 +146,22 @@ export async function chargerCommunication(role: string) {
   ]);
 }
 
+/** Personnel qu'un parent peut rencontrer (Identité). */
+export interface Interlocuteur {
+  id: string;
+  nom: string;
+  role: string;
+}
+
 export const communicationHttp = {
+  interlocuteurs: () => passerelle.get<Interlocuteur[]>('/api/identite/v1/utilisateurs/interlocuteurs'),
+
+  /** Le serveur retient un seul créneau ; durée d'un entretien : 30 minutes. */
+  async demanderRdv(interlocuteur: string, objet: string, debut: string, eleve?: string) {
+    await passerelle.post(`${BASE}/rendez-vous`, { interlocuteur, objet, debut: new Date(debut).toISOString(), duree: '00:30:00', eleve: eleve ?? null });
+    await chargerRendezVous();
+  },
+
   async envoyer(id: string, texte: string) {
     await passerelle.post(`${BASE}/conversations/${id}/messages`, { texte });
     await chargerConversations();

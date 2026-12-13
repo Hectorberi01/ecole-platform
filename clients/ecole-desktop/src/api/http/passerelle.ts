@@ -32,6 +32,8 @@ async function json<T>(reponse: Response): Promise<T> {
 export const passerelle = {
   get: async <T>(chemin: string) => json<T>(await envoyer('GET', chemin, undefined, {})),
   post: async <T = void>(chemin: string, corps?: unknown, options: OptionsAppel = {}) => json<T>(await envoyer('POST', chemin, corps ?? {}, options)),
+  /** Fichier (PDF) téléchargé avec le jeton. */
+  fichier: async (chemin: string) => (await envoyer('GET', chemin, undefined, {})).blob(),
   /** Envoi multipart (pièce jointe). */
   formulaire: async <T = void>(chemin: string, corps: FormData) => json<T>(await envoyer('POST', chemin, corps, {})),
   put: async <T = void>(chemin: string, corps: unknown, options: OptionsAppel = {}) => json<T>(await envoyer('PUT', chemin, corps, options)),

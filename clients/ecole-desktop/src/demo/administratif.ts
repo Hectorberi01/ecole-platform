@@ -19,6 +19,8 @@ export interface DemandeDocument {
 }
 
 export interface DocumentDelivre {
+  /** Mode http : identifiant du PDF (GET /documents/{id}). */
+  id?: string;
   numero: string;
   type: TypeDocument;
   eleveId: string;

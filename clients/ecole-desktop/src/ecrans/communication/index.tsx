@@ -15,7 +15,7 @@ import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
-import { communicationHttp } from '../../api/http/synchro/communication';
+import { communicationHttp, type Interlocuteur } from '../../api/http/synchro/communication';
 
 // 138-140. Conversations
 function Conversations() {
@@ -376,10 +376,53 @@ function RepondreRdv({ r, fermer }: { r: RendezVous; fermer: () => void }) {
   );
 }
 
+const LIBELLES_ROLE: Record<string, string> = { directeur: 'Direction', censeur: 'Censeur', secretaire: 'Secrétariat', surveillant: 'Surveillance', enseignant: 'Enseignant' };
+
 function DemanderRdv({ fermer }: { fermer: () => void }) {
   const [avec, setAvec] = useState('');
   const [objet, setObjet] = useState('');
   const [creneaux, setCreneaux] = useState(['2026-12-14T16:00', '2026-12-15T17:00']);
+  // Mode http : interlocuteurs lus sur le serveur, un seul créneau, enfant concerné.
+  const [personnel, setPersonnel] = useState<Interlocuteur[]>([]);
+  const enfants = useStore(scolarite).eleves;
+  const [eleve, setEleve] = useState('');
+  useEffect(() => {
+    if (!MODE_DEMO) void communicationHttp.interlocuteurs().then(setPersonnel, () => setPersonnel([]));
+  }, []);
+  if (!MODE_DEMO)
+    return (
+      <Dialogue
+        titre="Demander un rendez-vous"
+        fermer={fermer}
+        actions={
+          <>
+            <Bouton onClick={fermer}>Annuler</Bouton>
+            <Bouton
+              variante="primaire"
+              desactive={!avec || !objet.trim() || !creneaux[0]}
+              onClick={() => void reussir(() => communicationHttp.demanderRdv(avec, objet.trim(), creneaux[0], eleve || undefined), 'Demande de rendez-vous envoyée.').then((ok) => ok && fermer())}
+            >
+              Envoyer
+            </Bouton>
+          </>
+        }
+      >
+        <Champ libelle="Interlocuteur">
+          <Choix valeur={avec} onChange={setAvec} options={[{ valeur: '', libelle: personnel.length ? 'Choisir…' : 'Chargement…' }, ...personnel.map((p) => ({ valeur: p.id, libelle: `${p.nom} — ${LIBELLES_ROLE[p.role] ?? p.role}` }))]} />
+        </Champ>
+        {enfants.length > 0 && (
+          <Champ libelle="Enfant concerné">
+            <Choix valeur={eleve} onChange={setEleve} options={[{ valeur: '', libelle: 'Aucun en particulier' }, ...enfants.map((e) => ({ valeur: e.id, libelle: `${e.prenoms} ${e.nom}` }))]} />
+          </Champ>
+        )}
+        <Champ libelle="Motif">
+          <Texte valeur={objet} onChange={setObjet} />
+        </Champ>
+        <Champ libelle="Créneau souhaité">
+          <input className="input" type="datetime-local" value={creneaux[0]} onChange={(e) => setCreneaux([e.target.value])} />
+        </Champ>
+      </Dialogue>
+    );
   return (
     <Dialogue
       titre="Demander un rendez-vous"

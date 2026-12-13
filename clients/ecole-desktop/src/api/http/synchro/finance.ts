@@ -25,7 +25,7 @@ interface EcheanceApi {
   statut: 'AVenir' | 'EnRetard' | 'Payee';
 }
 
-interface RecuApi {
+export interface RecuApi {
   numero: string;
   emisLe: string;
   eleveId: string;
@@ -127,7 +127,7 @@ function versFrais(g: Grille) {
   return { frais: [...frais.values()], reductions };
 }
 
-const versRecu = (r: RecuApi): Recu => {
+export const versRecu = (r: RecuApi): Recu => {
   const emis = new Date(r.emisLe);
   return {
     numero: r.numero,

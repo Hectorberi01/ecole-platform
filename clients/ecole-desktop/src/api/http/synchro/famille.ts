@@ -1,12 +1,13 @@
 import { elevesDuJeton } from '../authentification';
 import { ErreurApi } from '../erreurs';
 import { passerelle } from '../passerelle';
+import { administratif, type DemandeDocument, type DocumentDelivre, type TypeDocument } from '../../../demo/administratif';
 import { evaluation, LIBELLE_TYPE, type BulletinServeur, type Evaluation, type TypeEval } from '../../../demo/evaluation';
 import { finance, type Tranche } from '../../../demo/finance';
-import { definirEnfants, scolarite, type Eleve } from '../../../demo/scolarite';
+import { definirEnfants, scolarite, type Eleve, type Transfert } from '../../../demo/scolarite';
 import { definirDevoirs, JOURS, vieScolaire, type Cours } from '../../../demo/vieScolaire';
 import { chargerPlans, periodeCourante } from './evaluation';
-import { STATUTS_ECHEANCE } from './finance';
+import { STATUTS_ECHEANCE, versRecu, type RecuApi } from './finance';
 import { matiereDe } from './rh';
 import { versAnnee, versClasse, versTuteurs, type AnneeApi, type ClasseApi, type FicheApi } from './scolarite';
 import { enregistrerAbsences, type AbsenceApi } from './vieScolaire';
@@ -154,6 +155,87 @@ async function chargerSoldes(eleves: Eleve[]) {
   finance.modifier((f) => ({ ...f, echeancesApi, echeanciers }));
 }
 
+interface DocumentsApi {
+  demandes: Array<{ id: string; type: string; demandeeLe: string; statut: 'EnAttente' | 'Delivree' | 'Refusee'; motifRefus: string | null }>;
+  documents: Array<{ id: string; numero: string; type: string; delivreLe: string; statut: 'Delivre' | 'Annule'; motifAnnulation: string | null }>;
+}
+
+interface TransfertApi {
+  id: string;
+  eleveId: string;
+  statut: 'Demande' | 'Consenti' | 'Accepte' | 'Differe' | 'Libere' | 'DossierTransfere' | 'Transfere' | 'Accueilli' | 'Annule';
+  demandeeLe: string;
+  motifReport: string | null;
+  motifAnnulation: string | null;
+}
+
+const TYPES_DOCUMENT: Record<string, TypeDocument> = {
+  CertificatScolarite: 'Certificat de scolarité',
+  AttestationFrequentation: 'Attestation de fréquentation',
+  CertificatRadiation: 'Certificat de radiation',
+};
+/** Types que le serveur délivre sur demande d'un parent. */
+export const TYPES_DOCUMENT_API: Partial<Record<TypeDocument, string>> = { 'Certificat de scolarité': 'CertificatScolarite', 'Attestation de fréquentation': 'AttestationFrequentation' };
+const ETAPES: Record<TransfertApi['statut'], number> = { Demande: 0, Consenti: 1, Accepte: 2, Differe: 2, Libere: 3, DossierTransfere: 4, Transfere: 5, Accueilli: 6, Annule: 0 };
+const OPERATEURS_API: Record<string, string> = { 'mtn-momo': 'Mtn', 'moov-money': 'Moov', 'celtiis-cash': 'Celtiis' };
+
+async function chargerRecus(eleves: Eleve[]) {
+  const listes = await Promise.all(eleves.map((e) => passerelle.get<RecuApi[]>(`/api/finance/v1/eleves/${e.id}/recus`)));
+  finance.modifier((f) => ({ ...f, recus: listes.flat().map(versRecu).sort((a, b) => `${b.date}${b.heure}`.localeCompare(`${a.date}${a.heure}`)) }));
+}
+
+async function chargerDocuments(eleves: Eleve[]) {
+  const dossiers = await Promise.all(eleves.map((e) => passerelle.get<DocumentsApi>(`/api/administratif/v1/eleves/${e.id}/documents`)));
+  const demandes: DemandeDocument[] = [];
+  const registre: DocumentDelivre[] = [];
+  eleves.forEach((e, i) => {
+    for (const d of dossiers[i].demandes)
+      demandes.push({
+        id: d.id,
+        eleveId: e.id,
+        type: TYPES_DOCUMENT[d.type] ?? 'Certificat de scolarité',
+        demandeur: 'Parent',
+        motif: '',
+        date: d.demandeeLe.slice(0, 10),
+        statut: d.statut === 'Delivree' ? 'delivree' : d.statut === 'Refusee' ? 'refusee' : 'demandee',
+        ...(d.motifRefus ? { motifRefus: d.motifRefus } : {}),
+      });
+    for (const d of dossiers[i].documents)
+      registre.push({
+        id: d.id,
+        numero: d.numero,
+        type: TYPES_DOCUMENT[d.type] ?? 'Certificat de scolarité',
+        eleveId: e.id,
+        date: d.delivreLe.slice(0, 10),
+        statut: d.statut === 'Annule' ? 'annule' : 'valide',
+        ...(d.motifAnnulation ? { motifAnnulation: d.motifAnnulation } : {}),
+      });
+  });
+  administratif.modifier((a) => ({ ...a, demandes, registre }));
+}
+
+/** Départs par transfert ; le nom de l'école d'accueil n'est pas encore lisible (pas d'annuaire des écoles). */
+async function chargerTransferts(eleves: Eleve[]) {
+  const listes = await Promise.all(eleves.map((e) => passerelle.get<TransfertApi[]>(`/api/scolarite/v1/transferts?eleveId=${e.id}`)));
+  const transferts: Transfert[] = listes.flat().map((t) => {
+    const e = eleves.find((x) => x.id === t.eleveId);
+    return {
+      id: t.id,
+      eleveId: t.eleveId,
+      eleveNom: e ? `${e.prenoms} ${e.nom}` : '',
+      sens: 'sortant',
+      ecoleAutre: 'École d’accueil',
+      classeSouhaitee: '',
+      date: t.demandeeLe.slice(0, 10),
+      etape: ETAPES[t.statut],
+      ...(t.statut === 'Differe' ? { differe: t.motifReport ?? 'Différé' } : {}),
+      ...(t.statut === 'Annule' ? { annule: t.motifAnnulation ?? 'Annulé' } : {}),
+      memeGroupe: false,
+    };
+  });
+  scolarite.modifier((s) => ({ ...s, transferts }));
+}
+
 /** Parent ou élève : tout part des élèves du jeton. Les plans d'évaluation donnent les coefficients des moyennes. */
 export async function chargerFamille(role: string) {
   const ids = elevesDuJeton();
@@ -168,7 +250,7 @@ export async function chargerFamille(role: string) {
     chargerEmplois(eleves),
     chargerAbsences(eleves),
     chargerDevoirs(eleves),
-    role === 'parent' ? chargerSoldes(eleves) : null,
+    ...(role === 'parent' ? [chargerSoldes(eleves), chargerRecus(eleves), chargerDocuments(eleves), chargerTransferts(eleves)] : []),
   ]);
 }
 
@@ -182,5 +264,39 @@ export const familleHttp = {
       await passerelle.formulaire(`/api/vie-scolaire/v1/absences/${absence}/justificatifs`, corps);
     }
     await chargerAbsences(scolarite.lire().eleves);
+  },
+
+  /** Mobile Money : la confirmation arrive par l'opérateur (simulateur local : 3 s) ; on suit le paiement jusqu'à l'issue. */
+  async payer(eleveId: string, montant: number, operateur: string, numero: string): Promise<{ reussi: boolean; recu: string | null }> {
+    const echeancier = finance.lire().echeanciers[eleveId];
+    if (!echeancier) throw new ErreurApi(409, 'Aucun échéancier pour cet élève.');
+    const id = await passerelle.post<string>('/api/finance/v1/paiements/mobile-money', { echeancierId: echeancier, montant, operateur: OPERATEURS_API[operateur] ?? 'Mtn', numeroPayeur: numero });
+    for (let essai = 0; essai < 60; essai++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const p = await passerelle.get<{ statut: string; numeroRecu: string | null }>(`/api/finance/v1/paiements/${id}`);
+      if (p.statut === 'Initie') continue;
+      const eleves = scolarite.lire().eleves;
+      await Promise.all([chargerSoldes(eleves), chargerRecus(eleves)]);
+      return { reussi: p.statut === 'Confirme', recu: p.numeroRecu };
+    }
+    return { reussi: false, recu: null };
+  },
+
+  async demanderDocument(eleveId: string, type: TypeDocument) {
+    const api = TYPES_DOCUMENT_API[type];
+    if (!api) throw new ErreurApi(422, 'Ce document se demande au secrétariat.');
+    await passerelle.post('/api/administratif/v1/demandes-documents', { eleveId, type: api });
+    await chargerDocuments(scolarite.lire().eleves);
+  },
+
+  /** Ouvre le PDF délivré dans une fenêtre du système. */
+  async ouvrirDocument(id: string) {
+    const pdf = await passerelle.fichier(`/api/administratif/v1/documents/${id}`);
+    window.open(URL.createObjectURL(pdf), '_blank');
+  },
+
+  async consentirTransfert(id: string, code: string) {
+    await passerelle.post(`/api/scolarite/v1/transferts/${id}/consentement`, { code });
+    await chargerTransferts(scolarite.lire().eleves);
   },
 };
