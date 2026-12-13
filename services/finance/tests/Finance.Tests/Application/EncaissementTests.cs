@@ -67,6 +67,16 @@ public sealed class EncaissementTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_parent_ne_paie_pas_l_echeancier_d_un_autre_enfant()
+    {
+        var echeancier = await Echeancier();
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        _app.Utilisateur.ElevesAccessibles = [Guid.CreateVersion7()];
+
+        (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Error.ShouldBe(FinanceErrors.EcheancierIntrouvable);
+    }
+
+    [Fact]
     public async Task Le_webhook_mobile_money_rejoue_ne_confirme_qu_une_fois_et_le_rapprochement_rattrape_un_webhook_perdu()
     {
         var echeancier = await Echeancier();

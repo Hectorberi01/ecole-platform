@@ -1,7 +1,10 @@
+using System.Net;
+using System.Text.Json;
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Persistence.Socle;
 using BuildingBlocks.Tenancy;
+using BuildingBlocks.Web.Webhooks;
 using Finance.Application.Abstractions;
 using Finance.Domain.Caisse;
 using Finance.Domain.Depenses;
@@ -248,12 +251,14 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         echeances.ShouldAllBe(e => e.EleveId == eleve && e.EcheancierId == echeancier.Id.Value);
         echeances.Sum(e => e.Paye).ShouldBe(25_000);
 
-        var recu = (await lecteur.RecusAsync(new DateOnly(2026, 9, 1), Ct)).ShouldHaveSingleItem();
+        var recu = (await lecteur.RecusAsync(new DateOnly(2026, 9, 1), null, Ct)).ShouldHaveSingleItem();
+        (await lecteur.RecusAsync(null, recu.EleveId, Ct)).ShouldHaveSingleItem();
+        (await lecteur.RecusAsync(null, Guid.CreateVersion7(), Ct)).ShouldBeEmpty();
         recu.Mode.ShouldBe("Especes");
         recu.Poste.ShouldBe("C2");
         recu.MotifAnnulation.ShouldBeNull();
         recu.Imputations.Sum(i => i.Montant).ShouldBe(25_000);
-        (await lecteur.RecusAsync(new DateOnly(2026, 9, 11), Ct)).ShouldBeEmpty();
+        (await lecteur.RecusAsync(new DateOnly(2026, 9, 11), null, Ct)).ShouldBeEmpty();
 
         var ouverte = await lecteur.SessionOuverteAsync(caissier, Ct);
         ouverte!.Encaisse.ShouldBe(25_000);
@@ -262,6 +267,38 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var depenseLue = (await lecteur.DepensesAsync(Ct)).ShouldHaveSingleItem();
         depenseLue.Categorie.ShouldBe("Energie");
         depenseLue.Montant.ShouldBe(40_000);
+    }
+
+    [Fact]
+    public async Task Le_webhook_confirme_le_paiement_sans_ecole_courante()
+    {
+        const string Secret = "secret-de-test-confirmation";
+        var ecole = NouvelleEcole();
+        var echeancier = NouvelEcheancier(ecole, Guid.CreateVersion7(), Guid.CreateVersion7());
+        var paiement = Paiement.InitierMobileMoney(ecole, echeancier.Eleve, echeancier.Id, Money.FromXof(5_000), Operateur.Mtn, NumeroMobileMoney.Depuis("0197000001").Value, _horloge).Value;
+        await EnregistrerAsync(ecole, s =>
+        {
+            s.GetRequiredService<IEcheancierRepository>().Add(echeancier);
+            s.GetRequiredService<IPaiementRepository>().Add(paiement);
+        });
+        using var hote = factory.WithWebHostBuilder(b => b.UseSetting("Webhooks:MobileMoney:Mtn:Secret", Secret));
+        var corps = JsonSerializer.SerializeToUtf8Bytes(new { paiementId = paiement.Id.Value, reussi = true, referenceOperateur = $"MTN-{Guid.NewGuid():N}" });
+        var requete = new HttpRequestMessage(HttpMethod.Post, "/api/finance/v1/webhooks/mobile-money/mtn") { Content = new ByteArrayContent(corps) };
+        requete.Content.Headers.ContentType = new("application/json");
+        requete.Headers.Add("X-Signature", SignatureWebhook.Calculer(Secret, corps));
+
+        (await hote.CreateClient().SendAsync(requete, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Traitement différé : l'école du paiement est retrouvée malgré la sécurité par ligne.
+        var statut = StatutPaiement.Initie;
+        for (var essai = 0; essai < 40 && statut == StatutPaiement.Initie; essai++)
+        {
+            await Task.Delay(250, Ct);
+            await using var scope = Scope(ecole);
+            statut = (await scope.ServiceProvider.GetRequiredService<IPaiementRepository>().GetAsync(paiement.Id, Ct))!.Statut;
+        }
+
+        statut.ShouldBe(StatutPaiement.Confirme);
     }
 
     private Echeancier NouvelEcheancier(EcoleId ecole, Guid eleve, Guid inscription, Guid? annee = null)

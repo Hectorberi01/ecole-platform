@@ -27,7 +27,7 @@ public sealed class LecteurFinanceVide : ILecteurFinance
 
     public Task<IReadOnlyList<EcheanceEleveDto>> EcheancesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<EcheanceEleveDto>>([]);
 
-    public Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<RecuDto>>([]);
+    public Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<RecuDto>>([]);
 
     public Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken) => Task.FromResult<SessionCaisseDto?>(null);
 

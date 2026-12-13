@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Messaging;
+using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Domain.Results;
 using BuildingBlocks.Domain;
 using Finance.Application.Abstractions;
@@ -12,12 +13,14 @@ internal sealed class InitierPaiementMobileMoneyHandler(
     IEcheancierRepository echeanciers,
     IPaiementRepository paiements,
     IPasserelleMobileMoney passerelle,
+    IUtilisateurCourant courant,
     TimeProvider temps) : ICommandHandler<InitierPaiementMobileMoneyCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(InitierPaiementMobileMoneyCommand request, CancellationToken cancellationToken)
     {
         var echeancier = await echeanciers.GetAsync(new EcheancierId(request.EcheancierId), cancellationToken);
-        if (echeancier is null)
+        // Un parent ne paie que pour ses enfants (élèves du jeton).
+        if (echeancier is null || (courant.ElevesAccessibles is { } enfants && !enfants.Contains(echeancier.Eleve)))
         {
             return FinanceErrors.EcheancierIntrouvable;
         }

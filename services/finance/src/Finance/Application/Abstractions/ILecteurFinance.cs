@@ -26,7 +26,8 @@ public interface ILecteurFinance
 
     Task<IReadOnlyList<EcheanceEleveDto>> EcheancesAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, CancellationToken cancellationToken);
+    /// <summary>Reçus depuis la date (tous si nulle), de tous les élèves ou d'un seul.</summary>
+    Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken);
 
     Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken);
 

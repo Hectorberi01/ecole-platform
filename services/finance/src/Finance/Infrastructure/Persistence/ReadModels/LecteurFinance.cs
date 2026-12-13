@@ -153,9 +153,9 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
             new { tenant = tenant.RequireTenantId() },
             cancellationToken);
 
-    public async Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken)
     {
-        var parametres = new { tenant = tenant.RequireTenantId(), depuis = depuis is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : (DateTimeOffset?)null };
+        var parametres = new { tenant = tenant.RequireTenantId(), depuis = depuis is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : (DateTimeOffset?)null, eleve };
         var recus = await db.ListeAsync<LigneRecuListe>(
             """
             SELECT p.id AS paiement_id, r.numero, r.emis_le, p.eleve_id, p.montant, p.mode, p.operateur, s.poste,
@@ -163,7 +163,7 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
             FROM recus r
             JOIN paiements p ON p.id = r.paiement_id
             LEFT JOIN sessions_caisse s ON s.id = p.session_id
-            WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis)
+            WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis) AND (@eleve IS NULL OR p.eleve_id = @eleve)
             ORDER BY r.emis_le DESC, r.numero DESC
             """,
             parametres,
@@ -174,7 +174,8 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
                 FROM imputations i
                 JOIN echeances e ON e.id = i.echeance_id
                 JOIN recus r ON r.paiement_id = i.paiement_id
-                WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis)
+                JOIN paiements p ON p.id = i.paiement_id
+                WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis) AND (@eleve IS NULL OR p.eleve_id = @eleve)
                 ORDER BY e.date_limite, e.numero
                 """,
                 parametres,
