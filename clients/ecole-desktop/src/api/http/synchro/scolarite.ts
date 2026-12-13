@@ -1,5 +1,6 @@
 import { passerelle } from '../passerelle';
-import { scolarite, type AnneeScolaire, type Classe, type Eleve, type Niveau, type Tuteur } from '../../../demo/scolarite';
+import { finance } from '../../../demo/finance';
+import { scolarite, type AnneeScolaire, type Classe, type Eleve, type Inscription, type Niveau, type Tuteur } from '../../../demo/scolarite';
 
 const BASE = '/api/scolarite/v1';
 
@@ -36,11 +37,22 @@ interface EleveApi {
   classeId: string | null;
 }
 
+interface InscriptionApi {
+  id: string;
+  eleveId: string;
+  classeId: string;
+  anneeScolaireId: string;
+  type: 'Nouvelle' | 'Reinscription' | 'Transfert';
+  statut: 'Demandee' | 'Validee' | 'Annulee' | 'Transferee';
+  demandeeLe: string;
+  motifAnnulation: string | null;
+}
+
 interface FicheApi {
   tuteurs: Array<{ id: string; nom: string; prenoms: string; telephone: string; lien: string; contactPrincipal: boolean }>;
 }
 
-const NIVEAUX: Record<string, Niveau> = {
+export const NIVEAUX: Record<string, Niveau> = {
   Maternelle1: 'Maternelle',
   Maternelle2: 'Maternelle',
   CI: 'CI',
@@ -57,7 +69,7 @@ const NIVEAUX: Record<string, Niveau> = {
   Premiere: '1ère',
   Terminale: 'Tle',
 };
-const NIVEAUX_API = Object.fromEntries(Object.entries(NIVEAUX).filter(([api]) => api !== 'Maternelle1').map(([api, n]) => [n, api])) as Record<Niveau, string>;
+export const NIVEAUX_API = Object.fromEntries(Object.entries(NIVEAUX).filter(([api]) => api !== 'Maternelle1').map(([api, n]) => [n, api])) as Record<Niveau, string>;
 const LIENS: Record<string, Tuteur['lien']> = { Pere: 'Père', Mere: 'Mère' };
 const LIENS_API: Record<Tuteur['lien'], string> = { Père: 'Pere', Mère: 'Mere', 'Tuteur légal': 'TuteurLegal' };
 const STATUTS_ANNEE: Record<AnneeApi['statut'], AnneeScolaire['statut']> = { EnPreparation: 'preparation', Ouverte: 'ouverte', Cloturee: 'cloturee' };
@@ -69,7 +81,7 @@ const versAnnee = (a: AnneeApi): AnneeScolaire => ({
   debut: a.debut,
   fin: a.fin,
   statut: STATUTS_ANNEE[a.statut],
-  periodes: a.periodes.map((p) => ({ libelle: `${ORDINAUX[p.numero - 1] ?? `${p.numero}e`} ${a.periodes.length === 2 ? 'semestre' : 'trimestre'}`, debut: p.debut, fin: p.fin })),
+  periodes: a.periodes.map((p) => ({ id: p.id, libelle: `${ORDINAUX[p.numero - 1] ?? `${p.numero}e`} ${a.periodes.length === 2 ? 'semestre' : 'trimestre'}`, debut: p.debut, fin: p.fin })),
 });
 
 const versClasse = (c: ClasseApi): Classe => ({ id: c.id, nom: c.nom, niveau: NIVEAUX[c.niveau] ?? 'CI', serie: c.serie ?? undefined, capacite: c.capacite, statut: c.statut === 'Ouverte' ? 'ouverte' : 'fermee' });
@@ -88,6 +100,38 @@ const versEleve = (e: EleveApi, existant?: Eleve): Eleve => ({
   pieces: existant?.pieces ?? [],
   parcours: existant?.parcours ?? [],
 });
+
+const TYPES_INSCRIPTION: Record<InscriptionApi['type'], Inscription['type']> = { Nouvelle: 'nouvelle', Reinscription: 'reinscription', Transfert: 'transfert' };
+const STATUTS_INSCRIPTION: Record<InscriptionApi['statut'], Inscription['statut']> = { Demandee: 'demandee', Validee: 'validee', Annulee: 'annulee', Transferee: 'transferee' };
+
+/** Frais d'inscription soldés d'après les échéances Finance (faux tant qu'elles ne sont pas chargées). */
+export const fraisInscriptionPayes = (eleveId: string) => {
+  const tranches = (finance.lire().echeancesApi[eleveId] ?? []).filter((t) => /inscription/i.test(t.libelle));
+  return tranches.length > 0 && tranches.every((t) => t.statut === 'payee');
+};
+
+const versInscription = (i: InscriptionApi, annees: AnneeScolaire[]): Inscription => {
+  const d = new Date(i.demandeeLe);
+  return {
+    id: i.id,
+    eleveId: i.eleveId,
+    annee: annees.find((a) => a.id === i.anneeScolaireId)?.libelle ?? '',
+    classeId: i.classeId,
+    type: TYPES_INSCRIPTION[i.type],
+    statut: STATUTS_INSCRIPTION[i.statut],
+    date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
+    fraisPayes: fraisInscriptionPayes(i.eleveId),
+    ...(i.motifAnnulation ? { motif: i.motifAnnulation } : {}),
+  };
+};
+
+/** Inscriptions de l'année ouverte (secrétariat, direction, caisse, comptabilité). */
+export async function chargerInscriptions() {
+  const annees = scolarite.lire().annees;
+  const ouverte = annees.find((a) => a.statut === 'ouverte');
+  const liste = await passerelle.get<InscriptionApi[]>(`${BASE}/inscriptions${ouverte ? `?anneeScolaireId=${ouverte.id}` : ''}`);
+  scolarite.modifier((s) => ({ ...s, inscriptions: liste.map((i) => versInscription(i, annees)) }));
+}
 
 async function tousLesEleves(): Promise<EleveApi[]> {
   const eleves: EleveApi[] = [];
@@ -153,5 +197,19 @@ export const scolariteHttp = {
   async demanderInscription(eleveId: string, classeId: string) {
     await passerelle.post(`${BASE}/inscriptions`, { eleveId, classeId });
     await chargerScolarite();
+    await chargerInscriptions();
+  },
+
+  /** Validation par la direction : Finance crée alors l'échéancier de l'élève. */
+  async validerInscription(id: string) {
+    await passerelle.post(`${BASE}/inscriptions/${id}/validation`);
+    await chargerScolarite();
+    await chargerInscriptions();
+  },
+
+  async annulerInscription(id: string, motif: string) {
+    await passerelle.post(`${BASE}/inscriptions/${id}/annulation`, { motif });
+    await chargerScolarite();
+    await chargerInscriptions();
   },
 };

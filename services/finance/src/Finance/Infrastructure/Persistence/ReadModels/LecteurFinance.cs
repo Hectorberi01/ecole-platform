@@ -2,9 +2,16 @@ using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
 using Finance.Application.Abstractions;
 using Finance.Application.Caisse.Queries.JournalDeCaisse;
+using Finance.Application.Caisse.Queries.SessionCourante;
+using Finance.Application.Depenses.Queries.ListerDepenses;
+using Finance.Application.Echanges;
+using Finance.Application.Encaissement.Queries.ListerRecus;
 using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
+using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+using Finance.Application.Tarification.Queries.ListerGrilles;
+using Finance.Domain.Depenses;
 
 namespace Finance.Infrastructure.Persistence.ReadModels;
 
@@ -93,7 +100,130 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
         return ligne is null ? null : new RecuVerifieDto(ligne.Numero, ligne.Ecole, ligne.Montant, ligne.Devise.Trim(), ligne.EmisLe, ligne.Annule);
     }
 
+    public async Task<IReadOnlyList<GrilleDto>> GrillesAsync(Guid? annee, CancellationToken cancellationToken)
+    {
+        var parametres = new { tenant = tenant.RequireTenantId(), annee };
+        var grilles = await db.ListeAsync<LigneGrille>(
+            """
+            SELECT id, annee_scolaire_id, niveau, CAST(CASE WHEN publiee_le IS NULL THEN 0 ELSE 1 END AS bit) AS publiee
+            FROM grilles_tarifaires
+            WHERE tenant_id = @tenant AND (@annee IS NULL OR annee_scolaire_id = @annee)
+            ORDER BY niveau
+            """,
+            parametres,
+            cancellationToken);
+        var frais = (await db.ListeAsync<LigneFraisLue>(
+                """
+                SELECT l.grille_tarifaire_id, l.type, l.libelle, l.montant, l.nombre_echeances, l.obligatoire
+                FROM lignes_frais l JOIN grilles_tarifaires g ON g.id = l.grille_tarifaire_id
+                WHERE g.tenant_id = @tenant AND (@annee IS NULL OR g.annee_scolaire_id = @annee)
+                ORDER BY CASE l.type WHEN 'Inscription' THEN 0 WHEN 'Scolarite' THEN 1 ELSE 2 END, l.libelle
+                """,
+                parametres,
+                cancellationToken))
+            .ToLookup(l => l.GrilleTarifaireId);
+        var reductions = (await db.ListeAsync<ReductionLue>(
+                """
+                SELECT r.grille_tarifaire_id, r.type, r.taux
+                FROM regles_reduction r JOIN grilles_tarifaires g ON g.id = r.grille_tarifaire_id
+                WHERE g.tenant_id = @tenant AND (@annee IS NULL OR g.annee_scolaire_id = @annee)
+                """,
+                parametres,
+                cancellationToken))
+            .ToLookup(r => r.GrilleTarifaireId);
+        return grilles
+            .Select(g => new GrilleDto(
+                g.Id,
+                g.AnneeScolaireId,
+                g.Niveau,
+                g.Publiee,
+                frais[g.Id].Select(l => new LigneGrilleDto(l.Type, l.Libelle, l.Montant, l.NombreEcheances, l.Obligatoire)).ToList(),
+                reductions[g.Id].Select(r => new ReductionGrilleDto(r.Type, r.Taux)).ToList()))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<EcheanceEleveDto>> EcheancesAsync(CancellationToken cancellationToken) =>
+        await db.ListeAsync<EcheanceEleveDto>(
+            """
+            SELECT ec.eleve_id, e.echeancier_id, e.type, e.libelle, e.montant, e.montant_paye AS paye, e.date_limite, e.statut
+            FROM echeances e JOIN echeanciers ec ON ec.id = e.echeancier_id
+            WHERE ec.tenant_id = @tenant AND e.statut <> 'Annulee'
+            ORDER BY ec.eleve_id, e.date_limite, e.numero
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, CancellationToken cancellationToken)
+    {
+        var parametres = new { tenant = tenant.RequireTenantId(), depuis = depuis is { } d ? new DateTimeOffset(d.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : (DateTimeOffset?)null };
+        var recus = await db.ListeAsync<LigneRecuListe>(
+            """
+            SELECT p.id AS paiement_id, r.numero, r.emis_le, p.eleve_id, p.montant, p.mode, p.operateur, s.poste,
+                   CASE WHEN r.annule_le IS NOT NULL THEN COALESCE(r.motif_annulation, N'Annulé') END AS motif_annulation
+            FROM recus r
+            JOIN paiements p ON p.id = r.paiement_id
+            LEFT JOIN sessions_caisse s ON s.id = p.session_id
+            WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis)
+            ORDER BY r.emis_le DESC, r.numero DESC
+            """,
+            parametres,
+            cancellationToken);
+        var imputations = (await db.ListeAsync<ImputationLue>(
+                """
+                SELECT i.paiement_id, e.libelle AS echeance, i.montant
+                FROM imputations i
+                JOIN echeances e ON e.id = i.echeance_id
+                JOIN recus r ON r.paiement_id = i.paiement_id
+                WHERE r.tenant_id = @tenant AND (@depuis IS NULL OR r.emis_le >= @depuis)
+                ORDER BY e.date_limite, e.numero
+                """,
+                parametres,
+                cancellationToken))
+            .ToLookup(i => i.PaiementId);
+        return recus
+            .Select(r => new RecuDto(
+                r.Numero, r.EmisLe, r.EleveId, r.Montant, r.Mode, r.Operateur, r.Poste, r.MotifAnnulation,
+                imputations[r.PaiementId].Select(i => new ImputationRecuDto(i.Echeance, i.Montant)).ToList()))
+            .ToList();
+    }
+
+    public async Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken) =>
+        await db.PremierAsync<SessionCaisseDto>(
+            """
+            SELECT TOP 1 s.id, s.poste, s.fond_initial, s.ouverte_le,
+                   CAST(COALESCE((SELECT SUM(x.montant) FROM encaissements_especes x WHERE x.session_de_caisse_id = s.id AND x.est_annule = 0), 0) AS bigint) AS encaisse
+            FROM sessions_caisse s
+            WHERE s.tenant_id = @tenant AND s.caissier_id = @caissier AND s.statut = 'Ouverte'
+            ORDER BY s.ouverte_le DESC
+            """,
+            new { tenant = tenant.RequireTenantId(), caissier },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<DepenseDto>> DepensesAsync(CancellationToken cancellationToken)
+    {
+        var depenses = await db.ListeAsync<DepenseDto>(
+            """
+            SELECT id, date, categorie, libelle, montant, justificatif, fournisseur_id
+            FROM depenses
+            WHERE tenant_id = @tenant
+            ORDER BY date DESC, libelle
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+        return depenses.Select(d => d with { Categorie = Enum.Parse<CategorieDepense>(d.Categorie).VersDto().ToString() }).ToList();
+    }
+
     private sealed record LigneSession(Guid Id, string Poste, string Statut, long FondInitial, long? MontantCompte, long? Ecart);
 
     private sealed record LigneRecu(string Numero, string Ecole, long Montant, string Devise, DateTimeOffset EmisLe, bool Annule);
+
+    private sealed record LigneGrille(Guid Id, Guid AnneeScolaireId, string Niveau, bool Publiee);
+
+    private sealed record LigneFraisLue(Guid GrilleTarifaireId, string Type, string Libelle, long Montant, int NombreEcheances, bool Obligatoire);
+
+    private sealed record ReductionLue(Guid GrilleTarifaireId, string Type, decimal Taux);
+
+    private sealed record LigneRecuListe(Guid PaiementId, string Numero, DateTimeOffset EmisLe, Guid EleveId, long Montant, string Mode, string? Operateur, string? Poste, string? MotifAnnulation);
+
+    private sealed record ImputationLue(Guid PaiementId, string Echeance, long Montant);
 }

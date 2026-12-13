@@ -17,6 +17,11 @@ public sealed class Amorcage(OptionsAmorcage options)
         new EtapeTarifs(),
         new EtapeEleves(),
         new EtapeEncaissements(),
+        new EtapeEvaluation(),
+        new EtapeVieScolaire(),
+        new EtapeCommunication(),
+        new EtapeAutresEcoles(),
+        new EtapeIdentifiants(),
     ];
 
     public async Task ExecuterAsync(CancellationToken ct)

@@ -3,6 +3,9 @@ import { autoUpdater } from 'electron-updater';
 import path from 'node:path';
 
 const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+
+// User-Agent en ASCII : Kestrel rejette les en-têtes non ASCII (le productName contient « É » et « — »).
+app.userAgentFallback = app.userAgentFallback.replace(/\S*[^\x00-\x7F]\S*/g, `EcoleDesktop/${app.getVersion()}`);
 let fenetre: BrowserWindow | null = null;
 
 // Une seule instance : un second lancement ramène la fenêtre existante.

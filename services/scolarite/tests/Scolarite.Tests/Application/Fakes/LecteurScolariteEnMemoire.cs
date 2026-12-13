@@ -1,9 +1,10 @@
-using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Application.Lecture;
+using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using Scolarite.Application.Abstractions;
 using Scolarite.Application.Eleves.Queries.ObtenirFicheEleve;
 using Scolarite.Application.Eleves.Queries.RechercherEleves;
+using Scolarite.Application.Inscriptions.Queries.ListerInscriptions;
 using Scolarite.Application.Referentiel.Queries.ListerAnneesScolaires;
 using Scolarite.Application.Referentiel.Queries.ListerClasses;
 using Scolarite.Domain.Eleves;
@@ -34,6 +35,13 @@ public sealed class LecteurScolariteEnMemoire(
                 identites.Tous.Single(i => i.Id == x.Eleve.IdentiteEleveId).Identifiant.Valeur, x.Eleve.EtatCivil.Sexe.ToString(), x.Eleve.EtatCivil.DateNaissance,
                 x.Eleve.EtatCivil.LieuNaissance, x.Inscription?.ClasseId.Value))
             .Paginer(pagination));
+
+    public Task<IReadOnlyList<InscriptionDto>> InscriptionsAsync(Guid? annee, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<InscriptionDto>>(inscriptions.Tous
+            .Where(i => i.TenantId == courant.EcoleId && (annee is null || i.AnneeScolaireId.Value == annee))
+            .OrderByDescending(i => i.DemandeeLe)
+            .Select(i => new InscriptionDto(i.Id.Value, i.EleveId.Value, i.ClasseId.Value, i.AnneeScolaireId.Value, i.Type.ToString(), i.Statut.ToString(), i.DemandeeLe, i.MotifAnnulation))
+            .ToList());
 
     public Task<FicheEleveDto?> FicheEleveAsync(Guid eleve, CancellationToken cancellationToken)
     {

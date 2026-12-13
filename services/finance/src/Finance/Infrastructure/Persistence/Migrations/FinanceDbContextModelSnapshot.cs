@@ -678,16 +678,13 @@ namespace Finance.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_recus_jeton_verification");
 
-                    b.HasIndex("Numero")
-                        .IsUnique()
-                        .HasDatabaseName("ix_recus_numero");
-
                     b.HasIndex("PaiementId")
                         .IsUnique()
                         .HasDatabaseName("ix_recus_paiement_id");
 
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("ix_recus_tenant_id");
+                    b.HasIndex("TenantId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_recus_numero");
 
                     b.ToTable("recus", null, t =>
                         {

@@ -4,6 +4,7 @@ using BuildingBlocks.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Rh.Application.Abstractions;
+using Rh.Domain.Affectations;
 using Rh.Domain.Contrats;
 using Rh.Domain.Paie;
 using Rh.Domain.Personnel;
@@ -43,6 +44,37 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var ligne = personnel.ShouldHaveSingleItem();
         ligne.Postes.ShouldBe(["Enseignant"]);
         ligne.Contrat.ShouldBe("Titulaire");
+
+        var dossier = (await scope.ServiceProvider.GetRequiredService<ILecteurRh>().DossiersAsync(Ct)).ShouldHaveSingleItem();
+        dossier.Postes.ShouldBe(["Enseignant"]);
+        var contratLu = dossier.Contrats.ShouldHaveSingleItem();
+        contratLu.SalaireMensuel.ShouldBe(180_000);
+        contratLu.EnCours.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Les_affectations_retirees_ne_sont_plus_listees()
+    {
+        var ecole = new EcoleId(Guid.CreateVersion7());
+        var annee = Guid.CreateVersion7();
+        var enseignant = Employe.Embaucher(ecole, "Hounkpè", "Luc", null, TypePoste.Enseignant, new DateOnly(2026, 9, 1), _horloge).Value;
+        var maths = Affectation.Affecter(enseignant, Guid.CreateVersion7(), "MATH", annee, [], _horloge).Value;
+        var francais = Affectation.Affecter(enseignant, Guid.CreateVersion7(), "FRA", annee, [], _horloge).Value;
+        francais.Retirer(_horloge).IsSuccess.ShouldBeTrue();
+        await EnregistrerAsync(ecole, s =>
+        {
+            s.GetRequiredService<IEmployeRepository>().Add(enseignant);
+            s.GetRequiredService<IAffectationRepository>().Add(maths);
+            s.GetRequiredService<IAffectationRepository>().Add(francais);
+        });
+
+        await using var scope = Scope(ecole);
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurRh>();
+
+        var affectation = (await lecteur.AffectationsAsync(annee, Ct)).ShouldHaveSingleItem();
+        affectation.Matiere.ShouldBe("MATH");
+        affectation.EmployeId.ShouldBe(enseignant.Id.Value);
+        (await lecteur.AffectationsAsync(Guid.CreateVersion7(), Ct)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -65,6 +97,13 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         bulletin.Brut.ShouldBe(Money.FromXof(170_000));
         bulletin.Net.ShouldBe(Money.FromXof(135_000));
         relue.Plafond.ShouldBe(PlafondAvance.ParDefaut);
+
+        var lue = (await scope.ServiceProvider.GetRequiredService<ILecteurRh>().PeriodesPaieAsync(Ct)).ShouldHaveSingleItem();
+        lue.Statut.ShouldBe("Brouillon");
+        var bulletinLu = lue.Bulletins.ShouldHaveSingleItem();
+        bulletinLu.SalaireBase.ShouldBe(150_000);
+        bulletinLu.Avances.ShouldHaveSingleItem().Montant.ShouldBe(30_000);
+        bulletinLu.Net.ShouldBe(135_000);
     }
 
     [Fact]
@@ -84,6 +123,29 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         heures!.TotalMinutes.ShouldBe(165);
         heures.Lignes.Count.ShouldBe(2);
         relue!.Lignes.Count.ShouldBe(2);
+
+        var feuilleLue = (await scope.ServiceProvider.GetRequiredService<ILecteurRh>().FeuillesHeuresAsync(Ct)).ShouldHaveSingleItem();
+        feuilleLue.Lignes.Sum(l => l.Minutes).ShouldBe(165);
+    }
+
+    [Fact]
+    public async Task Les_conges_se_lisent_du_plus_recent_au_plus_ancien()
+    {
+        var ecole = new EcoleId(Guid.CreateVersion7());
+        var employe = EmployeId.Nouveau();
+        var ancien = Conge.Demander(ecole, employe, TypeConge.Maladie, new DateOnly(2026, 10, 2), new DateOnly(2026, 10, 3)).Value;
+        var recent = Conge.Demander(ecole, employe, TypeConge.Annuel, new DateOnly(2026, 12, 20), new DateOnly(2026, 12, 24)).Value;
+        await EnregistrerAsync(ecole, s =>
+        {
+            s.GetRequiredService<ICongeRepository>().Add(ancien);
+            s.GetRequiredService<ICongeRepository>().Add(recent);
+        });
+
+        await using var scope = Scope(ecole);
+        var conges = await scope.ServiceProvider.GetRequiredService<ILecteurRh>().CongesAsync(Ct);
+
+        conges.Select(c => c.Type).ShouldBe(["Annuel", "Maladie"]);
+        conges.ShouldAllBe(c => c.Statut == "Demande" && c.EmployeId == employe.Value);
     }
 
     private AsyncServiceScope Scope(EcoleId ecole)

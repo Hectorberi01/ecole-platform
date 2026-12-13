@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Evaluation.Application.Conseil.Commands.CloturerConseilDeClasse;
 using Evaluation.Application.Conseil.Commands.EnregistrerDecisionsConseil;
+using Evaluation.Application.Conseil.Queries.ListerConseils;
 
 namespace Evaluation.Api.Endpoints;
 
@@ -10,6 +11,9 @@ internal static class ConseilEndpoints
 {
     public static void MapConseilEndpoints(this RouteGroupBuilder api)
     {
+        api.SousDomaine("Conseil de classe").MapGet("/conseils-de-classe", (Guid periodeId, ISender sender, CancellationToken ct) => sender.Send(new ListerConseilsQuery(periodeId), ct).Ok())
+            .Pour<ListerConseilsQuery>();
+
         var conseil = api.SousDomaine("Conseil de classe").MapGroup("/classes/{classeId:guid}/periodes/{periodeId:guid}/conseil-de-classe");
 
         conseil.MapPut("/decisions", (Guid classeId, Guid periodeId, DecisionsRequete body, ISender sender, CancellationToken ct) =>

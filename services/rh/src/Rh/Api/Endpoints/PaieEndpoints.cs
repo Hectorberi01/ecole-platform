@@ -5,6 +5,7 @@ using Rh.Application.Paie.Commands.MarquerPaiePayee;
 using Rh.Application.Paie.Commands.PreparerPaie;
 using Rh.Application.Paie.Commands.ValiderPaie;
 using Rh.Application.Paie.Queries.MonBulletinDePaie;
+using Rh.Application.Paie.Queries.PeriodesPaie;
 
 namespace Rh.Api.Endpoints;
 
@@ -14,6 +15,9 @@ internal static class PaieEndpoints
     public static void MapPaieEndpoints(this RouteGroupBuilder api)
     {
         var paie = api.SousDomaine("Paie");
+
+        paie.MapGet("/periodes-paie", (ISender sender, CancellationToken ct) => sender.Send(new PeriodesPaieQuery(), ct).Ok())
+            .Pour<PeriodesPaieQuery>();
 
         paie.MapPost("/periodes-paie", (PreparerPaieCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(_ => $"/api/rh/v1/periodes-paie/{MoisDePaie.Ecrire(body.Annee, body.Mois)}"))

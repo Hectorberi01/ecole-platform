@@ -7,6 +7,9 @@ import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, PageHeader, Vide } from '../../components/ui';
 import { fcfa } from '../../domain/format';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { financeHttp } from '../../api/http/synchro/finance';
 import { actionsFinance, finance, type Grille } from '../../demo/finance';
 import { NIVEAUX, type Niveau } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
@@ -108,6 +111,7 @@ export function GrillePage({ retour }: { retour: string }) {
   const source = grilles.find((g) => g.id === id);
   const [g, setG] = useState<Grille | undefined>(source);
   const [publication, ouvrirPublication, fermerPublication] = useOuverture();
+  const naviguer = useNavigate();
   if (!g || !source) return <Vide icone={SearchX} titre="Grille introuvable" />;
   const lecture = source.statut === 'publiee';
   const majLigne = (i: number, champ: 'libelle' | 'montant' | 'echeance' | 'obligatoire', v: string | number | boolean) =>
@@ -126,6 +130,10 @@ export function GrillePage({ retour }: { retour: string }) {
               <Bouton
                 icone={Save}
                 onClick={() => {
+                  if (!MODE_DEMO) {
+                    void reussir(() => financeHttp.enregistrerGrille(g), 'Brouillon enregistré.').then((ok) => ok && naviguer(retour));
+                    return;
+                  }
                   actionsFinance.enregistrerGrille(g);
                   notifier('Brouillon enregistré.');
                 }}
@@ -201,6 +209,10 @@ export function GrillePage({ retour }: { retour: string }) {
           libelleAction="Publier"
           fermer={fermerPublication}
           confirmer={() => {
+            if (!MODE_DEMO) {
+              void reussir(() => financeHttp.enregistrerGrille(g, true), 'Grille publiée.').then((ok) => ok && naviguer(retour));
+              return;
+            }
             actionsFinance.publierGrille(g);
             notifier('Grille publiée.');
           }}

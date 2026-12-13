@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using BuildingBlocks.Web.Api;
@@ -47,6 +48,11 @@ public sealed class ScolariteApiTests(ScolariteApi api) : IClassFixture<Scolarit
 
         (await secretaire.PostAsync(new Uri($"{Base}/inscriptions/{id}/validation", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await api.Client(ecole, Roles.Directeur).PostAsync(new Uri($"{Base}/inscriptions/{id}/validation", UriKind.Relative), null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var liste = await secretaire.GetFromJsonAsync<List<JsonElement>>($"{Base}/inscriptions", Ct);
+        var lue = liste.ShouldHaveSingleItem();
+        lue.GetProperty("id").GetGuid().ToString().ShouldBe(id);
+        lue.GetProperty("statut").GetString().ShouldBe("Validee");
     }
 
     [Fact]

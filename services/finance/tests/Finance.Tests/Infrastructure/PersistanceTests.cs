@@ -4,6 +4,7 @@ using BuildingBlocks.Persistence.Socle;
 using BuildingBlocks.Tenancy;
 using Finance.Application.Abstractions;
 using Finance.Domain.Caisse;
+using Finance.Domain.Depenses;
 using Finance.Domain.Encaissement;
 using Finance.Domain.Facturation;
 using Finance.Domain.Tarification;
@@ -107,6 +108,26 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Deux_ecoles_emettent_le_meme_numero_de_recu()
+    {
+        foreach (var ecole in new[] { NouvelleEcole(), NouvelleEcole() })
+        {
+            var eleve = Guid.CreateVersion7();
+            var echeancier = NouvelEcheancier(ecole, eleve, Guid.CreateVersion7());
+            var session = SessionDeCaisse.Ouvrir(ecole, PosteCaisse.Depuis("P07").Value, Guid.CreateVersion7(), Money.FromXof(10_000), false, _horloge).Value;
+            await using var scope = Scope(ecole);
+            var numero = await scope.ServiceProvider.GetRequiredService<IGenerateurNumeroRecu>().ProchainAsync(session.Poste, 2026, Ct);
+            var paiement = Paiement.EncaisserEspeces(ecole, eleve, echeancier.Id, Money.FromXof(5_000), session.Id, numero, _horloge).Value;
+            ImputeurPaiement.Imputer(paiement, echeancier, _horloge).IsSuccess.ShouldBeTrue();
+            scope.ServiceProvider.GetRequiredService<IEcheancierRepository>().Add(echeancier);
+            scope.ServiceProvider.GetRequiredService<ISessionCaisseRepository>().Add(session);
+            scope.ServiceProvider.GetRequiredService<IPaiementRepository>().Add(paiement);
+            await scope.ServiceProvider.GetRequiredService<FinanceDbContext>().SaveChangesAsync(Ct);
+            numero.Valeur.ShouldBe(NumeroRecu.Generer(session.Poste, 2026, 1).Valeur);
+        }
+    }
+
+    [Fact]
     public async Task Un_recu_s_annule_mais_ne_se_reecrit_pas()
     {
         var ecole = NouvelleEcole();
@@ -187,6 +208,60 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var impaye = impayes.ShouldHaveSingleItem();
         impaye.Eleve.ShouldBe("Afi Dossou");
         impaye.Classe.ShouldBe("6e A");
+    }
+
+    [Fact]
+    public async Task Les_listes_relisent_grilles_echeances_recus_session_ouverte_et_depenses()
+    {
+        var ecole = NouvelleEcole();
+        var eleve = Guid.CreateVersion7();
+        var caissier = Guid.CreateVersion7();
+        var grille = GrilleTarifaire.Creer(ecole, GrilleBuilder.Annee, "Sixieme").Value;
+        grille.AjouterFrais(TypeFrais.Scolarite, "Scolarité", Money.FromXof(150_000), 3).IsSuccess.ShouldBeTrue();
+        grille.AjouterReduction(TypeReduction.Fratrie, Pourcentage.Depuis(10).Value, [TypeFrais.Scolarite], rangMinimal: 2).IsSuccess.ShouldBeTrue();
+        var echeancier = NouvelEcheancier(ecole, eleve, Guid.CreateVersion7());
+        var session = SessionDeCaisse.Ouvrir(ecole, PosteCaisse.Depuis("C2").Value, caissier, Money.FromXof(10_000), false, _horloge).Value;
+        var depense = Depense.Enregistrer(ecole, CategorieDepense.Energie, "Facture d'électricité", Money.FromXof(40_000), new DateOnly(2026, 9, 5), null, null, _horloge).Value;
+        await using (var scope = Scope(ecole))
+        {
+            var numero = await scope.ServiceProvider.GetRequiredService<IGenerateurNumeroRecu>().ProchainAsync(session.Poste, 2026, Ct);
+            var paiement = Paiement.EncaisserEspeces(ecole, eleve, echeancier.Id, Money.FromXof(25_000), session.Id, numero, _horloge).Value;
+            ImputeurPaiement.Imputer(paiement, echeancier, _horloge).IsSuccess.ShouldBeTrue();
+            session.EnregistrerEncaissement(paiement.Id.Value, paiement.Montant, numero.Valeur).IsSuccess.ShouldBeTrue();
+            scope.ServiceProvider.GetRequiredService<IGrilleTarifaireRepository>().Add(grille);
+            scope.ServiceProvider.GetRequiredService<IEcheancierRepository>().Add(echeancier);
+            scope.ServiceProvider.GetRequiredService<ISessionCaisseRepository>().Add(session);
+            scope.ServiceProvider.GetRequiredService<IPaiementRepository>().Add(paiement);
+            scope.ServiceProvider.GetRequiredService<IDepenseRepository>().Add(depense);
+            await scope.ServiceProvider.GetRequiredService<FinanceDbContext>().SaveChangesAsync(Ct);
+        }
+
+        await using var lecture = Scope(ecole);
+        var lecteur = lecture.ServiceProvider.GetRequiredService<ILecteurFinance>();
+
+        var grilleLue = (await lecteur.GrillesAsync(GrilleBuilder.Annee, Ct)).ShouldHaveSingleItem();
+        grilleLue.Publiee.ShouldBeFalse();
+        grilleLue.Frais.ShouldHaveSingleItem().NombreEcheances.ShouldBe(3);
+        grilleLue.Reductions.ShouldHaveSingleItem().Taux.ShouldBe(10m);
+
+        var echeances = await lecteur.EcheancesAsync(Ct);
+        echeances.ShouldAllBe(e => e.EleveId == eleve && e.EcheancierId == echeancier.Id.Value);
+        echeances.Sum(e => e.Paye).ShouldBe(25_000);
+
+        var recu = (await lecteur.RecusAsync(new DateOnly(2026, 9, 1), Ct)).ShouldHaveSingleItem();
+        recu.Mode.ShouldBe("Especes");
+        recu.Poste.ShouldBe("C2");
+        recu.MotifAnnulation.ShouldBeNull();
+        recu.Imputations.Sum(i => i.Montant).ShouldBe(25_000);
+        (await lecteur.RecusAsync(new DateOnly(2026, 9, 11), Ct)).ShouldBeEmpty();
+
+        var ouverte = await lecteur.SessionOuverteAsync(caissier, Ct);
+        ouverte!.Encaisse.ShouldBe(25_000);
+        (await lecteur.SessionOuverteAsync(Guid.CreateVersion7(), Ct)).ShouldBeNull();
+
+        var depenseLue = (await lecteur.DepensesAsync(Ct)).ShouldHaveSingleItem();
+        depenseLue.Categorie.ShouldBe("Energie");
+        depenseLue.Montant.ShouldBe(40_000);
     }
 
     private Echeancier NouvelEcheancier(EcoleId ecole, Guid eleve, Guid inscription, Guid? annee = null)

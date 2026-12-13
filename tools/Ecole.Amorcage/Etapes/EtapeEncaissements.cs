@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Ecole.Amorcage.Jeu;
 
@@ -57,7 +55,7 @@ public sealed class EtapeEncaissements : IEtape
                     new { saisieLe = DateTimeOffset.UtcNow, echeancierId = echeances.First().GetProperty("echeancierId").GetGuid(), montant },
                     caissiere,
                     ct,
-                    Cle(cle));
+                    ContexteAmorcage.Cle(cle));
             }
 
             c.Etat.NoterFait(cle);
@@ -70,7 +68,4 @@ public sealed class EtapeEncaissements : IEtape
 
         ContexteAmorcage.Journal($"{n} encaissements en espèces.");
     }
-
-    /// <summary>Clé d'idempotence stable : une relance ne paie pas deux fois.</summary>
-    private static Guid Cle(string texte) => new(SHA256.HashData(Encoding.UTF8.GetBytes(texte)).AsSpan(0, 16));
 }

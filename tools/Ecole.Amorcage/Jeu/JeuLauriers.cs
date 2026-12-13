@@ -25,6 +25,8 @@ public sealed class JeuLauriers(string dossier)
 
     public JsonElement VieScolaire => Fichier("vieScolaire");
 
+    public JsonElement Communication => Fichier("communication");
+
     public static string Texte(JsonElement e, string propriete) => e.GetProperty(propriete).GetString()!;
 
     public static string? TexteOuNull(JsonElement e, string propriete) =>

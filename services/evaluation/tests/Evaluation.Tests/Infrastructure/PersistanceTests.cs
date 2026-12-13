@@ -57,6 +57,12 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var matiere = suivi.ShouldHaveSingleItem();
         matiere.NotesSaisies.ShouldBe(1);
         matiere.NotesAttendues.ShouldBe(1);
+
+        var lue = (await lecteur.EvaluationsAsync(periode, classe, Ct)).ShouldHaveSingleItem();
+        lue.Type.ShouldBe("Devoir");
+        lue.Publiee.ShouldBeTrue();
+        lue.Notes.ShouldHaveSingleItem().Valeur.ShouldBe(14.5m);
+        (await lecteur.EvaluationsAsync(Guid.CreateVersion7(), null, Ct)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -81,6 +87,15 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         planRelu.Poids.ShouldBe(PoidsTypesEvaluation.ParDefaut);
         bulletinRelu!.Rang.ShouldBe(new Rang(2, 30, false));
         bulletinRelu.Lignes.ShouldHaveSingleItem().Moyenne.ShouldBe(Moyenne.FromValue(13.25m));
+
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurEvaluation>();
+        var planLu = (await lecteur.PlansAsync(annee, Ct)).ShouldHaveSingleItem();
+        planLu.Niveau.ShouldBe("Sixieme");
+        planLu.Matieres.ShouldHaveSingleItem().Coefficient.ShouldBe(4);
+        var etat = (await lecteur.EtatBulletinsAsync(bulletin.Periode, Ct)).ShouldHaveSingleItem();
+        etat.Statut.ShouldBe("Brouillon");
+        etat.Nombre.ShouldBe(1);
+        (await lecteur.ConseilsAsync(bulletin.Periode, Ct)).ShouldBeEmpty();
     }
 
     [Fact]

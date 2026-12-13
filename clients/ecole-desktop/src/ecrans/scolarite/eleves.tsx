@@ -29,7 +29,7 @@ import { useStore } from '../../demo/store';
 import { Initiales, PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
 import { ONGLETS_FICHE_SUPPLEMENTAIRES } from './ficheOnglets';
 import { MODE_DEMO } from '../../api/client';
-import { executer } from '../../api/http/executer';
+import { executer, reussir } from '../../api/http/executer';
 import { chargerFiche, scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 39. Recherche d'élèves
@@ -723,7 +723,7 @@ function RattacherTuteur({ eleve, fermer }: { eleve: Eleve; fermer: () => void }
             onClick={() => {
               const tuteur = trouve ? { ...trouve.tuteur, lien } : { nom: nom.trim(), lien, telephone: tel, urgence: false };
               if (!MODE_DEMO) {
-                void executer(() => scolariteHttp.ajouterTuteur(eleve.id, tuteur), 'Tuteur rattaché.').then(fermer);
+                void reussir(() => scolariteHttp.ajouterTuteur(eleve.id, tuteur), 'Tuteur rattaché.').then((ok) => ok && fermer());
                 return;
               }
               actionsScolarite.ajouterTuteur(eleve.id, tuteur);

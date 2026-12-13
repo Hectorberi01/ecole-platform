@@ -5,6 +5,9 @@ import { Champ, Choix, Nombre } from '../../components/formulaire';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Grille, StatTile, Tableau, type Ton } from '../../components/ui';
 import { dateCourte, entier, fcfa } from '../../domain/format';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { financeHttp } from '../../api/http/synchro/finance';
 import { actionsFinance, echeancier, finance, LIBELLE_MODE, soldeEleve, type Tranche } from '../../demo/finance';
 import type { Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
@@ -113,6 +116,10 @@ function AccorderReduction({ eleve, fermer }: { eleve: Eleve; fermer: () => void
             variante="primaire"
             desactive={!apres}
             onClick={() => {
+              if (!MODE_DEMO) {
+                void reussir(() => financeHttp.accorderReduction(eleve.id, montant as number, motif), 'Réduction accordée, échéancier recalculé.').then((ok) => ok && fermer());
+                return;
+              }
               actionsFinance.accorderReduction(eleve.id, montant as number, motif);
               notifier('Réduction accordée, échéancier recalculé.');
               fermer();

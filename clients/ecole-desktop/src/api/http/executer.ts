@@ -12,3 +12,8 @@ export async function executer<T>(action: () => Promise<T>, succes?: string): Pr
     return undefined;
   }
 }
+
+/** Comme executer, pour une action sans résultat : vrai si elle a réussi (on ferme alors le formulaire). */
+export async function reussir(action: () => Promise<unknown>, succes?: string): Promise<boolean> {
+  return (await executer(async () => (await action(), true), succes)) === true;
+}

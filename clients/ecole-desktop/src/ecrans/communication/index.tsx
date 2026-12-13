@@ -13,6 +13,9 @@ import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { communicationHttp } from '../../api/http/synchro/communication';
 
 // 138-140. Conversations
 function Conversations() {
@@ -75,6 +78,14 @@ function Fil({ conv }: { conv: Conversation }) {
   }, [conv.messages.length]);
   const envoyer = () => {
     if (!texte.trim() && !piece) return;
+    if (!MODE_DEMO) {
+      void reussir(() => communicationHttp.envoyer(conv.id, texte.trim())).then((ok) => {
+        if (!ok) return;
+        setTexte('');
+        setPiece(null);
+      });
+      return;
+    }
     actionsCommunication.envoyer(conv.id, texte.trim(), piece ?? undefined);
     setTexte('');
     setPiece(null);
@@ -146,7 +157,15 @@ function NouvelleConversation({ fermer, ouverte }: { fermer: () => void; ouverte
       actions={
         <>
           <Bouton onClick={fermer}>Annuler</Bouton>
-          <Bouton variante="primaire" desactive={!dest || !texte.trim()} onClick={() => ouverte(actionsCommunication.nouvelle(dest!.nom, dest!.role, sujet || 'Sans objet', texte.trim()))}>
+          <Bouton
+            variante="primaire"
+            desactive={!dest || !texte.trim()}
+            onClick={() => {
+              // Mode http : les destinataires du serveur (comptes) ne sont pas encore proposés ici.
+              if (!MODE_DEMO) return notifier('Nouvelle conversation : choix des destinataires pas encore branché.', 'critique');
+              ouverte(actionsCommunication.nouvelle(dest!.nom, dest!.role, sujet || 'Sans objet', texte.trim()));
+            }}
+          >
             Envoyer
           </Bouton>
         </>
@@ -230,6 +249,7 @@ function RedigerAnnonce({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={!a.titre.trim() || !a.texte.trim() || (a.public === 'Une classe' && !a.classe)}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => communicationHttp.publierAnnonce({ ...a, auteur: '' }), 'Annonce publiée.').then((ok) => ok && fermer());
               actionsCommunication.publierAnnonce({ ...a, auteur: role === 'fondateur' ? 'Le fondateur' : role === 'censeur' ? 'Le censeur' : 'La direction' });
               notifier('Annonce publiée.');
               fermer();
@@ -319,6 +339,7 @@ function RepondreRdv({ r, fermer }: { r: RendezVous; fermer: () => void }) {
             variante={accepte ? 'primaire' : 'danger'}
             desactive={!accepte && motif.trim().length < 3}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => communicationHttp.repondreRdv(r.id, accepte, accepte ? creneau : motif), accepte ? `Rendez-vous confirmé : ${creneau}.` : 'Rendez-vous refusé.').then((ok) => ok && fermer());
               actionsCommunication.repondreRdv(r.id, accepte, accepte ? creneau : motif);
               notifier(accepte ? `Rendez-vous confirmé : ${creneau}.` : 'Rendez-vous refusé.');
               fermer();
@@ -399,10 +420,10 @@ function DemanderRdv({ fermer }: { fermer: () => void }) {
 function EnvoyerNotification() {
   const com = useStore(communication);
   const [dest, setDest] = useState('Tous les parents');
-  const [modeleId, setModeleId] = useState(com.modeles[0].id);
+  const [modeleId, setModeleId] = useState(com.modeles[0]?.id ?? '');
   const [canaux, setCanaux] = useState({ push: true, sms: true, email: false });
-  const modele = com.modeles.find((m) => m.id === modeleId)!;
-  const apercu = modele.texte.replace('{école}', 'CS Les Lauriers').replace('{élève}', 'Ulrich Tossou').replace('{classe}', '3e A').replace('{montant}', '45 000 FCFA').replace('{date}', '10/12/2026');
+  const modele = com.modeles.find((m) => m.id === modeleId) ?? com.modeles[0];
+  const apercu = (modele?.texte ?? '').replace('{école}', 'CS Les Lauriers').replace('{élève}', 'Ulrich Tossou').replace('{classe}', '3e A').replace('{montant}', '45 000 FCFA').replace('{date}', '10/12/2026');
   const nb = dest === 'Tous les parents' ? 612 : dest === 'Parents d’une classe' ? 46 : dest === 'Parents en retard de paiement' ? 87 : 31;
   return (
     <div className="grid grid-main">
@@ -427,8 +448,13 @@ function EnvoyerNotification() {
             E-mail
           </Case>
         </div>
+        {!MODE_DEMO && (
+          <p className="callout callout-info mt">
+            L’envoi groupé n’est pas encore proposé par le serveur. Les notifications partent automatiquement à chaque événement (paiement, absence, notes…) avec les modèles de l’onglet « Modèles de messages ».
+          </p>
+        )}
         <div className="wizard-actions">
-          <Bouton variante="primaire" icone={Send} desactive={!canaux.push && !canaux.sms && !canaux.email} onClick={() => notifier(`Notification envoyée à ${nb} destinataires${canaux.sms ? ` (${nb} SMS décomptés du quota)` : ''}.`)}>
+          <Bouton variante="primaire" icone={Send} desactive={!MODE_DEMO || !modele || (!canaux.push && !canaux.sms && !canaux.email)} onClick={() => notifier(`Notification envoyée à ${nb} destinataires${canaux.sms ? ` (${nb} SMS décomptés du quota)` : ''}.`)}>
             Envoyer à {nb} destinataires
           </Bouton>
         </div>
@@ -495,6 +521,7 @@ function EditerModele({ m, fermer }: { m: Modele; fermer: () => void }) {
           <Bouton
             variante="primaire"
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => communicationHttp.enregistrerModele({ ...m, texte }), 'Modèle enregistré.').then((ok) => ok && fermer());
               actionsCommunication.enregistrerModele({ ...m, texte });
               notifier('Modèle enregistré.');
               fermer();

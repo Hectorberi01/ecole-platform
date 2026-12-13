@@ -15,7 +15,8 @@
     "package:win": "npm run build && electron-builder --win nsis --x64 --publish never",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "release:win": "npm run build && electron-builder --win nsis --x64 --publish always"
+    "release:win": "npm run build && electron-builder --win nsis --x64 --publish always",
+    "test:rendu": "vitest run -c vitest.rendu.config.mts tests/rendu/ecrans-http.test.tsx"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -30,6 +31,7 @@
     "cross-env": "^10.1.0",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0",
     "lucide-react": "^1.89.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",

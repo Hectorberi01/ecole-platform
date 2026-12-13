@@ -2,12 +2,14 @@ using BuildingBlocks.Application.Lecture;
 using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
 using Communication.Application.Abstractions;
+using Communication.Application.Annonces.Queries.ListerAnnonces;
+using Communication.Application.Annonces.Queries.ListerRendezVous;
 using Communication.Application.Messagerie.Queries.MesConversations;
 using Communication.Application.Notifications.Queries.MesNotifications;
 
 namespace Communication.Infrastructure.Persistence.ReadModels;
 
-/// <summary>Conversations et notifications de l'utilisateur dans l'école courante (SQL).</summary>
+/// <summary>Conversations et notifications de l'utilisateur, annonces et rendez-vous de l'école courante (SQL).</summary>
 internal sealed class LecteurCommunication(CommunicationDbContext db, ITenantContext tenant) : ILecteurCommunication
 {
     public async Task<Page<ConversationDto>> ConversationsAsync(Guid utilisateur, Pagination pagination, CancellationToken cancellationToken)
@@ -57,7 +59,42 @@ internal sealed class LecteurCommunication(CommunicationDbContext db, ITenantCon
             lignes.Select(l => new NotificationDto(l.Id, l.Evenement, l.Contenu, l.Statut, l.Canal, l.CreeeLe)).ToList(), total, pagination.Page, pagination.Taille);
     }
 
+    public async Task<IReadOnlyList<AnnonceDto>> AnnoncesAsync(CancellationToken cancellationToken)
+    {
+        var lignes = await db.ListeAsync<LigneAnnonce>(
+            "SELECT id, titre, corps, cible, auteur_id, publiee_le FROM annonces WHERE tenant_id = @tenant AND publiee_le IS NOT NULL ORDER BY publiee_le DESC",
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
+        // Cible stockée « Type » ou « Classes:id1,id2 » (voir AnnonceConfiguration).
+        return lignes
+            .Select(l =>
+            {
+                var parties = l.Cible.Split(':', 2);
+                var classes = parties.Length > 1 ? parties[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(Guid.Parse).ToList() : [];
+                return new AnnonceDto(l.Id, l.Titre, l.Corps, parties[0], classes, l.AuteurId, l.PublieeLe);
+            })
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<RendezVousDto>> RendezVousAsync(CancellationToken cancellationToken) =>
+        await db.ListeAsync<RendezVousDto>(
+            """
+            SELECT r.id, r.demandeur_id,
+                   (SELECT TOP (1) t.nom FROM annuaire_tuteurs t WHERE t.utilisateur_id = r.demandeur_id AND t.tenant_id = r.tenant_id) AS demandeur,
+                   r.interlocuteur_id, r.eleve_id,
+                   (SELECT TOP (1) CONCAT(e.prenoms, N' ', e.nom) FROM annuaire_eleves e WHERE e.eleve_id = r.eleve_id AND e.tenant_id = r.tenant_id) AS eleve,
+                   r.objet, r.debut, CAST(DATEDIFF(MINUTE, CAST('00:00' AS time), r.duree) AS int) AS duree_minutes, r.statut, r.motif
+            FROM rendez_vous r
+            WHERE r.tenant_id = @tenant
+            ORDER BY CASE r.statut WHEN 'Demande' THEN 0 ELSE 1 END, r.debut
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
     private sealed record LigneConversation(Guid Id, string Sujet, string DernierMessage, DateTimeOffset DernierMessageLe, int NonLus);
 
     private sealed record LigneNotification(Guid Id, string Evenement, string Contenu, string Statut, string? Canal, DateTimeOffset CreeeLe);
+
+    private sealed record LigneAnnonce(Guid Id, string Titre, string Corps, string Cible, Guid AuteurId, DateTimeOffset PublieeLe);
 }

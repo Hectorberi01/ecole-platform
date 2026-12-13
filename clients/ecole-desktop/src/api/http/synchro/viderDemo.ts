@@ -13,7 +13,7 @@ import type { Store } from '../../../demo/store';
 import { vieScolaire } from '../../../demo/vieScolaire';
 
 /** Données par identifiant (élève, classe, employé...) : vidées avec les listes. */
-const DICTIONNAIRES = new Set(['payes', 'fraisChoisis', 'affectations', 'bulletins', 'decisions', 'appreciations', 'appels', 'publie', 'cartes', 'cartesEmises', 'budgets']);
+const DICTIONNAIRES = new Set(['payes', 'fraisChoisis', 'affectations', 'bulletins', 'decisions', 'appreciations', 'appels', 'publie', 'cartes', 'cartesEmises', 'budgets', 'echeancesApi', 'echeanciers', 'affectationIds', 'absenceIds']);
 
 function vider<T extends object>(store: Store<T>) {
   store.modifier((etat) => {

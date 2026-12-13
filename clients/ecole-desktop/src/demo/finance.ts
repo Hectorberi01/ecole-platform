@@ -3,6 +3,9 @@ import { generateur } from './alea';
 import { scolarite, type Niveau } from './scolarite';
 import { creerStore, nouvelId } from './store';
 
+/** Mode http : les échéances viennent de Finance au lieu d'être calculées depuis les grilles. */
+const MODE_HTTP = (import.meta.env.VITE_API_MODE ?? 'demo') !== 'demo';
+
 export type ModePaiement = 'especes' | 'mtn-momo' | 'moov-money' | 'celtiis-cash';
 
 export interface LigneFrais {
@@ -92,7 +95,7 @@ export interface Reduction {
   motif: string;
 }
 
-export const CATEGORIES_DEPENSES = ['Salaires (paie)', 'Fournitures', 'Entretien', 'Électricité et eau', 'Transport', 'Communication', 'Divers'];
+export const CATEGORIES_DEPENSES = ['Salaires (paie)', 'Fournitures', 'Entretien', 'Électricité et eau', 'Loyer', 'Alimentation', 'Équipement', 'Transport', 'Communication', 'Divers'];
 
 export const LIBELLE_JOURNAL: Record<Journal, string> = { CA: 'Caisse', MM: 'Mobile Money', BQ: 'Banque', OD: 'Opérations diverses' };
 
@@ -204,7 +207,10 @@ export const finance = creerStore({
   payes,
   reductions: [{ eleveId: 'e12', montant: 18_000, motif: 'Fratrie (2e enfant)' }] as Reduction[],
   recus,
-  caisse: { ouverte: true, poste: 'Caisse principale (P01)', fond: 50_000, ouverteA: '07:45' } as { ouverte: boolean; poste: string; fond: number; ouverteA: string },
+  caisse: { ouverte: true, poste: 'Caisse principale (P01)', fond: 50_000, ouverteA: '07:45' } as { ouverte: boolean; poste: string; fond: number; ouverteA: string; sessionId?: string },
+  // Mode http : échéances calculées par Finance, et échéancier de chaque élève (pour encaisser).
+  echeancesApi: {} as Record<string, Tranche[]>,
+  echeanciers: {} as Record<string, string>,
   depenses: [
     { id: 'd1', date: '2026-12-09', categorie: 'Fournitures', libelle: 'Rames de papier et craies', montant: 184_000, auteur: 'Comptable', justificatif: 'facture-1209.pdf' },
     { id: 'd2', date: '2026-12-08', categorie: 'Électricité et eau', libelle: 'Facture SBEE novembre', montant: 412_500, auteur: 'Comptable', justificatif: 'sbee-nov.pdf' },
@@ -258,6 +264,7 @@ const estScolarite = (l: LigneFrais) => l.libelle.startsWith('Scolarité');
 
 /** Échéancier d'un élève : tranches obligatoires et frais facultatifs choisis, paiements imputés dans l'ordre des échéances. */
 export function echeancier(eleveId: string, etat: EtatFinance = finance.lire()): Tranche[] {
+  if (MODE_HTTP) return etat.echeancesApi[eleveId] ?? [];
   const s = scolarite.lire();
   const e = s.eleves.find((x) => x.id === eleveId);
   const niveau = s.classes.find((c) => c.id === e?.classeId)?.niveau;

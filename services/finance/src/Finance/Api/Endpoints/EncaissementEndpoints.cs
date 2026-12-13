@@ -4,6 +4,7 @@ using Finance.Application.Encaissement.Commands.AnnulerRecu;
 using Finance.Application.Encaissement.Commands.EncaisserEspeces;
 using Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
 using Finance.Application.Encaissement.Commands.RapprocherMobileMoney;
+using Finance.Application.Encaissement.Queries.ListerRecus;
 using Finance.Application.Encaissement.Queries.ObtenirPaiement;
 using Finance.Application.Encaissement.Queries.VerifierRecu;
 
@@ -14,6 +15,9 @@ internal static class EncaissementEndpoints
     public static void MapEncaissementEndpoints(this RouteGroupBuilder api)
     {
         var encaissement = api.SousDomaine("Encaissement");
+
+        encaissement.MapGet("/recus", (DateOnly? depuis, ISender sender, CancellationToken ct) => sender.Send(new ListerRecusQuery(depuis), ct).Ok())
+            .Pour<ListerRecusQuery>();
 
         // Encaissement hors ligne rejoué : Idempotency-Key obligatoire.
         encaissement.MapPost("/encaissements/especes", (CleIdempotence cle, EspecesRequete body, ISender sender, CancellationToken ct) =>

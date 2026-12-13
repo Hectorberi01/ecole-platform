@@ -1,6 +1,11 @@
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.Discipline.Queries.ListerIncidents;
+using VieScolaire.Application.Discipline.Queries.ListerSanctions;
+using VieScolaire.Application.EmploiDuTemps.Queries.ListerCreneaux;
+using VieScolaire.Application.EmploiDuTemps.Queries.ListerSeances;
 using VieScolaire.Application.EmploiDuTemps.Queries.ObtenirEmploiDuTemps;
 using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
+using VieScolaire.Application.Presences.Queries.ListerAbsences;
 
 namespace VieScolaire.Application.Abstractions;
 
@@ -12,4 +17,14 @@ public interface ILecteurVieScolaire
     Task<IReadOnlyList<AbsentDto>> AbsentsAsync(DateOnly jour, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DevoirDto>> DevoirsAsync(Guid classe, DateOnly aPartirDu, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SeanceDto>> SeancesAsync(DateOnly du, DateOnly au, Guid? classe, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<CreneauClasseDto>> CreneauxAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<SanctionDto>> SanctionsAsync(CancellationToken cancellationToken);
 }

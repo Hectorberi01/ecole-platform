@@ -1,8 +1,13 @@
 using Finance.Application.Abstractions;
 using Finance.Application.Caisse.Queries.JournalDeCaisse;
+using Finance.Application.Caisse.Queries.SessionCourante;
+using Finance.Application.Depenses.Queries.ListerDepenses;
+using Finance.Application.Encaissement.Queries.ListerRecus;
 using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
+using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+using Finance.Application.Tarification.Queries.ListerGrilles;
 
 namespace Finance.Tests.Application.Fakes;
 
@@ -17,4 +22,14 @@ public sealed class LecteurFinanceVide : ILecteurFinance
         Task.FromResult<IReadOnlyList<ImpayeDto>>([]);
 
     public Task<RecuVerifieDto?> RecuAsync(string jeton, CancellationToken cancellationToken) => Task.FromResult<RecuVerifieDto?>(null);
+
+    public Task<IReadOnlyList<GrilleDto>> GrillesAsync(Guid? annee, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<GrilleDto>>([]);
+
+    public Task<IReadOnlyList<EcheanceEleveDto>> EcheancesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<EcheanceEleveDto>>([]);
+
+    public Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<RecuDto>>([]);
+
+    public Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken) => Task.FromResult<SessionCaisseDto?>(null);
+
+    public Task<IReadOnlyList<DepenseDto>> DepensesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<DepenseDto>>([]);
 }

@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Finance.Application.Facturation.Commands.AccorderReduction;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
+using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
 
 namespace Finance.Api.Endpoints;
@@ -11,6 +12,9 @@ internal static class FacturationEndpoints
     public static void MapFacturationEndpoints(this RouteGroupBuilder api)
     {
         var facturation = api.SousDomaine("Facturation");
+
+        facturation.MapGet("/echeances", (ISender sender, CancellationToken ct) => sender.Send(new ListerEcheancesQuery(), ct).Ok())
+            .Pour<ListerEcheancesQuery>();
 
         facturation.MapPost("/echeanciers/{id:guid}/reductions", (Guid id, ReductionRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new AccorderReductionCommand(id, body.Type, body.Montant, body.Motif), ct).SansContenu())

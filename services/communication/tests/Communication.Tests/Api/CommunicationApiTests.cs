@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 
@@ -30,6 +31,23 @@ public sealed class CommunicationApiTests(CommunicationApi api) : IClassFixture<
 
         reponse.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await reponse.CodeAsync()).ShouldBe("curseur.invalide");
+    }
+
+    [Fact]
+    public async Task La_liste_des_modeles_remplace_le_texte_par_defaut_par_celui_de_l_ecole()
+    {
+        var ecole = Guid.CreateVersion7();
+        var directeur = api.Client(ecole, Roles.Directeur);
+        (await directeur.PutAsJsonAsync($"{Base}/modeles/PaiementRecu", new { langue = "Francais", contenu = "Merci : {{montant}} reçus pour {{eleve}}." }, Ct))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var modeles = (await api.Client(ecole, Roles.Fondateur).GetFromJsonAsync<List<JsonElement>>($"{Base}/modeles", Ct)).ShouldNotBeNull();
+
+        var paiement = modeles.Where(m => m.GetProperty("evenement").GetString() == "PaiementRecu").ShouldHaveSingleItem();
+        paiement.GetProperty("personnalise").GetBoolean().ShouldBeTrue();
+        paiement.GetProperty("texte").GetString().ShouldStartWith("Merci");
+        modeles.ShouldNotContain(m => m.GetProperty("evenement").GetString() == "CodeOtp");
+        modeles.Count(m => !m.GetProperty("personnalise").GetBoolean()).ShouldBeGreaterThan(10);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Lecture;
 using Scolarite.Application.Eleves.Queries.ObtenirFicheEleve;
 using Scolarite.Application.Eleves.Queries.RechercherEleves;
+using Scolarite.Application.Inscriptions.Queries.ListerInscriptions;
 using Scolarite.Application.Referentiel.Queries.ListerAnneesScolaires;
 using Scolarite.Application.Referentiel.Queries.ListerClasses;
 
@@ -16,4 +17,6 @@ public interface ILecteurScolarite
     Task<IReadOnlyList<ClasseDto>> ClassesAsync(Guid? annee, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<AnneeScolaireDto>> AnneesScolairesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<InscriptionDto>> InscriptionsAsync(Guid? annee, CancellationToken cancellationToken);
 }

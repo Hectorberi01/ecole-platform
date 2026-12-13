@@ -61,6 +61,7 @@ public sealed class EtapeComptes : IEtape
 
     private static async Task<Guid> CreerAsync(ContexteAmorcage c, Session auteur, string cle, string nom, string email, string role, string? telephone, Guid? ecole, CancellationToken ct)
     {
+        c.Comptes.Add((email, nom, role, ecole is { } e ? JeuLauriers.EcolesDuGroupe.First(x => c.Ecole(x) == e) : JeuLauriers.Calavi));
         if (c.Etat.Id(cle) is { } existant)
         {
             return existant;

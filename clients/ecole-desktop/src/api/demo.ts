@@ -4,7 +4,7 @@ import { administratif } from '../demo/administratif';
 import { classement, evaluation, moyenneGenerale, moyenneMatiere, planDe, tauxSaisie } from '../demo/evaluation';
 import { CATEGORIES_DEPENSES, echeancier, finance, impayesParClasse, soldeEleve } from '../demo/finance';
 import { montantFacture, plateforme, resteDu, statutFacture } from '../demo/plateforme';
-import { employeParId, heuresParSemaine, masse, MATIERES_SECONDAIRE, MOI_ENSEIGNANT, rh } from '../demo/rh';
+import { employeParId, heuresParSemaine, masse, MATIERES_SECONDAIRE, MOI_ENSEIGNANT, rh, type PeriodePaie } from '../demo/rh';
 import { ENFANTS_DEMO, nomComplet, scolarite, type Niveau } from '../demo/scolarite';
 import { DEVOIRS_DEMO, vieScolaire } from '../demo/vieScolaire';
 import type {
@@ -154,7 +154,10 @@ function indicateursCalavi(periode: Periode): IndicateursEcole {
 
   const impayes = impayesParClasse(fin);
   const periodesPaie = rh.lire().periodes;
-  const masseDe = (mois: string) => masse(periodesPaie.find((p) => p.mois === mois)!);
+  const masseDe = (mois: string) => {
+    const p = periodesPaie.find((x) => x.mois === mois);
+    return p ? masse(p) : 0;
+  };
   const moisPeriode = { mois: ['2026-12'], trimestre: ['2026-10', '2026-11', '2026-12'], annee: ['2026-09', '2026-10', '2026-11', '2026-12'] }[periode];
   const masseSalariale = moisPeriode.reduce((s, m) => s + masseDe(m), 0);
   const masseAnnee = ['2026-09', '2026-10', '2026-11', '2026-12'].reduce((s, m) => s + masseDe(m), 0);
@@ -345,7 +348,8 @@ export class DemoApi implements EcoleApi {
       { categorie: 'Salaires (paie)', montant: masseDe('2026-12') },
       ...CATEGORIES_DEPENSES.filter((c) => c !== 'Salaires (paie)').map((categorie) => ({ categorie, montant: decembre.filter((d) => d.categorie === categorie).reduce((s, d) => s + d.montant, 0) })),
     ].filter((c) => c.montant > 0);
-    const paie = r.periodes.find((p) => p.mois === '2026-12')!;
+    // Mode http : la paie du mois peut ne pas encore exister.
+    const paie = r.periodes.find((p) => p.mois === '2026-12') ?? ({ id: '2026-12', mois: '2026-12', libelle: 'Décembre 2026', statut: 'a-preparer', bulletins: [] } satisfies PeriodePaie);
     return attendre({
       depensesMois: parCategorie.reduce((s, c) => s + c.montant, 0),
       depensesParCategorie: parCategorie,

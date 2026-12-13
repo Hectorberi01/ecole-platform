@@ -108,6 +108,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         consommation.ResteDu.ShouldBe(3500);
         consommation.SoldeSms.ShouldBe(97);
         consommation.SmsDuMois.ShouldBe(3);
+        consommation.PrixParEleve.ShouldBeNull();
     }
 
     [Fact]

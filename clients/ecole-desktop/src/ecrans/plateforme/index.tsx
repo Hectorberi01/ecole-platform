@@ -15,6 +15,8 @@ import { useStore } from '../../demo/store';
 import type { Route } from '../registre';
 import { DocumentFacture, FactureSaasPage, FacturesSaasPage, StatutFacture } from './factures';
 import { OffresPage } from './offres';
+import { AbonnementHttp } from './abonnementHttp';
+import { MODE_DEMO } from '../../api/client';
 
 // 151-152. Rapports : statistiques ministère et exports
 export function RapportsPage() {
@@ -194,8 +196,10 @@ function FilTicket({ t, cote }: { t: Ticket; cote: 'ecole' | 'support' }) {
   );
 }
 
-// 153-156. Abonnement de l'école et support
-export function AbonnementPage() {
+// 153-156. Abonnement de l'école et support (mode http : AbonnementHttp)
+export const AbonnementPage = () => (MODE_DEMO ? <AbonnementDemo /> : <AbonnementHttp />);
+
+function AbonnementDemo() {
   const pf = useStore(plateforme);
   const [onglet, setOnglet] = useState<'abonnement' | 'support'>('abonnement');
   const [ticket, ouvrirTicket, fermerTicket] = useOuverture();

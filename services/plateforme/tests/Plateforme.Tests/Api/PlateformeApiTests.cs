@@ -57,6 +57,7 @@ public sealed class PlateformeApiTests(PlateformeApi api) : IClassFixture<Platef
         refus.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         achat.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         consommation.ValueKind.ShouldBe(JsonValueKind.Object);
+        (await api.Client(ecole, Roles.Fondateur).GetAsync(new Uri($"{Base}/consommation", UriKind.Relative), Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]

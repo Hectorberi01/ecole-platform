@@ -52,6 +52,15 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         (await scope.ServiceProvider.GetRequiredService<ISeanceRepository>().ExisteAsync(classe, new DateOnly(2026, 10, 5), new TimeOnly(8, 0), Ct)).ShouldBeTrue();
         (await scope.ServiceProvider.GetRequiredService<IAbsenceRepository>().DeLaSeanceAsync(seance.Id, absent, Ct)).ShouldNotBeNull();
         absents.ShouldHaveSingleItem().Matiere.ShouldBe("MATHÉMATIQUES");
+
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>();
+        var seanceLue = (await lecteur.SeancesAsync(new DateOnly(2026, 10, 5), new DateOnly(2026, 10, 5), classe, Ct)).ShouldHaveSingleItem();
+        seanceLue.AppelValide.ShouldBeTrue();
+        seanceLue.Debut.ShouldBe(new TimeOnly(8, 0));
+        (await lecteur.SeancesAsync(new DateOnly(2026, 10, 6), new DateOnly(2026, 10, 9), classe, Ct)).ShouldBeEmpty();
+        var absence = (await lecteur.AbsencesAsync(new DateOnly(2026, 10, 1), Ct)).ShouldHaveSingleItem();
+        absence.EleveId.ShouldBe(absent);
+        absence.Debut.ShouldBe(new TimeOnly(8, 0));
     }
 
     [Fact]
@@ -85,6 +94,10 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         dto!.Creneaux.Select(c => c.Jour).ShouldBe(["Lundi", "Mardi"]);
         dto.Version.ShouldBeGreaterThan(0u);
         relu!.Creneaux.Count.ShouldBe(2);
+
+        var creneaux = await scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>().CreneauxAsync(Ct);
+        creneaux.Select(c => c.Jour).ShouldBe(["Lundi", "Mardi"]);
+        creneaux.ShouldAllBe(c => c.ClasseId == classe && !c.Publie);
     }
 
     [Fact]
@@ -97,10 +110,12 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         entree.DonnerDevoir(enseignant, "Schéma de la cellule", new DateOnly(2026, 10, 12), _horloge).IsSuccess.ShouldBeTrue();
         var eleves = new[] { Guid.CreateVersion7(), Guid.CreateVersion7() };
         var incident = Incident.Signaler(ecole, new DateOnly(2026, 10, 5), "Bagarre dans la cour", Gravite.Depuis(2).Value, eleves, Guid.CreateVersion7(), _horloge).Value;
+        var sanction = Sanction.Proposer(ecole, eleves[0], incident, TypeSanction.Retenue, DureeSanction.Depuis(2).Value, new DateOnly(2026, 10, 7), Guid.CreateVersion7()).Value;
         await EnregistrerAsync(ecole, s =>
         {
             s.GetRequiredService<ICahierDeTextesRepository>().Add(entree);
             s.GetRequiredService<IIncidentRepository>().Add(incident);
+            s.GetRequiredService<ISanctionRepository>().Add(sanction);
         });
 
         await using var scope = Scope(ecole);
@@ -109,6 +124,13 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
 
         devoirs.ShouldHaveSingleItem().Consigne.ShouldBe("Schéma de la cellule");
         relu!.Eleves.ShouldBe(eleves, ignoreOrder: true);
+
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>();
+        (await lecteur.IncidentsAsync(Ct)).ShouldHaveSingleItem().Eleves.ShouldBe(eleves, ignoreOrder: true);
+        var sanctionLue = (await lecteur.SanctionsAsync(Ct)).ShouldHaveSingleItem();
+        sanctionLue.Type.ShouldBe("Retenue");
+        sanctionLue.IncidentId.ShouldBe(incident.Id.Value);
+        sanctionLue.Statut.ShouldBe("Proposee");
     }
 
     [Fact]

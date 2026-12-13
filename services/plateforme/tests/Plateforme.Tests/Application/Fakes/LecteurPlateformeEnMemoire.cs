@@ -42,6 +42,7 @@ public sealed class LecteurPlateformeEnMemoire(
             ecole,
             ecoles.Tous.Single(e => e.Id == id).Statut.ToString(),
             abonnement is null ? null : offres.Tous.Single(o => o.Id == abonnement.Offre).Nom,
+            abonnement is null ? null : offres.Tous.Single(o => o.Id == abonnement.Offre).Prix.Montant.Amount,
             abonnement?.Periode.Debut,
             abonnement?.Periode.Fin,
             effectifs.Tous.Where(f => f.Ecole == id).MaxBy(f => f.OuvertLe)?.Nombre ?? 0,

@@ -8,6 +8,9 @@ import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide } from '../../components/ui';
 import { AUJOURDHUI, dateCourte, entier, fcfa } from '../../domain/format';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { financeHttp } from '../../api/http/synchro/finance';
 import { actionsFinance, budgetsParCategorie, CATEGORIES_DEPENSES, finance, impayesParClasse, soldeEleve } from '../../demo/finance';
 import { nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
@@ -194,6 +197,11 @@ function SaisirDepense({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={!valide}
             onClick={() => {
+              if (!MODE_DEMO) {
+                const depense = { date: f.date, categorie: f.categorie, libelle: f.libelle, montant: f.montant as number, auteur: 'Comptable', justificatif: f.justificatif ?? undefined };
+                void reussir(() => financeHttp.enregistrerDepense(depense), 'Dépense enregistrée.').then((ok) => ok && fermer());
+                return;
+              }
               actionsFinance.enregistrerDepense({
                 date: f.date,
                 categorie: f.categorie,

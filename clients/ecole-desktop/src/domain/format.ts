@@ -63,4 +63,9 @@ export const dateCourte = (iso: string) => {
   return `${j}/${m}/${a}`;
 };
 
-export const AUJOURDHUI = '2026-12-10';
+const dateDuJour = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** Date du jeu de démonstration ; la vraie date en mode http. */
+export const AUJOURDHUI = (import.meta.env.VITE_API_MODE ?? 'demo') === 'demo' ? '2026-12-10' : dateDuJour();

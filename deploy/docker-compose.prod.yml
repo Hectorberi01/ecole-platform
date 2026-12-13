@@ -121,6 +121,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: identite-migration
       ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
       Identite__AdministrateurInitial__Nom: Administrateur plateforme
@@ -134,6 +135,7 @@ services:
     image: ecole/identite:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: identite
       ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
     depends_on:
@@ -150,6 +152,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: plateforme-migration
       ConnectionStrings__plateforme-db: Server=sqlserver,1433;Database=plateforme_db;User Id=plateforme_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
     depends_on:
       sqlserver-init: { condition: service_completed_successfully }
@@ -159,6 +162,7 @@ services:
     image: ecole/plateforme:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: plateforme
       ConnectionStrings__plateforme-db: Server=sqlserver,1433;Database=plateforme_db;User Id=plateforme_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
     depends_on:
       plateforme-migration: { condition: service_completed_successfully }
@@ -174,6 +178,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: scolarite-migration
       ConnectionStrings__scolarite-db: Server=sqlserver,1433;Database=scolarite_db;User Id=scolarite_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Services__Identite: http://identite:8080
     depends_on:
@@ -184,6 +189,7 @@ services:
     image: ecole/scolarite:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: scolarite
       ConnectionStrings__scolarite-db: Server=sqlserver,1433;Database=scolarite_db;User Id=scolarite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Services__Identite: http://identite:8080
     depends_on:
@@ -200,6 +206,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: evaluation-migration
       ConnectionStrings__evaluation-db: Server=sqlserver,1433;Database=evaluation_db;User Id=evaluation_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
     depends_on:
       sqlserver-init: { condition: service_completed_successfully }
@@ -209,6 +216,7 @@ services:
     image: ecole/evaluation:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: evaluation
       ConnectionStrings__evaluation-db: Server=sqlserver,1433;Database=evaluation_db;User Id=evaluation_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
     depends_on:
       evaluation-migration: { condition: service_completed_successfully }
@@ -224,6 +232,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: vie-scolaire-migration
       ConnectionStrings__vie-scolaire-db: Server=sqlserver,1433;Database=vie_scolaire_db;User Id=vie_scolaire_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
     depends_on:
       sqlserver-init: { condition: service_completed_successfully }
@@ -233,6 +242,7 @@ services:
     image: ecole/vie-scolaire:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: vie-scolaire
       ConnectionStrings__vie-scolaire-db: Server=sqlserver,1433;Database=vie_scolaire_db;User Id=vie_scolaire_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
     depends_on:
       vie-scolaire-migration: { condition: service_completed_successfully }
@@ -248,6 +258,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: finance-migration
       ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
     depends_on:
@@ -258,6 +269,7 @@ services:
     image: ecole/finance:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: finance
       ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
     depends_on:
@@ -274,6 +286,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: rh-migration
       ConnectionStrings__rh-db: Server=sqlserver,1433;Database=rh_db;User Id=rh_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Rh__CleChiffrementMontants: ${RH_CLE_CHIFFREMENT_MONTANTS:?à définir dans deploy/.env.prod}
     depends_on:
@@ -284,6 +297,7 @@ services:
     image: ecole/rh:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: rh
       ConnectionStrings__rh-db: Server=sqlserver,1433;Database=rh_db;User Id=rh_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Rh__CleChiffrementMontants: ${RH_CLE_CHIFFREMENT_MONTANTS:?à définir dans deploy/.env.prod}
     depends_on:
@@ -300,6 +314,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: communication-migration
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
       Communication__Email__Hote: mailpit
@@ -315,6 +330,7 @@ services:
     image: ecole/communication:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: communication
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
       Communication__Email__Hote: mailpit
@@ -336,6 +352,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: reporting-migration
       ConnectionStrings__reporting-db: Server=sqlserver,1433;Database=reporting_db;User Id=reporting_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
     depends_on:
       sqlserver-init: { condition: service_completed_successfully }
@@ -345,6 +362,7 @@ services:
     image: ecole/reporting:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: reporting
       ConnectionStrings__reporting-db: Server=sqlserver,1433;Database=reporting_db;User Id=reporting_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
     depends_on:
       reporting-migration: { condition: service_completed_successfully }
@@ -360,6 +378,7 @@ services:
     restart: "no"
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: administratif-migration
       ConnectionStrings__administratif-db: Server=sqlserver,1433;Database=administratif_db;User Id=administratif_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Administratif__UrlPublique: http://localhost:${GATEWAY_PORT:-8080}
     depends_on:
@@ -370,6 +389,7 @@ services:
     image: ecole/administratif:local
     environment:
       <<: *env-commun
+      OTEL_SERVICE_NAME: administratif
       ConnectionStrings__administratif-db: Server=sqlserver,1433;Database=administratif_db;User Id=administratif_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Administratif__UrlPublique: http://localhost:${GATEWAY_PORT:-8080}
     depends_on:
@@ -385,6 +405,9 @@ services:
     build: { context: .., dockerfile: gateway/Dockerfile }
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      OTEL_SERVICE_NAME: gateway
+      # Client de bureau en développement (Vite) : appels directs à la gateway.
+      Gateway__OriginesAutorisees__0: http://localhost:5173
       ConnectionStrings__redis: redis:6379
       Auth__Authority: http://identite:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889

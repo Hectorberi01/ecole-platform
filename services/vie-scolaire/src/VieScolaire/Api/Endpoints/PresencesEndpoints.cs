@@ -6,6 +6,7 @@ using VieScolaire.Application.Presences.Commands.JustifierAbsence;
 using VieScolaire.Application.Presences.Commands.SignalerRetard;
 using VieScolaire.Application.Presences.Commands.ValiderAppel;
 using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
+using VieScolaire.Application.Presences.Queries.ListerAbsences;
 
 namespace VieScolaire.Api.Endpoints;
 
@@ -36,6 +37,9 @@ internal static class PresencesEndpoints
         presences.MapPost("/absences/{id:guid}/justificatif/decision", (Guid id, DecisionRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new DeciderJustificatifCommand(id, body.Accepte, body.MotifRefus), ct).SansContenu())
             .Pour<DeciderJustificatifCommand>();
+
+        presences.MapGet("/absences", (DateOnly? depuis, ISender sender, CancellationToken ct) => sender.Send(new ListerAbsencesQuery(depuis), ct).Ok())
+            .Pour<ListerAbsencesQuery>();
 
         presences.MapGet("/absences/aujourd-hui", (ISender sender, CancellationToken ct) => sender.Send(new AbsentsDuJourQuery(), ct).Ok())
             .Pour<AbsentsDuJourQuery>();

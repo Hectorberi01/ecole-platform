@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Ecole.Amorcage.Etat;
 using Ecole.Amorcage.Http;
 using Ecole.Amorcage.Jeu;
@@ -19,6 +21,9 @@ public sealed class ContexteAmorcage(OptionsAmorcage options, Passerelle passere
 
     public Session Admin { get; } = new(options.AdminEmail, options.AdminMotDePasse);
 
+    /// <summary>Comptes du personnel créés ou retrouvés : e-mail, nom, rôle, école (pour le fichier des identifiants).</summary>
+    public List<(string Email, string Nom, string Role, string Ecole)> Comptes { get; } = [];
+
     /// <summary>Identifiant réel d'une école du jeu (ex. e-calavi).</summary>
     public Guid Ecole(string idDemo) => Etat.Requis($"ecole:{idDemo}");
 
@@ -36,6 +41,9 @@ public sealed class ContexteAmorcage(OptionsAmorcage options, Passerelle passere
 
         return session;
     }
+
+    /// <summary>Clé d'idempotence stable : une relance ne rejoue pas deux fois la même écriture.</summary>
+    public static Guid Cle(string texte) => new(SHA256.HashData(Encoding.UTF8.GetBytes(texte)).AsSpan(0, 16));
 
     public static void Journal(string message) => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {message}");
 

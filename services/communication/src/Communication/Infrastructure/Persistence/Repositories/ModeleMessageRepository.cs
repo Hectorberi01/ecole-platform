@@ -10,4 +10,7 @@ internal sealed class ModeleMessageRepository(CommunicationDbContext db) : IMode
 
     public Task<ModeleMessage?> PourAsync(EvenementDeclencheur evenement, Langue langue, CancellationToken cancellationToken) =>
         db.Set<ModeleMessage>().SingleOrDefaultAsync(m => m.Evenement == evenement && m.Langue == langue, cancellationToken);
+
+    public async Task<IReadOnlyList<ModeleMessage>> DeLEcoleAsync(CancellationToken cancellationToken) =>
+        await db.Set<ModeleMessage>().ToListAsync(cancellationToken);
 }

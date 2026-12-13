@@ -27,6 +27,9 @@ import { useStore } from '../../demo/store';
 import { FraisInscription } from '../finance/frais';
 import { actionsFinance, finance, grilleDe, type MotifReduction } from '../../demo/finance';
 import { OngletsRoutes, statutTransfert, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { scolariteHttp } from '../../api/http/synchro/scolarite';
 
 const ONGLETS_INSCRIPTIONS = [
   { chemin: '/inscriptions', libelle: 'Inscriptions' },
@@ -165,6 +168,10 @@ export function DemanderInscriptionPage() {
               icone={Send}
               desactive={!eleve || !classeId || dejaInscrit}
               onClick={() => {
+                if (!MODE_DEMO) {
+                  void reussir(() => scolariteHttp.demanderInscription(eleveId, classeId), 'Inscription demandée : la place est réservée.').then((ok) => ok && naviguer('/inscriptions'));
+                  return;
+                }
                 actionsScolarite.demanderInscription(eleveId, classeId, type);
                 if (grille) actionsFinance.fixerFraisInscription(eleveId, grille, choisis, motifs);
                 notifier('Inscription demandée : la place est réservée.');
@@ -218,6 +225,7 @@ export function InscriptionDetailPage() {
                 variante="primaire"
                 icone={CheckCircle2}
                 onClick={() => {
+                  if (!MODE_DEMO) return void executer(() => scolariteHttp.validerInscription(ins.id), 'Inscription validée : l’échéancier est créé en finance.');
                   actionsScolarite.validerInscription(ins.id);
                   notifier('Inscription validée.');
                 }}
@@ -252,6 +260,7 @@ export function InscriptionDetailPage() {
           danger
           fermer={fermerAnnulation}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void executer(() => scolariteHttp.annulerInscription(ins.id, m), 'Inscription annulée.');
             actionsScolarite.annulerInscription(ins.id, m);
             notifier('Inscription annulée.');
           }}
@@ -278,6 +287,10 @@ function ChangerClasse({ ins, fermer }: { ins: Inscription; fermer: () => void }
             variante="primaire"
             desactive={!classeId}
             onClick={() => {
+              if (!MODE_DEMO) {
+                notifier('Le changement de classe n’est pas encore proposé par le serveur.', 'critique');
+                return;
+              }
               actionsScolarite.changerClasse(ins.id, classeId);
               notifier('Classe modifiée.');
               fermer();

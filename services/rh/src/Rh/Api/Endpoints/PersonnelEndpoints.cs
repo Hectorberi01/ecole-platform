@@ -2,10 +2,12 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Rh.Application.Affectations.Commands.AffecterEnseignant;
 using Rh.Application.Affectations.Commands.RetirerAffectation;
+using Rh.Application.Affectations.Queries.ListeAffectations;
 using Rh.Application.Contrats.Commands.SignerContrat;
 using Rh.Application.Contrats.Commands.TerminerContrat;
 using Rh.Application.Personnel.Commands.EmbaucherEmploye;
 using Rh.Application.Personnel.Commands.EnregistrerSortie;
+using Rh.Application.Personnel.Queries.DossiersPersonnel;
 using Rh.Application.Personnel.Queries.ListePersonnel;
 
 namespace Rh.Api.Endpoints;
@@ -15,6 +17,12 @@ internal static class PersonnelEndpoints
     public static void MapPersonnelEndpoints(this RouteGroupBuilder api)
     {
         var personnel = api.SousDomaine("Personnel");
+
+        personnel.MapGet("/affectations", (Guid? anneeId, ISender sender, CancellationToken ct) => sender.Send(new ListeAffectationsQuery(anneeId), ct).Ok())
+            .Pour<ListeAffectationsQuery>();
+
+        personnel.MapGet("/personnel/dossiers", (ISender sender, CancellationToken ct) => sender.Send(new DossiersPersonnelQuery(), ct).Ok())
+            .Pour<DossiersPersonnelQuery>();
 
         personnel.MapPost("/employes", (EmbaucherEmployeCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/rh/v1/employes/{id}"))

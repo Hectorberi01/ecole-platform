@@ -209,6 +209,8 @@ const ELEMENTS_DECEMBRE: Array<Pick<Bulletin, 'employeId' | 'elements'>> = [
 export const rh = creerStore({
   employes,
   affectations,
+  // Mode http : identifiant de chaque affectation (« classeId|matière »), pour la retirer.
+  affectationIds: {} as Record<string, string>,
   feuilles,
   avances,
   conges: [

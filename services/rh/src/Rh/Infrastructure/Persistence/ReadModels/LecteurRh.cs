@@ -1,13 +1,24 @@
 using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
+using Microsoft.EntityFrameworkCore;
 using Rh.Application.Abstractions;
+using Rh.Application.Affectations.Queries.ListeAffectations;
+using Rh.Application.Echanges;
+using Rh.Application.Paie.Queries.PeriodesPaie;
+using Rh.Application.Personnel.Queries.DossiersPersonnel;
 using Rh.Application.Personnel.Queries.ListePersonnel;
+using Rh.Application.Temps.Queries.FeuillesHeures;
+using Rh.Application.Temps.Queries.ListeConges;
 using Rh.Application.Temps.Queries.MesHeures;
+using Rh.Domain.Contrats;
+using Rh.Domain.Paie;
+using Rh.Domain.Personnel;
+using Rh.Domain.Temps;
 
 namespace Rh.Infrastructure.Persistence.ReadModels;
 
-/// <summary>Personnel et heures de l'école courante (SQL ; aucun montant salarial n'est lu ici).</summary>
-internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant) : ILecteurRh
+/// <summary>Personnel, temps et paie de l'école courante : SQL, ou EF pour déchiffrer salaires et montants de paie.</summary>
+internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant, TimeProvider temps) : ILecteurRh
 {
     public async Task<IReadOnlyList<EmployeDto>> PersonnelAsync(bool actifsSeulement, CancellationToken cancellationToken)
     {
@@ -46,6 +57,93 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant) : ILecteu
             cancellationToken);
         return new HeuresDuMoisDto(annee, mois, feuille.Statut, lignes.Sum(l => l.Minutes), lignes.ToList());
     }
+
+    public async Task<IReadOnlyList<DossierEmployeDto>> DossiersAsync(CancellationToken cancellationToken)
+    {
+        var ecole = tenant.RequireTenantId();
+        var aujourdhui = DateOnly.FromDateTime(temps.GetUtcNow().UtcDateTime);
+        var employes = await db.Set<Employe>().AsNoTracking().Where(e => e.TenantId == ecole).ToListAsync(cancellationToken);
+        var contrats = (await db.Set<Contrat>().AsNoTracking().Where(c => c.TenantId == ecole).ToListAsync(cancellationToken)).ToLookup(c => c.Employe);
+        return employes
+            .OrderBy(e => e.Nom, StringComparer.CurrentCulture)
+            .ThenBy(e => e.Prenoms, StringComparer.CurrentCulture)
+            .Select(e => new DossierEmployeDto(
+                e.Id.Value,
+                e.Nom,
+                e.Prenoms,
+                e.Postes.Where(p => p.Fin is null || p.Fin >= aujourdhui).OrderBy(p => p.Debut).Select(p => p.Type.VersDto().ToString()).ToList(),
+                e.DateEmbauche,
+                e.DateSortie,
+                e.Statut == StatutEmploye.Actif,
+                contrats[e.Id]
+                    .OrderBy(c => c.Periode.Debut)
+                    .Select(c => new ContratDto(c.Id.Value, c.Type.VersDto().ToString(), c.Salaire?.Montant.Amount, c.Taux?.Montant.Amount, c.Periode.Debut, c.Periode.Fin, c.Statut == StatutContrat.EnCours))
+                    .ToList(),
+                e.Utilisateur))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<CongeDto>> CongesAsync(CancellationToken cancellationToken)
+    {
+        var ecole = tenant.RequireTenantId();
+        var conges = await db.Set<Conge>().AsNoTracking().Where(c => c.TenantId == ecole).ToListAsync(cancellationToken);
+        return conges
+            .OrderByDescending(c => c.Debut)
+            .Select(c => new CongeDto(c.Id.Value, c.Employe.Value, c.Type.VersDto().ToString(), c.Debut, c.Fin, c.Statut.ToString()))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<PeriodePaieDto>> PeriodesPaieAsync(CancellationToken cancellationToken)
+    {
+        var ecole = tenant.RequireTenantId();
+        var periodes = await db.Set<PeriodeDePaie>().AsNoTracking().Where(p => p.TenantId == ecole).ToListAsync(cancellationToken);
+        return periodes
+            .OrderByDescending(p => p.Mois.Annee)
+            .ThenByDescending(p => p.Mois.Mois)
+            .Select(p => new PeriodePaieDto(
+                p.Id.Value,
+                p.Mois.Annee,
+                p.Mois.Mois,
+                p.Statut.ToString(),
+                p.Bulletins
+                    .Select(b => new BulletinPaieDto(
+                        b.Employe.Value,
+                        b.SalaireBase.Amount,
+                        b.Primes.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount)).ToList(),
+                        b.Retenues.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount)).ToList(),
+                        b.Avances.OrderBy(a => a.Versee).Select(a => new AvancePaieDto(a.Montant.Amount, a.Versee)).ToList(),
+                        b.Net.Amount))
+                    .ToList()))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<FeuilleHeuresDto>> FeuillesHeuresAsync(CancellationToken cancellationToken)
+    {
+        var ecole = tenant.RequireTenantId();
+        var feuilles = await db.Set<FeuilleDHeures>().AsNoTracking().Where(f => f.TenantId == ecole).ToListAsync(cancellationToken);
+        return feuilles
+            .OrderByDescending(f => f.Mois.Annee)
+            .ThenByDescending(f => f.Mois.Mois)
+            .Select(f => new FeuilleHeuresDto(
+                f.Id.Value,
+                f.Employe.Value,
+                f.Mois.Annee,
+                f.Mois.Mois,
+                f.Statut.ToString(),
+                f.MotifRejet,
+                f.Lignes.OrderBy(l => l.Date).Select(l => new LigneFeuilleDto(l.Date, l.Classe, l.Duree.Minutes)).ToList()))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<AffectationDto>> AffectationsAsync(Guid? annee, CancellationToken cancellationToken) =>
+        await db.ListeAsync<AffectationDto>(
+            """
+            SELECT id, enseignant_id AS employe_id, classe_id, matiere, annee_scolaire_id
+            FROM affectations
+            WHERE tenant_id = @tenant AND est_retiree = 0 AND (@annee IS NULL OR annee_scolaire_id = @annee)
+            """,
+            new { tenant = tenant.RequireTenantId(), annee },
+            cancellationToken);
 
     private sealed record LigneEmploye(Guid Id, string Nom, string Prenoms, DateOnly DateEmbauche, bool Actif, string? Postes, string? Contrat);
 

@@ -1,0 +1,26 @@
+{
+ "annonces": [
+  {
+   "id": "an1",
+   "titre": "Fêtes de fin d’année",
+   "texte": "Les cours s’arrêtent le vendredi 18 décembre à 12 h. Reprise le lundi 4 janvier 2027.",
+   "public": "Toute l’école",
+   "auteur": "La direction"
+  },
+  {
+   "id": "an2",
+   "titre": "Conseils de classe du 1er trimestre",
+   "texte": "Les conseils se tiennent du 14 au 17 décembre. Présence des professeurs principaux obligatoire.",
+   "public": "Le personnel",
+   "auteur": "Le censeur"
+  },
+  {
+   "id": "an3",
+   "titre": "Sortie pédagogique — Tle D",
+   "texte": "Visite du jardin botanique de Porto-Novo le 16 décembre. Autorisation parentale à rendre avant le 14.",
+   "public": "Une classe",
+   "classe": "Tle D",
+   "auteur": "Le censeur"
+  }
+ ]
+}

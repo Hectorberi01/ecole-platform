@@ -12,7 +12,7 @@ import { useStore } from '../../demo/store';
 import { Initiales } from './commun';
 import { SearchX } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
-import { executer } from '../../api/http/executer';
+import { reussir } from '../../api/http/executer';
 import { scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 36. Classes
@@ -85,7 +85,7 @@ function CreerClasse({ fermer }: { fermer: () => void }) {
             onClick={() => {
               const classe = { nom: nom.trim(), niveau, serie: secondCycle ? serie : undefined, capacite: capacite as number };
               if (!MODE_DEMO) {
-                void executer(() => scolariteHttp.creerClasse(classe), `Classe ${nom} créée.`).then(fermer);
+                void reussir(() => scolariteHttp.creerClasse(classe), `Classe ${nom} créée.`).then((ok) => ok && fermer());
                 return;
               }
               actionsScolarite.creerClasse(classe);

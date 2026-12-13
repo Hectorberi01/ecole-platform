@@ -87,6 +87,14 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
 
         relue.Cible.ShouldBe(annonce.Cible);
         modeleRelu!.Contenu.ShouldBe(modele.Contenu);
+        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().AnnoncesAsync(Ct)).ShouldBeEmpty(); // brouillon
+
+        relue.Publier(_horloge).IsSuccess.ShouldBeTrue();
+        await db.SaveChangesAsync(Ct);
+        var lue = (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().AnnoncesAsync(Ct)).ShouldHaveSingleItem();
+        lue.Cible.ShouldBe("Classes");
+        lue.Classes.ShouldBe(classes, ignoreOrder: true);
+        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().RendezVousAsync(Ct)).ShouldBeEmpty();
     }
 
     [Fact]

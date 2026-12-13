@@ -44,6 +44,9 @@ import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { rhHttp } from '../../api/http/synchro/rh';
 
 const STATUT_CONGE: Record<Conge['statut'], { ton: Ton; libelle: string }> = {
   demande: { ton: 'attention', libelle: 'En attente' },
@@ -124,6 +127,7 @@ function CongesADecider() {
                   <Bouton
                     variante="fantome"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => rhHttp.deciderConge(c.id, 'refuse'), 'Congé refusé.');
                       actionsRh.deciderConge(c.id, 'refuse');
                       notifier('Congé refusé.');
                     }}
@@ -133,6 +137,7 @@ function CongesADecider() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => rhHttp.deciderConge(c.id, 'accepte'), 'Congé accepté.');
                       actionsRh.deciderConge(c.id, 'accepte');
                       notifier('Congé accepté.');
                     }}
@@ -188,6 +193,7 @@ function FeuillesHeures() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => rhHttp.deciderFeuille(f.id, 'validee'), 'Feuille d’heures validée.');
                       actionsRh.deciderFeuille(f.id, 'validee');
                       notifier('Feuille d’heures validée.');
                     }}
@@ -224,6 +230,7 @@ function FeuillesHeures() {
           danger
           fermer={fermerRejet}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void executer(() => rhHttp.deciderFeuille(rejet, 'rejetee', m), 'Feuille rejetée, le vacataire est prévenu.');
             actionsRh.deciderFeuille(rejet, 'rejetee', m);
             notifier('Feuille rejetée, le vacataire est prévenu.');
           }}
@@ -435,6 +442,7 @@ function SignerContrat({ e, fermer }: { e: Employe; fermer: () => void }) {
             variante="primaire"
             desactive={c.salaire <= 0}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => rhHttp.signerContrat(e.id, c), 'Contrat signé ; le précédent prend fin à cette date.').then((ok) => ok && fermer());
               actionsRh.signerContrat(e.id, c);
               notifier('Contrat signé ; le précédent prend fin à cette date.');
               fermer();
@@ -473,6 +481,7 @@ function SortieEmploye({ e, fermer }: { e: Employe; fermer: () => void }) {
             variante="danger"
             desactive={!valide}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => rhHttp.enregistrerSortie(e.id, date), `Sortie de ${e.nom} enregistrée.`).then((ok) => ok && fermer());
               actionsRh.enregistrerSortie(e.id, date, motifFinal, ecole?.id ?? 'e-calavi');
               notifier(`Sortie de ${e.nom} enregistrée.`);
               fermer();
@@ -530,6 +539,7 @@ function AccorderAvance({ employeId, fermer, choix }: { employeId?: string; ferm
             variante="primaire"
             desactive={!ok}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => rhHttp.accorderAvance(id, montant as number), 'Avance accordée : elle sera retenue sur la prochaine paie.').then((ok) => ok && fermer());
               actionsRh.accorderAvance(id, montant as number);
               notifier('Avance accordée : elle sera retenue sur la prochaine paie.');
               fermer();
@@ -599,6 +609,10 @@ export function EmbaucherPage() {
               variante="primaire"
               desactive={c.salaire <= 0}
               onClick={() => {
+                if (!MODE_DEMO) {
+                  void executer(() => rhHttp.embaucher({ nom: f.nom.trim(), poste: f.poste }, c), `${f.nom} embauché(e).`).then((cree) => cree && naviguer(`/personnel/${cree}`));
+                  return;
+                }
                 const id = actionsRh.embaucher({ nom: f.nom.trim(), poste: f.poste, telephone: f.telephone, compte: f.compte || undefined }, c);
                 notifier(`${f.nom} embauché(e).`);
                 naviguer(`/personnel/${id}`);
@@ -649,6 +663,11 @@ export function AffectationsPage() {
                           value={v}
                           aria-label={`${c.nom} ${m}`}
                           onChange={(ev) => {
+                            if (!MODE_DEMO) {
+                              const choisi = ev.target.value || null;
+                              void executer(() => rhHttp.affecter(c.id, m, choisi), choisi ? `${employeParId(choisi, etat)?.nom} affecté(e) en ${m}, ${c.nom}.` : `Affectation retirée (${m}, ${c.nom}).`);
+                              return;
+                            }
                             actionsRh.affecter(c.id, m, ev.target.value || null);
                             notifier(ev.target.value ? `${employeParId(ev.target.value, etat)?.nom} affecté(e) en ${m}, ${c.nom}.` : `Affectation retirée (${m}, ${c.nom}).`);
                           }}
@@ -755,6 +774,7 @@ export function PeriodePaiePage() {
             {(p.statut === 'a-preparer' || p.statut === 'preparee') && (
               <Bouton
                 onClick={() => {
+                  if (!MODE_DEMO) return void executer(() => rhHttp.preparerPaie(p.mois), 'Bulletins calculés.');
                   actionsRh.preparerPaie(p.id);
                   notifier('Bulletins recalculés.');
                 }}
@@ -810,6 +830,10 @@ export function PeriodePaiePage() {
           libelleAction={confirm === 'validee' ? 'Valider' : 'Marquer payée'}
           fermer={fermerConfirm}
           confirmer={() => {
+            if (!MODE_DEMO && (confirm === 'validee' || confirm === 'payee')) {
+              void executer(() => rhHttp.changerStatutPaie(p.mois, confirm), confirm === 'validee' ? 'Paie validée.' : 'Paie marquée payée.');
+              return;
+            }
             if (!actionsRh.changerStatutPaie(p.id, confirm)) {
               notifier('Validation impossible : un bulletin a un net négatif.');
               return;
@@ -1101,7 +1125,9 @@ export function MesHeuresPage() {
   const etat = useStore(rh);
   const [onglet, setOnglet] = useState<'heures' | 'feuille' | 'bulletins' | 'conges'>('heures');
   const [demande, ouvrirDemande, fermerDemande] = useOuverture();
-  const moi = employeParId(MOI_ENSEIGNANT, etat)!;
+  const moi = employeParId(MOI_ENSEIGNANT, etat);
+  // Mode http : le dossier de l'employé connecté n'est pas encore chargé.
+  if (!moi) return <Vide icone={SearchX} titre="Dossier du personnel indisponible" texte="Vos heures, bulletins et congés s’afficheront ici." />;
   const semaines = heuresParSemaine(moi.id);
   const total = semaines.reduce((s, x) => s + x.heures, 0);
   return (
@@ -1183,6 +1209,7 @@ function DemanderConge({ employeId, fermer }: { employeId: string; fermer: () =>
             variante="primaire"
             desactive={c.fin < c.debut || c.motif.trim().length < 3}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => rhHttp.demanderConge(c), 'Demande envoyée à la direction.').then((ok) => ok && fermer());
               actionsRh.demanderConge({ ...c, employeId });
               notifier('Demande envoyée à la direction.');
               fermer();

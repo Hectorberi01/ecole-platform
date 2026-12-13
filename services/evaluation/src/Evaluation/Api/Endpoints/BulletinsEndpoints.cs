@@ -3,6 +3,7 @@ using BuildingBlocks.Web.Api;
 using Evaluation.Application.Bulletins.Commands.GenererBulletinsClasse;
 using Evaluation.Application.Bulletins.Commands.PublierBulletins;
 using Evaluation.Application.Bulletins.Commands.ValiderBulletins;
+using Evaluation.Application.Bulletins.Queries.EtatBulletins;
 using Evaluation.Application.Bulletins.Queries.ObtenirBulletin;
 
 namespace Evaluation.Api.Endpoints;
@@ -12,6 +13,9 @@ internal static class BulletinsEndpoints
     public static void MapBulletinsEndpoints(this RouteGroupBuilder api)
     {
         var bulletins = api.SousDomaine("Bulletins");
+
+        bulletins.MapGet("/bulletins/etat", (Guid periodeId, ISender sender, CancellationToken ct) => sender.Send(new EtatBulletinsQuery(periodeId), ct).Ok())
+            .Pour<EtatBulletinsQuery>();
         var classe = bulletins.MapGroup("/classes/{classeId:guid}/periodes/{periodeId:guid}/bulletins");
 
         classe.MapPost(string.Empty, (Guid classeId, Guid periodeId, ISender sender, CancellationToken ct) =>

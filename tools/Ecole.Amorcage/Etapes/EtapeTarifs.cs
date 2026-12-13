@@ -33,7 +33,7 @@ public sealed class EtapeTarifs : IEtape
     }
 
     /// <summary>Les tranches de scolarité du jeu deviennent un frais en plusieurs échéances (une par trimestre).</summary>
-    private static List<object> Frais(JsonElement lignes)
+    internal static List<object> Frais(JsonElement lignes)
     {
         var liste = lignes.EnumerateArray().ToList();
         var tranches = liste.Where(l => JeuLauriers.Texte(l, "libelle").StartsWith("Scolarité", StringComparison.Ordinal)).ToList();

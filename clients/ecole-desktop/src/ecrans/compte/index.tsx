@@ -309,8 +309,17 @@ export function VerifierPage() {
           </Bouton>
         </div>
         <p className="small muted mt">
-          Exemples : <button className="link" onClick={() => setNumero(fin.recus[0].numero)}>{fin.recus[0].numero}</button> ·{' '}
-          <button className="link" onClick={() => setNumero(adm.registre[5].numero)}>{adm.registre[5].numero}</button> · <button className="link" onClick={() => setNumero('REC-P01-2026-999999')}>REC-P01-2026-999999</button>
+          Exemples :{' '}
+          {[fin.recus[0]?.numero, adm.registre[5]?.numero, 'REC-P01-2026-999999']
+            .filter((x): x is string => !!x)
+            .map((x, i) => (
+              <span key={x}>
+                {i > 0 && ' · '}
+                <button className="link" onClick={() => setNumero(x)}>
+                  {x}
+                </button>
+              </span>
+            ))}
         </p>
       </Card>
       {resultat &&

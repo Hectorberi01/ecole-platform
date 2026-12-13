@@ -9,6 +9,7 @@ import { ROUTES_PAIEMENTS } from './paiements';
 import { ROUTES_EVALUATION } from './evaluation';
 import {
   AbsencesFamillePage,
+  AvecEnfants,
   BulletinFamillePage,
   BulletinsFamillePage,
   DemanderTransfertParentPage,
@@ -37,10 +38,12 @@ function SelonFamille({ famille, personnel }: { famille: ReactNode; personnel: R
   return <>{role === 'parent' || role === 'eleve' ? famille : personnel}</>;
 }
 
+const famille = (page: ReactNode) => <AvecEnfants>{page}</AvecEnfants>;
+
 const VARIANTES_FAMILLE: Record<string, ReactNode> = {
-  notes: <NotesFamillePage />,
-  absences: <AbsencesFamillePage />,
-  documents: <DocumentsFamillePage />,
+  notes: famille(<NotesFamillePage />),
+  absences: famille(<AbsencesFamillePage />),
+  documents: famille(<DocumentsFamillePage />),
 };
 
 const toutes: Route[] = [
@@ -56,14 +59,14 @@ const toutes: Route[] = [
   ...ROUTES_COMPTE,
   ...ROUTES_COMPTES,
   ...ROUTES_PAIEMENTS,
-  { chemin: 'paiements', element: <PaiementsPage /> },
-  { chemin: 'devoirs', element: <DevoirsPage /> },
-  { chemin: 'transfert', element: <TransfertsFamillePage /> },
-  { chemin: 'transfert/nouveau', element: <DemanderTransfertParentPage /> },
-  { chemin: 'bulletins', element: <BulletinsFamillePage /> },
-  { chemin: 'bulletins/:eleveId', element: <BulletinFamillePage /> },
-  { chemin: 'enfants', element: <EnfantsPage /> },
-  { chemin: 'enfants/:id', element: <FicheEnfantPage /> },
+  { chemin: 'paiements', element: famille(<PaiementsPage />) },
+  { chemin: 'devoirs', element: famille(<DevoirsPage />) },
+  { chemin: 'transfert', element: famille(<TransfertsFamillePage />) },
+  { chemin: 'transfert/nouveau', element: famille(<DemanderTransfertParentPage />) },
+  { chemin: 'bulletins', element: famille(<BulletinsFamillePage />) },
+  { chemin: 'bulletins/:eleveId', element: famille(<BulletinFamillePage />) },
+  { chemin: 'enfants', element: famille(<EnfantsPage />) },
+  { chemin: 'enfants/:id', element: famille(<FicheEnfantPage />) },
 ];
 
 /** Tous les écrans de la coque, hors tableau de bord (racine). */

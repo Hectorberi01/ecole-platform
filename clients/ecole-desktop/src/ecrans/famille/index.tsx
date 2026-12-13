@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
@@ -42,7 +42,14 @@ function useEnfants() {
   const { role } = useSession();
   const sco = useStore(scolarite);
   const ids = role === 'eleve' ? ENFANTS_DEMO.slice(0, 1) : ENFANTS_DEMO;
-  return ids.map((id) => sco.eleves.find((e) => e.id === id)!);
+  return ids.map((id) => sco.eleves.find((e) => e.id === id)).filter((e) => e !== undefined);
+}
+
+/** Mode http : sans enfant rattaché (comptes famille pas encore branchés), les écrans famille restent vides. */
+export function AvecEnfants({ children }: { children: ReactNode }) {
+  const enfants = useEnfants();
+  if (enfants.length === 0) return <Vide icone={UserRound} titre="Aucun enfant rattaché" texte="Les élèves rattachés à votre compte apparaîtront ici." />;
+  return <>{children}</>;
 }
 
 function ChoixEnfant({ valeur, onChange }: { valeur: string; onChange: (id: string) => void }) {

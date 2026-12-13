@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GraduationCap } from 'lucide-react';
-import { auth, type Contexte } from '../../api/http/authentification';
+import { auth, BASE_URL, type Contexte } from '../../api/http/authentification';
 import { ErreurApi } from '../../api/http/erreurs';
 import { passerelle } from '../../api/http/passerelle';
 import { Champ, Texte } from '../../components/formulaire';
@@ -11,7 +11,8 @@ import { useSession } from '../../session/SessionContext';
 
 type Etape = 'saisie' | 'otp' | 'choix';
 
-const message = (e: unknown) => (e instanceof ErreurApi ? e.message : 'Passerelle injoignable : vérifiez la connexion.');
+const message = (e: unknown) =>
+  e instanceof ErreurApi ? e.message : `Passerelle injoignable (${BASE_URL || window.location.origin}) : ${e instanceof Error ? e.message : String(e)}`;
 const estRole = (r: string): r is Role => r in ROLES;
 
 /** Connexion réelle (mode http) : e-mail et mot de passe pour le personnel, téléphone et code SMS pour les familles. */

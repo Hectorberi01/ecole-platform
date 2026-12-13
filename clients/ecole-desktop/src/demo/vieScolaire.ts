@@ -209,6 +209,8 @@ const premiers = elevesSec.slice(0, 40);
 export const vieScolaire = creerStore({
   cours,
   publie: {} as Record<string, boolean>,
+  // Mode http : absences du serveur (une par séance) regroupées par demi-journée côté client.
+  absenceIds: {} as Record<string, string[]>,
   seances,
   appels: {} as Record<string, Record<string, { statut: Presence; minutes?: number }>>,
   absences,

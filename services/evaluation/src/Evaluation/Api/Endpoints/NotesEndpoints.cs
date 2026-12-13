@@ -5,6 +5,8 @@ using Evaluation.Application.Notes.Commands.CreerEvaluation;
 using Evaluation.Application.Notes.Commands.DemanderModificationNote;
 using Evaluation.Application.Notes.Commands.PublierNotes;
 using Evaluation.Application.Notes.Commands.SaisirNotes;
+using Evaluation.Application.Notes.Queries.ListerDemandesModification;
+using Evaluation.Application.Notes.Queries.ListerEvaluations;
 using Evaluation.Application.Notes.Queries.ObtenirNotesEleve;
 using Evaluation.Application.Notes.Queries.SuiviSaisieNotes;
 
@@ -15,6 +17,12 @@ internal static class NotesEndpoints
     public static void MapNotesEndpoints(this RouteGroupBuilder api)
     {
         var notes = api.SousDomaine("Notes");
+
+        notes.MapGet("/evaluations", (Guid? periodeId, Guid? classeId, ISender sender, CancellationToken ct) => sender.Send(new ListerEvaluationsQuery(periodeId, classeId), ct).Ok())
+            .Pour<ListerEvaluationsQuery>();
+
+        notes.MapGet("/demandes-modification", (ISender sender, CancellationToken ct) => sender.Send(new ListerDemandesModificationQuery(), ct).Ok())
+            .Pour<ListerDemandesModificationQuery>();
 
         notes.MapPost("/evaluations", (CreerEvaluationCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/evaluation/v1/evaluations/{id}"))

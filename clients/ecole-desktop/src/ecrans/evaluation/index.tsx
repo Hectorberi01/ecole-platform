@@ -35,6 +35,9 @@ import { classeDe, nomComplet, scolarite, type Classe, type Eleve } from '../../
 import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { evaluationHttp } from '../../api/http/synchro/evaluation';
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(2).replace('.', ','));
 const fmtNote = (n: Note) => (n === null ? '—' : n === 'abs' ? 'Abs.' : String(n).replace('.', ','));
@@ -117,6 +120,14 @@ function CreerEvaluation({ fermer }: { fermer: () => void }) {
             desactive={!intitule.trim() || !bareme}
             onClick={() => {
               const [classeId, matiere] = couple.split('|');
+              if (!MODE_DEMO) {
+                void executer(() => evaluationHttp.creerEvaluation({ classeId, matiere, type, intitule, date, bareme: bareme as number, enseignantId: MOI_ENSEIGNANT }), 'Évaluation créée.').then((cree) => {
+                  if (!cree) return;
+                  fermer();
+                  naviguer(`/notes/${cree}`);
+                });
+                return;
+              }
               const id = actionsEvaluation.creerEvaluation({ classeId, matiere, type, intitule, date, bareme: bareme as number, enseignantId: MOI_ENSEIGNANT });
               notifier('Évaluation créée.');
               fermer();
@@ -187,6 +198,7 @@ export function SaisieNotesPage() {
                 icone={Save}
                 desactive={enregistre}
                 onClick={() => {
+                  if (!MODE_DEMO) return void reussir(() => evaluationHttp.saisirNotes(e.id, notes), 'Notes enregistrées.').then((ok) => ok && setEnregistre(true));
                   actionsEvaluation.saisirNotes(e.id, notes);
                   setEnregistre(true);
                   notifier('Notes enregistrées.');
@@ -294,6 +306,13 @@ export function SaisieNotesPage() {
           libelleAction="Publier"
           fermer={fermerPublication}
           confirmer={() => {
+            if (!MODE_DEMO) {
+              void reussir(async () => {
+                await evaluationHttp.saisirNotes(e.id, notes);
+                await evaluationHttp.publier(e.id);
+              }, 'Notes publiées, les parents sont prévenus.');
+              return;
+            }
             actionsEvaluation.saisirNotes(e.id, notes);
             actionsEvaluation.publier(e.id);
             notifier('Notes publiées, les parents sont prévenus.');
@@ -319,6 +338,10 @@ function DemanderModification({ e, eleve, fermer }: { e: Evaluation; eleve: Elev
             variante="primaire"
             desactive={nouvelle === '' || motif.trim().length < 5}
             onClick={() => {
+              if (!MODE_DEMO) {
+                const demande = { evaluationId: e.id, eleveId: eleve.id, ancienne: e.notes[eleve.id], nouvelle: nouvelle as number, motif, demandeur: '' };
+                return void reussir(() => evaluationHttp.demanderModification(demande), 'Demande envoyée au censeur.').then((ok) => ok && fermer());
+              }
               actionsEvaluation.demanderModification({ evaluationId: e.id, eleveId: eleve.id, ancienne: e.notes[eleve.id], nouvelle: nouvelle as number, motif, demandeur: employeParId(MOI_ENSEIGNANT)!.nom });
               notifier('Demande envoyée au censeur.');
               fermer();
@@ -426,6 +449,7 @@ function ModificationsAApprouver() {
                   <Bouton
                     variante="fantome"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => evaluationHttp.deciderModification(d.id, 'refusee'), 'Modification refusée.');
                       actionsEvaluation.deciderModification(d.id, 'refusee');
                       notifier('Modification refusée.');
                     }}
@@ -435,6 +459,7 @@ function ModificationsAApprouver() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => evaluationHttp.deciderModification(d.id, 'approuvee'), 'Note modifiée.');
                       actionsEvaluation.deciderModification(d.id, 'approuvee');
                       notifier('Note modifiée.');
                     }}
@@ -476,7 +501,7 @@ function BulletinsClasses() {
         colonnes={[
           { cle: 'c', libelle: 'Classe', rendu: (c) => <strong>{c.nom}</strong> },
           { cle: 'e', libelle: 'Élèves', align: 'droite', rendu: (c) => sco.eleves.filter((e) => e.classeId === c.id).length },
-          { cle: 's', libelle: 'Bulletins du 1er trimestre', rendu: (c) => <Badge ton={STATUT_BULLETINS[ev.bulletins[c.id]].ton}>{STATUT_BULLETINS[ev.bulletins[c.id]].libelle}</Badge> },
+          { cle: 's', libelle: 'Bulletins du 1er trimestre', rendu: (c) => <Badge ton={STATUT_BULLETINS[ev.bulletins[c.id] ?? 'non-genere'].ton}>{STATUT_BULLETINS[ev.bulletins[c.id] ?? 'non-genere'].libelle}</Badge> },
         ]}
       />
     </Card>
@@ -485,6 +510,13 @@ function BulletinsClasses() {
 
 // 95. Plan d'évaluation d'un niveau
 function PlanEvaluationVue() {
+  const ev = useStore(evaluation);
+  // Mode http : les plans d'évaluation ne sont pas encore chargés.
+  if (ev.plans.length === 0) return <Card titre="Plan d’évaluation"><p className="muted">Aucun plan d’évaluation pour l’instant.</p></Card>;
+  return <PlanEvaluationNiveaux />;
+}
+
+function PlanEvaluationNiveaux() {
   const ev = useStore(evaluation);
   const [niveau, setNiveau] = useState(ev.plans[0].niveau);
   const source = ev.plans.find((p) => p.niveau === niveau)!;
@@ -548,6 +580,7 @@ function PlanEvaluationVue() {
           icone={Save}
           desactive={total !== 100}
           onClick={() => {
+            if (!MODE_DEMO) return void executer(() => evaluationHttp.enregistrerPlan(plan), `Plan d’évaluation ${niveau} enregistré.`);
             actionsEvaluation.enregistrerPlan(plan);
             notifier(`Plan d’évaluation ${niveau} enregistré.`);
           }}
@@ -597,7 +630,7 @@ export function BulletinsClassePage() {
   const classe = classeDe(sco, classeId ?? null);
   const lignes = useMemo(() => (classe ? classement(classe.id, ev) : []), [classe, ev]);
   if (!classe) return <Vide icone={SearchX} titre="Classe introuvable" />;
-  const statut = ev.bulletins[classe.id];
+  const statut = ev.bulletins[classe.id] ?? 'non-genere';
   return (
     <>
       <PageHeader
@@ -611,6 +644,7 @@ export function BulletinsClassePage() {
               <Bouton
                 icone={Sparkles}
                 onClick={() => {
+                  if (!MODE_DEMO) return void executer(() => evaluationHttp.changerBulletins(classe.id, 'genere'), 'Bulletins générés.');
                   actionsEvaluation.changerBulletins(classe.id, 'genere');
                   notifier(`${lignes.length} bulletins générés.`);
                 }}
@@ -661,6 +695,7 @@ export function BulletinsClassePage() {
           libelleAction={etape === 'valide' ? 'Valider' : 'Publier'}
           fermer={fermerEtape}
           confirmer={() => {
+            if (!MODE_DEMO) return void executer(() => evaluationHttp.changerBulletins(classe.id, etape), etape === 'valide' ? 'Bulletins validés.' : 'Bulletins publiés.');
             actionsEvaluation.changerBulletins(classe.id, etape);
             notifier(etape === 'valide' ? 'Bulletins validés.' : 'Bulletins publiés.');
           }}
@@ -771,11 +806,12 @@ export function BulletinElevePage() {
   const classe = classeDe(sco, classeId ?? null);
   const eleve = sco.eleves.find((e) => e.id === eleveId);
   if (!classe || !eleve) return <Vide icone={SearchX} titre="Bulletin introuvable" />;
-  const plan = planDe(classe.niveau, ev)!;
+  const plan = planDe(classe.niveau, ev);
+  if (!plan) return <Vide icone={SearchX} titre="Aucun plan d’évaluation pour ce niveau" />;
   const rangs = classement(classe.id, ev);
   const moi = rangs.find((r) => r.eleve.id === eleve.id);
   if (!moi) return <Vide icone={SearchX} titre="Cet élève n’est pas dans cette classe" />;
-  const statut = ev.bulletins[classe.id];
+  const statut = ev.bulletins[classe.id] ?? 'non-genere';
   return (
     <>
       <PageHeader
@@ -887,7 +923,7 @@ export function ConseilsPage() {
           parPage={15}
           colonnes={[
             { cle: 'c', libelle: 'Classe', rendu: (c) => <strong>{c.nom}</strong> },
-            { cle: 'b', libelle: 'Bulletins', rendu: (c) => <Badge ton={STATUT_BULLETINS[ev.bulletins[c.id]].ton}>{STATUT_BULLETINS[ev.bulletins[c.id]].libelle}</Badge> },
+            { cle: 'b', libelle: 'Bulletins', rendu: (c) => <Badge ton={STATUT_BULLETINS[ev.bulletins[c.id] ?? 'non-genere'].ton}>{STATUT_BULLETINS[ev.bulletins[c.id] ?? 'non-genere'].libelle}</Badge> },
             { cle: 's', libelle: 'Conseil', rendu: (c) => (ev.conseilsClos.includes(c.id) ? <Badge ton="bon">Clôturé</Badge> : <Badge ton="neutre">À tenir</Badge>) },
           ]}
         />
@@ -986,7 +1022,8 @@ export function NotesEleve({ eleve }: { eleve: Eleve }) {
   const sco = useStore(scolarite);
   const classe = classeDe(sco, eleve.classeId);
   if (!classe || !SECONDAIRE.includes(classe.niveau)) return <p className="empty">Notes disponibles pour le collège et le lycée dans cette démo.</p>;
-  const plan = planDe(classe.niveau, ev)!;
+  const plan = planDe(classe.niveau, ev);
+  if (!plan) return <p className="empty">Aucune note pour l’instant.</p>;
   return (
     <>
       <p>

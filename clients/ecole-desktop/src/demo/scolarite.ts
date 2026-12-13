@@ -8,6 +8,8 @@ export const SECOND_CYCLE: Niveau[] = ['2nde', '1ère', 'Tle'];
 export const SERIES = ['A1', 'A2', 'B', 'C', 'D', 'E', 'F1', 'F2', 'F3', 'F4', 'G1', 'G2', 'G3'] as const;
 
 export interface Periode {
+  /** Mode http : identifiant de la période (notes, bulletins). */
+  id?: string;
   libelle: string;
   debut: string;
   fin: string;

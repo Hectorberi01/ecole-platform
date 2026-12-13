@@ -3,6 +3,8 @@ using BuildingBlocks.Web.Api;
 using Rh.Application.Temps.Commands.DeciderConge;
 using Rh.Application.Temps.Commands.DemanderConge;
 using Rh.Application.Temps.Commands.ValiderFeuilleDHeures;
+using Rh.Application.Temps.Queries.FeuillesHeures;
+using Rh.Application.Temps.Queries.ListeConges;
 using Rh.Application.Temps.Queries.MesHeures;
 
 namespace Rh.Api.Endpoints;
@@ -12,6 +14,12 @@ internal static class TempsEndpoints
     public static void MapTempsEndpoints(this RouteGroupBuilder api)
     {
         var temps = api.SousDomaine("Temps et congés");
+
+        temps.MapGet("/conges", (ISender sender, CancellationToken ct) => sender.Send(new ListeCongesQuery(), ct).Ok())
+            .Pour<ListeCongesQuery>();
+
+        temps.MapGet("/feuilles-heures", (ISender sender, CancellationToken ct) => sender.Send(new FeuillesHeuresQuery(), ct).Ok())
+            .Pour<FeuillesHeuresQuery>();
 
         temps.MapPost("/feuilles-heures/{id:guid}/validation", (Guid id, ValidationFeuilleRequete? body, ISender sender, CancellationToken ct) =>
                 sender.Send(new ValiderFeuilleDHeuresCommand(id, body?.Valide ?? true, body?.MotifRejet), ct).SansContenu())

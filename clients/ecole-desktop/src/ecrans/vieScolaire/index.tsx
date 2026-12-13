@@ -27,6 +27,9 @@ import {
 } from '../../demo/vieScolaire';
 import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { vieScolaireHttp } from '../../api/http/synchro/vieScolaire';
 
 const SECONDAIRE = ['6e', '5e', '4e', '3e', '2nde', '1ère', 'Tle'];
 const nomEleve = (id: string) => {
@@ -168,6 +171,7 @@ function EditeurEmploiDuTemps({ editable }: { editable: boolean }) {
                   desactive={conflitsClasse > 0}
                   titre={conflitsClasse > 0 ? 'Résolvez les conflits avant de publier' : undefined}
                   onClick={() => {
+                    if (!MODE_DEMO) return void executer(() => vieScolaireHttp.publier(classeId), `Emploi du temps de ${classeDe(sco, classeId)?.nom} publié.`);
                     actionsVieScolaire.publier(classeId);
                     notifier(`Emploi du temps de ${classeDe(sco, classeId)?.nom} publié.`);
                   }}
@@ -420,6 +424,10 @@ export function FeuilleAppelPage() {
               variante="primaire"
               desactive={!complet || fait}
               onClick={() => {
+                if (!MODE_DEMO) {
+                  void reussir(() => vieScolaireHttp.validerAppel(seance.id, presences), `Appel validé : ${compte('absent')} absent(s), parents prévenus.`).then((ok) => ok && naviguer('/appel'));
+                  return;
+                }
                 actionsVieScolaire.validerAppel(seance.id, presences, horsLigne);
                 notifier(horsLigne ? 'Appel enregistré hors ligne : envoi au retour du réseau.' : `Appel validé : ${compte('absent')} absent(s), parents prévenus par SMS.`, horsLigne ? 'info' : 'bon');
                 naviguer('/appel');
@@ -563,6 +571,7 @@ function Justificatifs() {
                 <Bouton
                   variante="primaire"
                   onClick={() => {
+                    if (!MODE_DEMO) return void executer(() => vieScolaireHttp.traiterJustificatif(a.id, true), 'Absence justifiée.');
                     actionsVieScolaire.traiterJustificatif(a.id, true);
                     notifier('Absence justifiée.');
                   }}
@@ -593,6 +602,7 @@ function Justificatifs() {
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void executer(() => vieScolaireHttp.traiterJustificatif(refus, false, m), 'Justificatif refusé.');
             actionsVieScolaire.traiterJustificatif(refus, false, m);
             notifier('Justificatif refusé.');
           }}
@@ -698,6 +708,7 @@ function SignalerIncident({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={i.eleves.length === 0 || i.description.trim().length < 5}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => vieScolaireHttp.signalerIncident({ ...i, declarant: '' }), 'Incident enregistré.').then((ok) => ok && fermer());
               actionsVieScolaire.signalerIncident({ ...i, declarant: 'Pacôme Adjaho (surveillant)' });
               notifier('Incident enregistré.');
               fermer();
@@ -743,6 +754,10 @@ function ProposerSanction({ incident, fermer }: { incident?: Incident; fermer: (
             variante="primaire"
             desactive={!s.eleveId || s.motif.trim().length < 3}
             onClick={() => {
+              if (!MODE_DEMO) {
+                const sanction = { ...s, duree: s.duree || undefined, incidentId: incident?.id, proposePar: '', date: AUJOURDHUI };
+                return void reussir(() => vieScolaireHttp.proposerSanction(sanction), 'Sanction proposée à la direction.').then((ok) => ok && fermer());
+              }
               actionsVieScolaire.proposerSanction({ ...s, duree: s.duree || undefined, incidentId: incident?.id, proposePar: 'Surveillant général', date: AUJOURDHUI });
               notifier('Sanction proposée à la direction.');
               fermer();
@@ -809,6 +824,7 @@ function SanctionsAValider() {
                   <Bouton
                     variante="fantome"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => vieScolaireHttp.deciderSanction(s.id, 'rejetee'), 'Sanction rejetée.');
                       actionsVieScolaire.deciderSanction(s.id, 'rejetee');
                       notifier('Sanction rejetée.');
                     }}
@@ -818,6 +834,7 @@ function SanctionsAValider() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void executer(() => vieScolaireHttp.deciderSanction(s.id, 'validee'), 'Sanction prononcée, parents prévenus.');
                       actionsVieScolaire.deciderSanction(s.id, 'validee');
                       notifier('Sanction prononcée, parents prévenus.');
                     }}

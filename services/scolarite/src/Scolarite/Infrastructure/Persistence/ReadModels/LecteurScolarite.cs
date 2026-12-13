@@ -4,6 +4,7 @@ using BuildingBlocks.Tenancy;
 using Scolarite.Application.Abstractions;
 using Scolarite.Application.Eleves.Queries.ObtenirFicheEleve;
 using Scolarite.Application.Eleves.Queries.RechercherEleves;
+using Scolarite.Application.Inscriptions.Queries.ListerInscriptions;
 using Scolarite.Application.Referentiel.Queries.ListerAnneesScolaires;
 using Scolarite.Application.Referentiel.Queries.ListerClasses;
 
@@ -97,6 +98,17 @@ internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext ten
             FROM ecole.classes c
             WHERE c.tenant_id = @tenant AND (@annee IS NULL OR c.annee_scolaire_id = @annee)
             ORDER BY c.niveau, c.nom
+            """,
+            new { tenant = tenant.RequireTenantId(), annee },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<InscriptionDto>> InscriptionsAsync(Guid? annee, CancellationToken cancellationToken) =>
+        await db.ListeAsync<InscriptionDto>(
+            """
+            SELECT id, eleve_id, classe_id, annee_scolaire_id, type, statut, demandee_le, motif_annulation
+            FROM ecole.inscriptions
+            WHERE tenant_id = @tenant AND (@annee IS NULL OR annee_scolaire_id = @annee)
+            ORDER BY demandee_le DESC
             """,
             new { tenant = tenant.RequireTenantId(), annee },
             cancellationToken);

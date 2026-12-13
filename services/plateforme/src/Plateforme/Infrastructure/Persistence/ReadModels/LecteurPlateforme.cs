@@ -40,7 +40,7 @@ internal sealed class LecteurPlateforme(PlateformeDbContext db) : ILecteurPlatef
         var debut = new DateTimeOffset(mois.Year, mois.Month, 1, 0, 0, 0, TimeSpan.Zero);
         var ligne = await db.PremierAsync<ConsommationDto>(
             $"""
-            SELECT e.id AS ecole_id, e.statut, o.nom AS offre, a.debut AS debut_abonnement, a.fin AS fin_abonnement,
+            SELECT e.id AS ecole_id, e.statut, o.nom AS offre, o.prix_par_eleve, a.debut AS debut_abonnement, a.fin AS fin_abonnement,
                    COALESCE(ef.nombre, 0) AS eleves_factures,
                    COALESCE(p.solde, 0) AS solde_sms,
                    CAST(COALESCE((SELECT SUM(d.credits) FROM debits_sms d WHERE d.portefeuille_sms_id = p.id AND d.debite_le >= @debut AND d.debite_le < @fin), 0) AS int) AS sms_du_mois,

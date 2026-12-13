@@ -1,13 +1,21 @@
+using System.Text.Json;
 using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
 using VieScolaire.Application.Abstractions;
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.Discipline.Queries.ListerIncidents;
+using VieScolaire.Application.Discipline.Queries.ListerSanctions;
+using VieScolaire.Application.Echanges;
+using VieScolaire.Application.EmploiDuTemps.Queries.ListerCreneaux;
+using VieScolaire.Application.EmploiDuTemps.Queries.ListerSeances;
 using VieScolaire.Application.EmploiDuTemps.Queries.ObtenirEmploiDuTemps;
 using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
+using VieScolaire.Application.Presences.Queries.ListerAbsences;
+using VieScolaire.Domain.Discipline;
 
 namespace VieScolaire.Infrastructure.Persistence.ReadModels;
 
-/// <summary>Emploi du temps (avec sa version de ligne pour l'ETag), absents du jour et devoirs à faire (SQL, école courante).</summary>
+/// <summary>Emplois du temps (version de ligne pour l'ETag), séances, présences, discipline et devoirs (SQL, école courante).</summary>
 internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext tenant) : ILecteurVieScolaire
 {
     public async Task<EmploiDuTempsDto?> EmploiDuTempsAsync(Guid classe, CancellationToken cancellationToken)
@@ -55,5 +63,66 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             new { tenant = tenant.RequireTenantId(), classe, aPartirDu },
             cancellationToken);
 
+    public async Task<IReadOnlyList<SeanceDto>> SeancesAsync(DateOnly du, DateOnly au, Guid? classe, CancellationToken cancellationToken) =>
+        await db.ListeAsync<SeanceDto>(
+            """
+            SELECT s.id, s.classe_id, s.date, s.debut, s.fin, s.matiere, s.enseignant_id, s.statut,
+                   CAST(CASE WHEN a.valide_le IS NOT NULL THEN 1 ELSE 0 END AS bit) AS appel_valide
+            FROM seances s LEFT JOIN appels a ON a.seance_id = s.id
+            WHERE s.tenant_id = @tenant AND s.date BETWEEN @du AND @au AND (@classe IS NULL OR s.classe_id = @classe)
+            ORDER BY s.date, s.debut
+            """,
+            new { tenant = tenant.RequireTenantId(), du, au, classe },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<CreneauClasseDto>> CreneauxAsync(CancellationToken cancellationToken) =>
+        await db.ListeAsync<CreneauClasseDto>(
+            """
+            SELECT e.classe_id, c.jour, c.debut, c.fin, c.matiere, c.enseignant_id AS enseignant, c.salle,
+                   CAST(CASE WHEN e.publie_le IS NOT NULL THEN 1 ELSE 0 END AS bit) AS publie
+            FROM creneaux c
+            JOIN (SELECT id, classe_id, publie_le, ROW_NUMBER() OVER (PARTITION BY classe_id ORDER BY id DESC) AS rang
+                  FROM emplois_du_temps WHERE tenant_id = @tenant) e ON e.id = c.emploi_du_temps_id AND e.rang = 1
+            ORDER BY e.classe_id, CASE c.jour WHEN 'Lundi' THEN 1 WHEN 'Mardi' THEN 2 WHEN 'Mercredi' THEN 3 WHEN 'Jeudi' THEN 4 WHEN 'Vendredi' THEN 5 WHEN 'Samedi' THEN 6 ELSE 7 END, c.debut
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken) =>
+        await db.ListeAsync<AbsenceDto>(
+            """
+            SELECT a.id, a.eleve_id, a.classe_id, a.seance_id, a.date, s.debut, s.fin, a.statut, a.justificatif_motif, a.motif_refus
+            FROM absences a LEFT JOIN seances s ON s.id = a.seance_id
+            WHERE a.tenant_id = @tenant AND (@depuis IS NULL OR a.date >= @depuis)
+            ORDER BY a.date DESC, s.debut
+            """,
+            new { tenant = tenant.RequireTenantId(), depuis },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken)
+    {
+        var lignes = await db.ListeAsync<LigneIncident>(
+            "SELECT id, date, description, gravite, eleves FROM incidents WHERE tenant_id = @tenant ORDER BY date DESC",
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+        return lignes
+            .Select(l => new IncidentDto(l.Id, l.Date, l.Description, l.Gravite, string.IsNullOrEmpty(l.Eleves) ? [] : JsonSerializer.Deserialize<List<Guid>>(l.Eleves) ?? []))
+            .ToList();
+    }
+
+    public async Task<IReadOnlyList<SanctionDto>> SanctionsAsync(CancellationToken cancellationToken)
+    {
+        var sanctions = await db.ListeAsync<SanctionDto>(
+            """
+            SELECT id, eleve_id, incident_id, type, duree_jours, debut, statut, motif_annulation
+            FROM sanctions WHERE tenant_id = @tenant ORDER BY debut DESC
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+        return sanctions.Select(x => x with { Type = Enum.Parse<TypeSanction>(x.Type).VersDto().ToString() }).ToList();
+    }
+
     private sealed record LigneEdt(Guid Id, Guid ClasseId, long Version);
+
+    private sealed record LigneIncident(Guid Id, DateOnly Date, string Description, int Gravite, string? Eleves);
 }

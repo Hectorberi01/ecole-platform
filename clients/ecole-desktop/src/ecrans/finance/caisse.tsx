@@ -8,6 +8,9 @@ import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Vide } from '../../components/ui';
 import { AUJOURDHUI, dateCourte, enLettres, entier, fcfa } from '../../domain/format';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { financeHttp } from '../../api/http/synchro/finance';
 import { moyensDisponibles, paiements } from '../../demo/paiements';
 import { useSession } from '../../session/SessionContext';
 import { actionsFinance, finance, LIBELLE_MODE, soldeEleve, echeancier, type ModePaiement, type Recu } from '../../demo/finance';
@@ -36,6 +39,10 @@ function OuvrirCaisse() {
           icone={LockOpen}
           desactive={fond === ''}
           onClick={() => {
+            if (!MODE_DEMO) {
+              void executer(() => financeHttp.ouvrirCaisse(poste, fond as number), 'Caisse ouverte.');
+              return;
+            }
             actionsFinance.ouvrirCaisse(poste, fond as number);
             notifier('Caisse ouverte.');
           }}
@@ -76,6 +83,14 @@ export function CaissePage() {
   const montantOk = typeof montant === 'number' && montant > 0;
 
   const encaisser = (m: ModePaiement) => {
+    if (!MODE_DEMO) {
+      void executer(() => financeHttp.encaisser(eleve!.id, montant as number)).then((numero) => {
+        if (!numero) return;
+        notifier(`Reçu ${numero} émis.`);
+        naviguer(`/caisse/recu/${numero}`);
+      });
+      return;
+    }
     const recu = actionsFinance.encaisser(eleve!.id, montant as number, m);
     notifier(`Reçu ${recu.numero} émis.`);
     naviguer(`/caisse/recu/${recu.numero}`);
@@ -282,6 +297,10 @@ function CloturerCaisse({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={ecart === null}
             onClick={() => {
+              if (!MODE_DEMO) {
+                void reussir(() => financeHttp.cloturerCaisse(compte as number), ecart === 0 ? 'Caisse clôturée sans écart.' : `Caisse clôturée avec un écart de ${fcfa(ecart!)}.`).then((ok) => ok && fermer());
+                return;
+              }
               actionsFinance.cloturerCaisse();
               notifier(ecart === 0 ? 'Caisse clôturée sans écart.' : `Caisse clôturée avec un écart de ${fcfa(ecart!)}.`, ecart === 0 ? 'bon' : 'critique');
               fermer();
@@ -417,6 +436,10 @@ export function RecuPage({ retour }: { retour: string }) {
           danger
           fermer={fermerAnnulation}
           confirmer={(m) => {
+            if (!MODE_DEMO) {
+              void executer(() => financeHttp.annulerRecu(recu.numero, m), 'Reçu annulé.');
+              return;
+            }
             actionsFinance.annulerRecu(recu.numero, m);
             notifier('Reçu annulé.');
           }}

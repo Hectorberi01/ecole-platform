@@ -20,4 +20,5 @@ deploy/.env
 # Electron
 node_modules/
 deploy/.env.prod
-deploy/.amorcage-etat.json
+deploy/.amorcage-etat*.json
+deploy/comptes-amorcage.md
