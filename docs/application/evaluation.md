@@ -14,6 +14,6 @@
 
 Requêtes : ObtenirNotesEleve, SuiviSaisieNotes, ObtenirBulletin (PDF stocké).
 
-Copies locales (`IReferentielLocal`) : classes (ClasseCreee), élèves (EleveInscrit), affectations (EnseignantAffecte, AffectationRetiree), départs (EleveTransfere). Écrites directement par les handlers (données de référence, sans agrégat).
+Copies locales (`IReferentielLocal`) : classes (ClasseCreee), élèves (EleveInscrit, EleveReinscrit), affectations (EnseignantAffecte, AffectationRetiree), départs (EleveTransfere). Écrites directement par les handlers (données de référence, sans agrégat).
 
 Questions ouvertes : règle d'arrondi par école ; contrôle parent-enfant des notes à brancher (comme Scolarité).

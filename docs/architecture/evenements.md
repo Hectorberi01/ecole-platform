@@ -132,8 +132,8 @@ Rétention : 400 jours par défaut (relecture de l'année en cours et de la pré
 | TuteurRattache | Consommé | Communication, Identité |
 | TuteurDetache | Consommé | Communication |
 | InscriptionDemandee | Consommé | Administratif |
-| EleveInscrit | Consommé | Administratif, Communication, Évaluation, Plateforme, Reporting, Vie scolaire |
-| EleveReinscrit | Consommé | Reporting |
+| EleveInscrit | Consommé | Administratif, Communication, Évaluation, Finance, Plateforme, Reporting, Vie scolaire |
+| EleveReinscrit | Consommé | Administratif, Communication, Évaluation, Finance, Plateforme, Reporting, Vie scolaire (même effet qu'EleveInscrit) |
 | InscriptionAnnulee | Consommé | Communication |
 | InscriptionTransferee | Audit |  |
 | EleveChangeDeClasse | Consommé | Administratif, Communication, Reporting |

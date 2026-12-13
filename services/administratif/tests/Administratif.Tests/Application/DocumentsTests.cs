@@ -73,6 +73,17 @@ public sealed class DocumentsTests : IDisposable
     }
 
     [Fact]
+    public async Task La_reinscription_rejoint_le_dossier_archive()
+    {
+        await Recevoir(new Scolarite.Contracts.V1.EleveInscrit(Afi, Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), false, _app.Horloge.GetUtcNow()));
+        var reinscrit = new Scolarite.Contracts.V1.EleveReinscrit(Afi, Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), _app.Horloge.GetUtcNow());
+        await Recevoir(reinscrit);
+        await Recevoir(reinscrit);
+
+        _app.Publicateur.De<V1.DossierArchiveMisAJour>().Last().NombreElements.ShouldBe(2);
+    }
+
+    [Fact]
     public async Task Le_depart_par_transfert_est_archive_avec_un_certificat_de_radiation()
     {
         await Recevoir(new Scolarite.Contracts.V1.EleveInscrit(Afi, Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), false, _app.Horloge.GetUtcNow()));

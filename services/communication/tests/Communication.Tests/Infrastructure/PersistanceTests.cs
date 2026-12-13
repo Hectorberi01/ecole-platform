@@ -132,6 +132,13 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         (await lecteur.ClassesDesElevesAsync([eleve, Guid.CreateVersion7()], Ct)).ShouldHaveSingleItem().ShouldBe(classe);
         (await lecteur.ClassesDesElevesAsync([], Ct)).ShouldBeEmpty();
 
+        // Réinscription l'année suivante : les parents suivent l'élève dans sa nouvelle classe.
+        var nouvelle = Guid.CreateVersion7();
+        await ProjeterAsync(ecole, (IIntegrationEventHandler<EleveReinscrit> h, IntegrationEventContext c) =>
+            h.HandleAsync(new EleveReinscrit(eleve, Guid.CreateVersion7(), nouvelle, Guid.CreateVersion7(), _horloge.GetUtcNow()), c, Ct));
+        await using var apres = Scope(new EcoleId(ecole));
+        (await apres.ServiceProvider.GetRequiredService<IAnnuaireContacts>().ParentsDeLaClasseAsync(nouvelle, Ct)).ShouldHaveSingleItem().Utilisateur.ShouldBe(compte);
+
         await using var autre = Scope(new EcoleId(Guid.CreateVersion7()));
         (await autre.ServiceProvider.GetRequiredService<IAnnuaireContacts>().ParentsDeLEleveAsync(eleve, Ct)).ShouldBeEmpty();
     }

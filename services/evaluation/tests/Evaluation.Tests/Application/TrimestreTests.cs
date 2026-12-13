@@ -34,7 +34,8 @@ public sealed class TrimestreTests : IDisposable
     {
         await Recevoir(new Scolarite.Contracts.V1.ClasseCreee(Classe, Annee, "Sixieme", null, "6e A", 40));
         await Recevoir(new Scolarite.Contracts.V1.EleveInscrit(Afi, Guid.CreateVersion7(), Classe, Annee, false, Maintenant));
-        await Recevoir(new Scolarite.Contracts.V1.EleveInscrit(Kossi, Guid.CreateVersion7(), Classe, Annee, false, Maintenant));
+        // Kossi revient d'une année précédente : réinscrit, il compte dans la classe comme un inscrit.
+        await Recevoir(new Scolarite.Contracts.V1.EleveReinscrit(Kossi, Guid.CreateVersion7(), Classe, Annee, Maintenant));
         await Recevoir(new Rh.Contracts.V1.EnseignantAffecte(Guid.CreateVersion7(), Guid.CreateVersion7(), _professeur, Classe, "MATHS", Annee, Maintenant));
         _app.Utilisateur.Devient(Ecole, Roles.Censeur);
         (await _app.Envoyer(new DefinirPlanEvaluationCommand(Classe, [new MatiereSaisie("MATHS", "Mathématiques", 3)], 20, 30, 50))).IsSuccess.ShouldBeTrue();

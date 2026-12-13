@@ -214,6 +214,30 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
+    public async Task Un_eleve_reinscrit_compte_dans_les_impayes_de_sa_nouvelle_classe()
+    {
+        var ecole = NouvelleEcole();
+        var annee = Guid.CreateVersion7();
+        var classe = Guid.CreateVersion7();
+        var eleve = Guid.CreateVersion7();
+        var inscription = Guid.CreateVersion7();
+        await ProjeterAsync(ecole, (IIntegrationEventHandler<ClasseCreee> h, IntegrationEventContext c) =>
+            h.HandleAsync(new ClasseCreee(classe, annee, "Cinquieme", null, "5e A", 40), c, Ct));
+        await ProjeterAsync(ecole, (IIntegrationEventHandler<EleveReinscrit> h, IntegrationEventContext c) =>
+            h.HandleAsync(new EleveReinscrit(eleve, inscription, classe, annee, _horloge.GetUtcNow()), c, Ct));
+        await EnregistrerAsync(ecole, s =>
+        {
+            s.GetRequiredService<ICompteEleveRepository>().Add(CompteEleve.Ouvrir(ecole.Value, eleve, "2025-0042", _horloge.GetUtcNow(), "Koffi Dossou"));
+            s.GetRequiredService<IEcheancierRepository>().Add(NouvelEcheancier(ecole, eleve, inscription, annee));
+        });
+
+        await using var scope = Scope(ecole);
+        var impayes = await scope.ServiceProvider.GetRequiredService<ILecteurFinance>().ImpayesAsync(classe, new DateOnly(2027, 6, 1), Ct);
+
+        impayes.ShouldHaveSingleItem().Classe.ShouldBe("5e A");
+    }
+
+    [Fact]
     public async Task Les_listes_relisent_grilles_echeances_recus_session_ouverte_et_depenses()
     {
         var ecole = NouvelleEcole();

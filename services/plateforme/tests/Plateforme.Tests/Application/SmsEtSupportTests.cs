@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Securite;
+using BuildingBlocks.Domain;
 using BuildingBlocks.Testing;
 using Communication.Contracts.V1;
 using Plateforme.Application;
@@ -85,6 +86,22 @@ public sealed class SmsEtSupportTests : IDisposable
 
         _app.Utilisateur.Devient(_ecole, Roles.Directeur);
         (await _app.Envoyer(new ObtenirConsommationQuery())).Value.ElevesFactures.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Un_eleve_reinscrit_est_facture_pour_la_nouvelle_annee()
+    {
+        var premiere = Guid.CreateVersion7();
+        var seconde = Guid.CreateVersion7();
+        var eleve = Guid.CreateVersion7();
+        await Recevoir(new EleveInscrit(eleve, Guid.CreateVersion7(), Guid.CreateVersion7(), premiere, false, PlateformeDeTest.Maintenant));
+        var reinscrit = new EleveReinscrit(eleve, Guid.CreateVersion7(), Guid.CreateVersion7(), seconde, PlateformeDeTest.Maintenant);
+        await Recevoir(reinscrit);
+        await Recevoir(reinscrit);
+
+        var effectifs = _app.Service<EffectifsEnMemoire>();
+        (await effectifs.GetAsync(new EcoleId(_ecole), seconde, CancellationToken.None))!.Eleves.ShouldBe([eleve]);
+        (await effectifs.GetAsync(new EcoleId(_ecole), premiere, CancellationToken.None))!.Nombre.ShouldBe(1);
     }
 
     [Fact]

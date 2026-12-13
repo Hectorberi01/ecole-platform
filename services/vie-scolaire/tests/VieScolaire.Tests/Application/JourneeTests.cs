@@ -121,6 +121,17 @@ public sealed class JourneeTests : IDisposable
         _app.Service<SanctionsEnMemoire>().Tous.Single().Statut.ShouldBe(StatutSanction.Prononcee);
     }
 
+    [Fact]
+    public async Task Un_eleve_reinscrit_rejoint_la_liste_d_appel_de_sa_nouvelle_classe()
+    {
+        var nouvelle = Guid.CreateVersion7();
+        await Recevoir(new Scolarite.Contracts.V1.EleveInscrit(Afi, Guid.CreateVersion7(), Classe, Guid.CreateVersion7(), false, Maintenant));
+
+        await Recevoir(new Scolarite.Contracts.V1.EleveReinscrit(Afi, Guid.CreateVersion7(), nouvelle, Guid.CreateVersion7(), Maintenant));
+
+        (await _app.Service<ReferentielEnMemoire>().ClasseDeLEleveAsync(Afi, CancellationToken.None)).ShouldBe(nouvelle);
+    }
+
     private async Task Recevoir<T>(T evenement)
     {
         _app.Utilisateur.DevientSysteme(Ecole);

@@ -16,7 +16,7 @@
 Requêtes : VerifierDocument (publique, numéro + jeton du QR), ListeCandidats.
 
 Événements entrants :
-- `EleveInscrit`, `BulletinPublie`, `DecisionConseilPrise` → ajout au dossier d'archive.
+- `EleveInscrit`, `EleveReinscrit`, `BulletinPublie`, `DecisionConseilPrise` → ajout au dossier d'archive.
 - `EleveTransfere` → archive + certificat de radiation.
 
 Ports : un dépôt par agrégat (`IDemandeDocumentRepository`, `IDocumentRepository`, `ICarteRepository`, `ISessionExamenRepository`, `ICandidatureRepository`, `IArchiveRepository`), `ISequenceDocuments` (numérotation sans trou), `IDonneesEleve` (nom, matricule… lus chez Scolarité), `ISignatureQr` (lien de vérification), `IGenerateurPdf`, `IStockageFichiers`.
