@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { BookOpen, CalendarCog, CheckCheck, CloudOff, Eye, FileImage, PhoneCall, Plus, SearchX, Send, ShieldAlert, Trash2 } from 'lucide-react';
-import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { BookOpen, CalendarCog, CalendarOff, CheckCheck, CheckCircle2, CloudOff, XCircle, Eye, FileImage, PhoneCall, Plus, SearchX, Send, ShieldAlert, Trash2 } from 'lucide-react';
+import { Confirmation, Dialogue, PanneauLateral, useOuverture } from '../../components/dialogue';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
 import { Onglets } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
-import { Badge, Bouton, Card, Grille, Liste, PageHeader, StatTile, Tableau, Vide, type Ton } from '../../components/ui';
+import { Badge, Bouton, Card, Grille, Infos, Liste, PageHeader, StatTile, Tableau, Vide, type Ton } from '../../components/ui';
 import { AUJOURDHUI, dateCourte } from '../../domain/format';
 import { employeParId, MATIERES_SECONDAIRE, MOI_ENSEIGNANT, rh } from '../../demo/rh';
 import { classeDe, ENFANTS_DEMO, nomComplet, scolarite, type Eleve } from '../../demo/scolarite';
@@ -290,6 +290,7 @@ export function SeancesDuJourPage() {
   const sco = useStore(scolarite);
   const { role } = useSession();
   const naviguer = useNavigate();
+  const [annulation, ouvrirAnnulation, fermerAnnulation] = useOuverture<Seance>();
   const seances = (role === 'enseignant' ? vs.seances.filter((s) => s.enseignantId === MOI_ENSEIGNANT) : vs.seances).sort((a, b) => a.debut.localeCompare(b.debut));
   return (
     <>
@@ -299,7 +300,17 @@ export function SeancesDuJourPage() {
           lignes={seances}
           cle={(s) => s.id}
           recherche={role === 'enseignant' ? undefined : (s) => `${classeDe(sco, s.classeId)?.nom} ${s.matiere}`}
-          filtres={[{ libelle: 'Appel', options: [{ valeur: 'a-faire', libelle: 'À faire' }, { valeur: 'fait', libelle: 'Fait' }], garde: (s, v) => s.appel === v }]}
+          filtres={[
+            {
+              libelle: 'Appel',
+              options: [
+                { valeur: 'a-faire', libelle: 'À faire' },
+                { valeur: 'fait', libelle: 'Fait' },
+                { valeur: 'annulee', libelle: 'Séance annulée' },
+              ],
+              garde: (s, v) => (v === 'annulee' ? !!s.annulation : !s.annulation && s.appel === v),
+            },
+          ]}
           onLigne={(s) => naviguer(`/appel/${s.id}`)}
           parPage={12}
           colonnes={[
@@ -308,13 +319,61 @@ export function SeancesDuJourPage() {
             { cle: 'm', libelle: 'Matière', rendu: (s) => s.matiere },
             { cle: 'e', libelle: 'Enseignant', rendu: (s) => employeParId(s.enseignantId ?? '')?.nom ?? '—' },
             { cle: 'sa', libelle: 'Salle', rendu: (s) => s.salle },
-            { cle: 'a', libelle: 'Appel', rendu: (s) => (s.appel === 'fait' ? <Badge ton="bon">Fait</Badge> : <Badge ton="attention">À faire</Badge>) },
+            {
+              cle: 'a',
+              libelle: 'Appel',
+              rendu: (s) => (s.annulation ? <Badge ton="neutre">Séance annulée</Badge> : s.appel === 'fait' ? <Badge ton="bon">Fait</Badge> : <Badge ton="attention">À faire</Badge>),
+            },
+            ...(role === 'enseignant'
+              ? []
+              : [
+                  {
+                    cle: 'x',
+                    libelle: '',
+                    align: 'droite' as const,
+                    rendu: (s: Seance) =>
+                      !s.annulation && s.appel === 'a-faire' ? (
+                        <Bouton variante="fantome" icone={CalendarOff} onClick={() => ouvrirAnnulation(s)}>
+                          Annuler
+                        </Bouton>
+                      ) : null,
+                  },
+                ]),
           ]}
         />
       </Card>
+      {annulation && <AnnulerSeance seance={annulation} fermer={fermerAnnulation} />}
     </>
   );
 }
+
+// 171. Annuler une séance : motif obligatoire, familles prévenues, pas d'appel
+function AnnulerSeance({ seance, fermer }: { seance: Seance; fermer: () => void }) {
+  const sco = scolarite.lire();
+  const { role } = useSession();
+  const nb = sco.eleves.filter((e) => e.classeId === seance.classeId).length;
+  return (
+    <Confirmation
+      titre={`Annuler la séance de ${seance.matiere} (${classeDe(sco, seance.classeId)?.nom}, ${seance.debut}) ?`}
+      message="Aucun appel ne pourra être fait pour cette séance."
+      consequences={[`Les familles des ${nb} élèves de la classe sont prévenues par SMS, avec le motif.`, 'La séance reste visible, marquée « Séance annulée ».']}
+      motif="obligatoire"
+      validerMotif={(m) => (m.trim().length < 5 ? 'Motif trop court (5 caractères au moins).' : null)}
+      libelleAction="Annuler la séance"
+      danger
+      fermer={fermer}
+      confirmer={(motif) => {
+        const n = actionsVieScolaire.annulerSeance(seance.id, motif, role === 'surveillant' ? 'Surveillant général' : 'Direction', heureCourante());
+        notifier(`Séance annulée, ${n} famille(s) prévenue(s) par SMS.`);
+      }}
+    />
+  );
+}
+
+const heureCourante = () => {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 // 114. Feuille d'appel
 export function FeuilleAppelPage() {
@@ -326,8 +385,11 @@ export function FeuilleAppelPage() {
   const eleves = seance ? sco.eleves.filter((e) => e.classeId === seance.classeId).sort((a, b) => a.nom.localeCompare(b.nom)) : [];
   const [presences, setPresences] = useState<Record<string, { statut: Presence; minutes?: number }>>(() => vs.appels[id ?? ''] ?? {});
   const [horsLigne, setHorsLigne] = useState(false);
+  const { role } = useSession();
+  const [annulation, ouvrirAnnulation, fermerAnnulation] = useOuverture<Seance>();
   if (!seance) return <Vide icone={SearchX} titre="Séance introuvable" />;
-  const fait = seance.appel === 'fait';
+  const annulee = !!seance.annulation;
+  const fait = seance.appel === 'fait' || annulee;
   const complet = eleves.every((e) => presences[e.id]);
   const compte = (s: Presence) => Object.values(presences).filter((p) => p.statut === s).length;
   const marquer = (eleveId: string, statut: Presence) => setPresences({ ...presences, [eleveId]: { statut, minutes: statut === 'retard' ? (presences[eleveId]?.minutes ?? 10) : undefined } });
@@ -339,9 +401,16 @@ export function FeuilleAppelPage() {
         retour="/appel"
         actions={
           <>
-            <label className="check">
-              <input type="checkbox" checked={horsLigne} onChange={(e) => setHorsLigne(e.target.checked)} /> Simuler hors ligne
-            </label>
+            {!fait && role !== 'enseignant' && (
+              <Bouton variante="fantome" icone={CalendarOff} onClick={() => ouvrirAnnulation(seance)}>
+                Annuler la séance
+              </Bouton>
+            )}
+            {!fait && (
+              <label className="check">
+                <input type="checkbox" checked={horsLigne} onChange={(e) => setHorsLigne(e.target.checked)} /> Simuler hors ligne
+              </label>
+            )}
             {!fait && (
               <Bouton icone={CheckCheck} onClick={() => setPresences(Object.fromEntries(eleves.map((e) => [e.id, { statut: 'present' as Presence }])))}>
                 Tous présents
@@ -356,11 +425,17 @@ export function FeuilleAppelPage() {
                 naviguer('/appel');
               }}
             >
-              {fait ? 'Appel validé' : 'Valider l’appel'}
+              {annulee ? 'Pas d’appel' : fait ? 'Appel validé' : 'Valider l’appel'}
             </Bouton>
           </>
         }
       />
+      {seance.annulation && (
+        <p className="callout">
+          Séance annulée par {seance.annulation.par} à {seance.annulation.heure} : {seance.annulation.motif}. Pas d’appel pour cette séance.
+        </p>
+      )}
+      {annulation && <AnnulerSeance seance={annulation} fermer={fermerAnnulation} />}
       {horsLigne && (
         <p className="callout callout-attention">
           <CloudOff size={16} aria-hidden /> Hors ligne — l’appel sera enregistré sur ce poste puis synchronisé.
@@ -536,7 +611,8 @@ const GRAVITE: Record<Incident['gravite'], { ton: Ton; libelle: string }> = {
 // 120. Incidents (+ 119 signaler, 121 proposer une sanction)
 function IncidentsVue() {
   const vs = useStore(vieScolaire);
-  const [signalement, ouvrirSignalement, fermerSignalement] = useOuverture();
+  const [params] = useSearchParams();
+  const [signalement, ouvrirSignalement, fermerSignalement] = useOuverture(params.get('action') === 'signaler' ? true : null);
   const [sanction, ouvrirSanction, fermerSanction] = useOuverture<Incident>();
   return (
     <Card>
@@ -696,14 +772,28 @@ function ProposerSanction({ incident, fermer }: { incident?: Incident; fermer: (
   );
 }
 
-// 122. Sanctions à valider
+// 122, 172. Sanctions : validation, puis exécution ou annulation
+export const STATUT_SANCTION: Record<Sanction['statut'], { ton: Ton; libelle: string }> = {
+  proposee: { ton: 'attention', libelle: 'Proposée' },
+  validee: { ton: 'critique', libelle: 'Prononcée' },
+  executee: { ton: 'bon', libelle: 'Exécutée' },
+  annulee: { ton: 'neutre', libelle: 'Annulée' },
+  rejetee: { ton: 'neutre', libelle: 'Rejetée' },
+};
+
 function SanctionsAValider() {
   const vs = useStore(vieScolaire);
+  const [detail, ouvrirDetail, fermerDetail] = useOuverture<string>();
+  const sanction = vs.sanctions.find((x) => x.id === detail);
   return (
     <Card>
-      <p className="callout callout-info">Les parents sont prévenus au moment de la validation.</p>
-      <Tableau
+      <p className="callout callout-info">Les parents sont prévenus quand une sanction est prononcée, puis si elle est annulée.</p>
+      <TableauDonnees
         lignes={vs.sanctions}
+        cle={(s) => s.id}
+        recherche={(s) => nomEleve(s.eleveId)}
+        filtres={[{ libelle: 'Statut', options: Object.entries(STATUT_SANCTION).map(([v, x]) => ({ valeur: v, libelle: x.libelle })), garde: (s, v) => s.statut === v }]}
+        onLigne={(s) => ouvrirDetail(s.id)}
         colonnes={[
           { cle: 'e', libelle: 'Élève', rendu: (s) => <strong>{nomEleve(s.eleveId)}</strong> },
           { cle: 't', libelle: 'Sanction', rendu: (s) => `${s.type}${s.duree ? ` · ${s.duree}` : ''}` },
@@ -711,7 +801,7 @@ function SanctionsAValider() {
           { cle: 'p', libelle: 'Proposée par', rendu: (s) => `${s.proposePar}, le ${dateCourte(s.date)}` },
           {
             cle: 'a',
-            libelle: '',
+            libelle: 'Statut',
             align: 'droite',
             rendu: (s) =>
               s.statut === 'proposee' ? (
@@ -729,21 +819,96 @@ function SanctionsAValider() {
                     variante="primaire"
                     onClick={() => {
                       actionsVieScolaire.deciderSanction(s.id, 'validee');
-                      notifier('Sanction validée, parents prévenus.');
+                      notifier('Sanction prononcée, parents prévenus.');
                     }}
                   >
                     Valider
                   </Bouton>
                 </span>
-              ) : s.statut === 'validee' ? (
-                <Badge ton="bon">Validée</Badge>
               ) : (
-                <Badge ton="neutre">Rejetée</Badge>
+                <Badge ton={STATUT_SANCTION[s.statut].ton}>{STATUT_SANCTION[s.statut].libelle}</Badge>
               ),
           },
         ]}
       />
+      {sanction && <DetailSanction s={sanction} fermer={fermerDetail} />}
     </Card>
+  );
+}
+
+function DetailSanction({ s, fermer }: { s: Sanction; fermer: () => void }) {
+  const vs = useStore(vieScolaire);
+  const sco = useStore(scolarite);
+  const [annulation, ouvrirAnnulation, fermerAnnulation] = useOuverture();
+  const [execution, ouvrirExecution, fermerExecution] = useOuverture();
+  const eleve = sco.eleves.find((e) => e.id === s.eleveId);
+  const incident = vs.incidents.find((i) => i.id === s.incidentId);
+  const statut = STATUT_SANCTION[s.statut];
+  return (
+    <PanneauLateral
+      titre={`${s.type} — ${nomEleve(s.eleveId)}`}
+      fermer={fermer}
+      actions={
+        s.statut === 'validee' && (
+          <>
+            <Bouton variante="fantome" icone={XCircle} onClick={() => ouvrirAnnulation(true)}>
+              Annuler
+            </Bouton>
+            <Bouton variante="primaire" icone={CheckCircle2} onClick={() => ouvrirExecution(true)}>
+              Marquer exécutée
+            </Bouton>
+          </>
+        )
+      }
+    >
+      <Infos
+        lignes={[
+          ['Statut', <Badge key="s" ton={statut.ton}>{statut.libelle}</Badge>],
+          ['Élève', `${nomEleve(s.eleveId)}${eleve ? ` · ${classeDe(sco, eleve.classeId)?.nom ?? ''}` : ''}`],
+          ['Sanction', `${s.type}${s.duree ? ` · ${s.duree}` : ''}`],
+          ['Motif', s.motif],
+          ['Proposée par', `${s.proposePar}, le ${dateCourte(s.date)}`],
+          ...(s.executeeLe ? [['Exécutée le', dateCourte(s.executeeLe)] as [string, string]] : []),
+          ...(s.annulation ? [['Annulée le', `${dateCourte(s.annulation.date)} : ${s.annulation.motif}`] as [string, string]] : []),
+        ]}
+      />
+      {incident && (
+        <>
+          <h3 className="small-title mt">Incident lié</h3>
+          <p className="m0">
+            {dateCourte(incident.date)} · {incident.lieu}
+          </p>
+          <p className="muted small">{incident.description}</p>
+        </>
+      )}
+      {s.statut === 'proposee' && <p className="callout callout-info mt">En attente de la décision de la direction.</p>}
+      {execution && (
+        <Confirmation
+          titre="Marquer la sanction exécutée ?"
+          message={`${s.type}${s.duree ? ` (${s.duree})` : ''} de ${nomEleve(s.eleveId)}, exécutée le ${dateCourte(AUJOURDHUI)}.`}
+          libelleAction="Marquer exécutée"
+          fermer={fermerExecution}
+          confirmer={() => {
+            actionsVieScolaire.executerSanction(s.id);
+            notifier('Sanction marquée exécutée.');
+          }}
+        />
+      )}
+      {annulation && (
+        <Confirmation
+          titre="Annuler la sanction ?"
+          message="La sanction est retirée du dossier de l’élève ; les parents sont prévenus de l’annulation."
+          motif="obligatoire"
+          libelleAction="Annuler la sanction"
+          danger
+          fermer={fermerAnnulation}
+          confirmer={(m) => {
+            actionsVieScolaire.annulerSanction(s.id, m);
+            notifier('Sanction annulée, parents prévenus.', 'info');
+          }}
+        />
+      )}
+    </PanneauLateral>
   );
 }
 
@@ -788,7 +953,7 @@ export function VieScolairePage() {
           { valeur: 'jour', libelle: 'Absents du jour' },
           { valeur: 'justif', libelle: 'Justificatifs', compteur: vs.absences.filter((a) => a.justification === 'justificatif').length },
           { valeur: 'incidents', libelle: 'Incidents' },
-          { valeur: 'sanctions', libelle: 'Sanctions à valider', compteur: vs.sanctions.filter((s) => s.statut === 'proposee').length },
+          { valeur: 'sanctions', libelle: 'Sanctions', compteur: vs.sanctions.filter((s) => s.statut === 'proposee').length },
         ]}
       />
       {onglet === 'jour' && <AbsentsDuJour />}
@@ -803,13 +968,14 @@ export function VieScolairePage() {
 export function CahierPage() {
   const vs = useStore(vieScolaire);
   const sco = useStore(scolarite);
-  const [seance, ouvrirSeance, fermerSeance] = useOuverture<Seance>();
+  const [params] = useSearchParams();
   const miennes = vs.seances.filter((s) => s.enseignantId === MOI_ENSEIGNANT);
   const passees: Seance[] = [
     { id: 'se-4b-0912', date: '2026-12-09', coursId: '', classeId: 'c14', matiere: 'Mathématiques', enseignantId: MOI_ENSEIGNANT, debut: '10:30', fin: '11:30', salle: 'B08', appel: 'fait' },
     { id: 'se-tld-0812', date: '2026-12-08', coursId: '', classeId: 'c20', matiere: 'Mathématiques', enseignantId: MOI_ENSEIGNANT, debut: '15:00', fin: '17:00', salle: 'A03', appel: 'fait' },
     ...miennes,
   ];
+  const [seance, ouvrirSeance, fermerSeance] = useOuverture<Seance>(passees.find((s) => s.id === params.get('seance')) ?? null);
   return (
     <>
       <PageHeader titre="Cahier de textes" />
@@ -923,7 +1089,7 @@ export function AbsencesEleve({ eleve }: { eleve: Eleve }) {
         colonnes={[
           { cle: 't', libelle: 'Sanction', rendu: (s) => s.type },
           { cle: 'm', libelle: 'Motif', rendu: (s) => s.motif },
-          { cle: 's', libelle: 'Statut', rendu: (s) => (s.statut === 'validee' ? <Badge ton="critique">Validée</Badge> : s.statut === 'proposee' ? <Badge ton="attention">Proposée</Badge> : <Badge ton="neutre">Rejetée</Badge>) },
+          { cle: 's', libelle: 'Statut', rendu: (s) => <Badge ton={STATUT_SANCTION[s.statut].ton}>{STATUT_SANCTION[s.statut].libelle}</Badge> },
         ]}
       />
     </>

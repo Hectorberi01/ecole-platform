@@ -5,6 +5,8 @@ import { Barres, Colonnes } from '../components/charts';
 import { Bouton, Card, Chargement, Erreur, Grille, PageHeader, Segmente, StatTile, type Ton } from '../components/ui';
 import { axeCompact, entier, fcfa, fcfaCompact, montantCompact, note, pourcent } from '../domain/format';
 import { useDonnees } from '../domain/useDonnees';
+import { telechargerCsv } from '../components/export';
+import { notifier } from '../components/toast';
 import { useSession } from '../session/SessionContext';
 
 export const PERIODES: Array<{ valeur: Periode; libelle: string }> = [
@@ -56,13 +58,54 @@ export function TableauIndicateurs({ consolidable }: { consolidable: boolean }) 
               />
             )}
             <Segmente libelle="Période" valeur={periode} onChange={setPeriode} options={PERIODES} />
-            <Bouton icone={Download}>Exporter</Bouton>
+            <Bouton
+              icone={Download}
+              desactive={!donnees}
+              onClick={() => {
+                if (!donnees) return;
+                const portee = groupe ? (ecole?.groupe ?? 'groupe') : (ecole?.nom ?? 'ecole');
+                telechargerCsv(`tableau-de-bord-${slug(portee)}-${periode}.csv`, lignesExport(donnees, portee, PERIODES.find((p) => p.valeur === periode)!.libelle));
+                notifier('Tableau de bord exporté (CSV, lisible dans Excel).');
+              }}
+            >
+              Exporter
+            </Bouton>
           </>
         }
       />
       {erreur ? <Erreur message={erreur} /> : !donnees ? <Chargement /> : <Contenu i={donnees} groupe={groupe} chargement={chargement} />}
     </>
   );
+}
+
+const slug = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function lignesExport(i: IndicateursEcole, portee: string, periode: string) {
+  return [
+    ['Tableau de bord', portee],
+    ['Période', periode],
+    [],
+    ['Indicateur', 'Valeur'],
+    ['Effectif', i.effectif],
+    ['Encaissé (FCFA)', i.encaisse],
+    ['Attendu (FCFA)', i.attendu],
+    ['Taux de recouvrement (%)', i.tauxRecouvrement],
+    ['Impayés (FCFA)', i.impayesTotal],
+    ['Masse salariale (FCFA)', i.masseSalariale],
+    ['Masse salariale / recettes (%)', i.ratioMasseSalarialeRecettes],
+    ['Taux d’assiduité (%)', i.tauxAssiduite],
+    ['Taux de réussite (%)', i.tauxReussite],
+    ['Moyenne générale (/20)', i.moyenneGenerale],
+    [],
+    ['Mois', 'Encaissé (FCFA)', 'Attendu (FCFA)'],
+    ...i.recouvrementParMois.map((m) => [m.mois, m.encaisse, m.attendu]),
+    [],
+    ['Niveau', 'Effectif'],
+    ...i.effectifParNiveau.map((n) => [n.niveau, n.effectif]),
+    [],
+    ['Classe', 'Élèves en retard', 'Impayés (FCFA)'],
+    ...i.impayesParClasse.map((c) => [c.classe, c.eleves, c.montant]),
+  ];
 }
 
 function Contenu({ i, groupe, chargement }: { i: IndicateursEcole; groupe: boolean; chargement: boolean }) {

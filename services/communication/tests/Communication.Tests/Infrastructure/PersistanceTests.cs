@@ -18,7 +18,7 @@ using Scolarite.Contracts.V1;
 
 namespace Communication.Tests.Infrastructure;
 
-/// <summary>Dépôts, lecteur SQL et annuaire des contacts sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Dépôts, lecteur SQL et annuaire des contacts sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

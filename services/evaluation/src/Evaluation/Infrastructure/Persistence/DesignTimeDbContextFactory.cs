@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<E
     public EvaluationDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<EvaluationDbContext>()
-            .UseNpgsql("Host=localhost;Database=evaluation_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=evaluation_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new EvaluationDbContext(options, new NoTenant());
     }

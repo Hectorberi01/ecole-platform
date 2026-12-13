@@ -1,67 +1,78 @@
-using BuildingBlocks.Tenancy;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace BuildingBlocks.Persistence;
 
 public static class MigrationBuilderExtensions
 {
-    /// <summary>À appeler dans une migration après la création d'une table ITenantOwned.</summary>
-    public static void EnableTenantRowLevelSecurity(this MigrationBuilder migrationBuilder, string table)
-    {
-        ArgumentNullException.ThrowIfNull(migrationBuilder);
-        migrationBuilder.Sql(RowLevelSecurity.EnableSql(table));
-    }
-
-    /// <summary>Pour une table enfant d'un agrégat ITenantOwned (sans colonne tenant_id).</summary>
-    public static void EnableTenantRowLevelSecurityViaParent(this MigrationBuilder migrationBuilder, string table, string parentTable, string foreignKeyColumn)
-    {
-        ArgumentNullException.ThrowIfNull(migrationBuilder);
-        migrationBuilder.Sql(RowLevelSecurity.EnableViaParentSql(table, parentTable, foreignKeyColumn));
-    }
-
     /// <summary>
-    /// Table en ajout seul (journal) : le rôle applicatif {base}_app n'a ni UPDATE, ni DELETE, ni TRUNCATE dessus.
-    /// Sans ce rôle (développement), la migration passe sans rien retirer.
+    /// Table en ajout seul (journal) : l'utilisateur applicatif {base}_app n'a ni UPDATE ni DELETE dessus.
+    /// Sans cet utilisateur (développement), la migration passe sans rien retirer.
     /// </summary>
     public static void AjoutSeul(this MigrationBuilder migrationBuilder, string table)
     {
         ArgumentNullException.ThrowIfNull(migrationBuilder);
-        ArgumentException.ThrowIfNullOrWhiteSpace(table);
-        if (!table.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_' || c == '.'))
-        {
-            throw new ArgumentException("Nom de table invalide.", nameof(table));
-        }
-
         migrationBuilder.Sql(SqlAjoutSeul(table));
     }
 
-    public static string SqlAjoutSeul(string table)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(table);
-        if (!table.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_' || c == '.'))
-        {
-            throw new ArgumentException("Nom de table invalide.", nameof(table));
-        }
+    public static string SqlAjoutSeul(string table) => SqlRefus(table, "UPDATE, DELETE");
 
-        return $$"""
-            DO $$
+    /// <summary>
+    /// Suppression interdite, mise à jour encadrée par un trigger (journal où une seule transition reste permise) :
+    /// retire un éventuel refus de mise à jour posé par l'ajout seul.
+    /// </summary>
+    public static string SqlSansSuppression(string table)
+    {
+        var nom = NomQualifie(table);
+        return $"""
+            DECLARE @app sysname = REPLACE(DB_NAME(), N'_db', N'_app');
+            DECLARE @sql nvarchar(max);
+            IF DATABASE_PRINCIPAL_ID(@app) IS NOT NULL
             BEGIN
-                EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON {{table}} FROM %I', replace(current_database(), '_db', '_app'));
-            EXCEPTION WHEN undefined_object THEN NULL;
-            END $$;
+                SET @sql = N'REVOKE UPDATE ON {nom} FROM ' + QUOTENAME(@app);
+                EXEC(@sql);
+                SET @sql = N'DENY DELETE ON {nom} TO ' + QUOTENAME(@app);
+                EXEC(@sql);
+            END
             """;
     }
 
-    /// <summary>Usage du schéma et droits sur ses tables pour le rôle applicatif ({base}_app).</summary>
-    public static string SqlAccesSchema(string schema) =>
-        $$"""
-        DO $$
-        DECLARE app text := replace(current_database(), '_db', '_app');
-        BEGIN
-            EXECUTE format('GRANT USAGE ON SCHEMA {{schema}} TO %I', app);
-            EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {{schema}} TO %I', app);
-            EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA {{schema}} TO %I', app);
-        EXCEPTION WHEN undefined_object THEN NULL;
-        END $$;
-        """;
+    /// <summary>Accès aux tables du schéma pour l'utilisateur applicatif ({base}_app).</summary>
+    public static string SqlAccesSchema(string schema)
+    {
+        VerifierNom(schema, nameof(schema));
+        return $"""
+            DECLARE @app sysname = REPLACE(DB_NAME(), N'_db', N'_app');
+            DECLARE @sql nvarchar(max) = N'GRANT SELECT, INSERT, UPDATE, DELETE, EXECUTE ON SCHEMA::[{schema}] TO ' + QUOTENAME(@app);
+            IF DATABASE_PRINCIPAL_ID(@app) IS NOT NULL
+                EXEC(@sql);
+            """;
+    }
+
+    /// <summary>Nom qualifié SQL Server : "ecole.eleves" devient [ecole].[eleves], "eleves" devient [dbo].[eleves].</summary>
+    public static string NomQualifie(string table)
+    {
+        VerifierNom(table, nameof(table));
+        var parties = table.Split('.');
+        return parties.Length == 2 ? $"[{parties[0]}].[{parties[1]}]" : $"[dbo].[{table}]";
+    }
+
+    private static string SqlRefus(string table, string droits)
+    {
+        var nom = NomQualifie(table);
+        return $"""
+            DECLARE @app sysname = REPLACE(DB_NAME(), N'_db', N'_app');
+            DECLARE @sql nvarchar(max) = N'DENY {droits} ON {nom} TO ' + QUOTENAME(@app);
+            IF DATABASE_PRINCIPAL_ID(@app) IS NOT NULL
+                EXEC(@sql);
+            """;
+    }
+
+    internal static void VerifierNom(string nom, string parametre)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nom, parametre);
+        if (!nom.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '.'))
+        {
+            throw new ArgumentException("Nom de table ou de schéma invalide.", parametre);
+        }
+    }
 }

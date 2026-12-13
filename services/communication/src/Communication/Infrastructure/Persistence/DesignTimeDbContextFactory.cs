@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<C
     public CommunicationDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<CommunicationDbContext>()
-            .UseNpgsql("Host=localhost;Database=communication_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=communication_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new CommunicationDbContext(options, new NoTenant());
     }

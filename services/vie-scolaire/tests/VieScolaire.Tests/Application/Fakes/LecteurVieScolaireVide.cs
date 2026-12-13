@@ -5,7 +5,7 @@ using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
 
 namespace VieScolaire.Tests.Application.Fakes;
 
-/// <summary>Lectures SQL testées sur PostgreSQL (Infrastructure) ; ici, rien à lire.</summary>
+/// <summary>Lectures SQL testées sur SQL Server (Infrastructure) ; ici, rien à lire.</summary>
 public sealed class LecteurVieScolaireVide : ILecteurVieScolaire
 {
     public Task<EmploiDuTempsDto?> EmploiDuTempsAsync(Guid classe, CancellationToken cancellationToken) => Task.FromResult<EmploiDuTempsDto?>(null);

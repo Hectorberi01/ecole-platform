@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<R
     public ReportingDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<ReportingDbContext>()
-            .UseNpgsql("Host=localhost;Database=reporting_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=reporting_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new ReportingDbContext(options, new NoTenant());
     }

@@ -20,7 +20,7 @@ using Scolarite.Tests.Domain.Builders;
 
 namespace Scolarite.Tests.Infrastructure;
 
-/// <summary>Schémas ecole et global, dépôts et lecteur SQL sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Schémas ecole et global, dépôts et lecteur SQL sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -55,15 +55,24 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var page = await lecteur.RechercherElevesAsync("afiavi", classe.Id.Value, null, new Pagination(), Ct);
         var fiche = await lecteur.FicheEleveAsync(eleve.Id.Value, Ct);
         var classes = await lecteur.ClassesAsync(annee.Id.Value, Ct);
+        var annees = await lecteur.AnneesScolairesAsync(Ct);
 
         relu!.EtatCivil.ShouldBe(eleve.EtatCivil);
         relu.Tuteurs.Single().Id.ShouldBe(tuteur.Id);
         relu.Pieces.ShouldHaveSingleItem();
         (await scope.ServiceProvider.GetRequiredService<IAnneeScolaireRepository>().GetAsync(annee.Id, Ct))!.Periodes.Count.ShouldBe(3);
-        page.Elements.ShouldHaveSingleItem().Classe.ShouldBe("6e A");
+        var resume = page.Elements.ShouldHaveSingleItem();
+        resume.Classe.ShouldBe("6e A");
+        resume.ClasseId.ShouldBe(classe.Id.Value);
+        resume.IdentifiantPlateforme.ShouldBe(identite.Identifiant.Valeur);
+        resume.DateNaissance.ShouldBe(eleve.EtatCivil.DateNaissance);
         fiche!.Tuteurs.ShouldHaveSingleItem().Lien.ShouldBe("Pere");
         fiche.IdentifiantPlateforme.ShouldBe(identite.Identifiant.Valeur);
         classes.ShouldHaveSingleItem().Effectif.ShouldBe(1);
+        var anneeLue = annees.ShouldHaveSingleItem();
+        anneeLue.Id.ShouldBe(annee.Id.Value);
+        anneeLue.Periodes.Select(p => p.Numero).ShouldBe([1, 2, 3]);
+        anneeLue.Periodes.Select(p => p.Id).ShouldBe(annee.Periodes.OrderBy(p => p.Numero).Select(p => p.Id.Value));
         (await scope.ServiceProvider.GetRequiredService<IInscriptionRepository>().EffectifEnCoursAsync(classe.Id, Ct)).ShouldBe(1);
 
         await using var autreEcole = Scope(new EcoleId(Guid.CreateVersion7()));

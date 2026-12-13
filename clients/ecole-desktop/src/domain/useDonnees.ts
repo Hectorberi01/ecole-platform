@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 export interface Etat<T> {
   donnees: T | null;
   erreur: string | null;
   chargement: boolean;
+  recharger: () => void;
 }
 
 /** Charge des données et recharge quand une dépendance change. */
 export function useDonnees<T>(charger: () => Promise<T>, deps: unknown[]): Etat<T> {
-  const [etat, setEtat] = useState<Etat<T>>({ donnees: null, erreur: null, chargement: true });
+  const [etat, setEtat] = useState<Omit<Etat<T>, 'recharger'>>({ donnees: null, erreur: null, chargement: true });
+  const [version, setVersion] = useState(0);
+  const recharger = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let actif = true;
@@ -20,7 +23,7 @@ export function useDonnees<T>(charger: () => Promise<T>, deps: unknown[]): Etat<
       actif = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, version]);
 
-  return etat;
+  return { ...etat, recharger };
 }

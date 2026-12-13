@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BadgeCheck, CalendarPlus, FileText, HandCoins, Printer, SearchX, Signature, UserMinus, UserPlus } from 'lucide-react';
+import { BadgeCheck, CalendarPlus, Plus, Trash2, FileText, HandCoins, Printer, SearchX, Send, Signature, UserMinus, UserPlus } from 'lucide-react';
 import { Colonnes } from '../../components/charts';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille } from '../../components/document';
@@ -13,9 +13,19 @@ import { AUJOURDHUI, dateCourte, enLettres, entier, fcfa } from '../../domain/fo
 import { comptesStore } from '../../demo/comptes';
 import {
   actionsRh,
+  bulletinsNegatifs,
+  calculerNet,
+  netAVerser,
+  totalPrimes,
+  totalRetenues,
+  type ElementPaie,
   contratActuel,
   employeParId,
+  contratVacataire,
+  heuresFeuille,
   heuresParSemaine,
+  impactSortie,
+  montantFeuille,
   masse,
   MATIERES_SECONDAIRE,
   MOI_ENSEIGNANT,
@@ -24,11 +34,14 @@ import {
   rh,
   type Conge,
   type Contrat,
+  type FeuilleHeures,
+  type SeanceFeuille,
   type Employe,
   type PeriodePaie,
 } from '../../demo/rh';
 import { scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
+import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
 
@@ -45,7 +58,19 @@ const STATUT_PAIE: Record<PeriodePaie['statut'], { ton: Ton; libelle: string }> 
   payee: { ton: 'bon', libelle: 'Payée' },
 };
 
-const libelleContrat = (c: Contrat) => (c.type === 'mensuel' ? `Mensuel · ${fcfa(c.salaire)}/mois` : `Vacataire · ${fcfa(c.salaire)}/heure`);
+const libelleContrat = (c: Contrat) => `${c.poste ? `${c.poste} · ` : ''}${c.type === 'mensuel' ? `Mensuel · ${fcfa(c.salaire)}/mois` : `Vacataire · ${fcfa(c.salaire)}/heure`}`;
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const libelleMois = (mois: string) => {
+  const [a, m] = mois.split('-');
+  const nom = MOIS_FR[Number(m) - 1];
+  return `${nom[0].toUpperCase()}${nom.slice(1)} ${a}`;
+};
+const STATUT_FEUILLE: Record<FeuilleHeures['statut'], { ton: Ton; libelle: string }> = {
+  brouillon: { ton: 'neutre', libelle: 'Brouillon' },
+  'a-valider': { ton: 'attention', libelle: 'Soumise' },
+  validee: { ton: 'bon', libelle: 'Validée' },
+  rejetee: { ton: 'critique', libelle: 'Rejetée' },
+};
 
 // 80. Liste du personnel (sans salaire)
 function ListePersonnel() {
@@ -134,17 +159,18 @@ function FeuillesHeures() {
   return (
     <Card>
       <Tableau
-        lignes={etat.feuilles}
+        lignes={etat.feuilles.filter((f) => f.statut !== 'brouillon')}
+        vide="Aucune feuille soumise."
         colonnes={[
           { cle: 'e', libelle: 'Vacataire', rendu: (f) => <strong>{employeParId(f.employeId, etat)?.nom}</strong> },
-          { cle: 'm', libelle: 'Mois', rendu: () => 'Novembre 2026' },
+          { cle: 'm', libelle: 'Mois', rendu: (f) => libelleMois(f.mois) },
           { cle: 'n', libelle: 'Séances', align: 'droite', rendu: (f) => f.seances.length },
           { cle: 'h', libelle: 'Total heures', align: 'droite', rendu: (f) => `${f.seances.reduce((s, x) => s + x.heures, 0)} h` },
           {
             cle: 'mt',
             libelle: 'Montant',
             align: 'droite',
-            rendu: (f) => fcfa(f.seances.reduce((s, x) => s + x.heures, 0) * contratActuel(employeParId(f.employeId, etat)!).salaire),
+            rendu: (f) => fcfa(montantFeuille(f, etat)),
           },
           {
             cle: 'a',
@@ -271,7 +297,7 @@ export function FicheEmployePage() {
                 Signer un contrat
               </Bouton>
               <Bouton variante="danger" icone={UserMinus} onClick={() => ouvrirFin(true)}>
-                Terminer le contrat
+                Enregistrer la sortie
               </Bouton>
             </>
           )
@@ -298,8 +324,9 @@ export function FicheEmployePage() {
                 ['Poste', e.poste],
                 ['Téléphone', e.telephone],
                 ['Embauché le', dateCourte(e.embauche)],
-                ['Contrat actuel', libelleContrat(contratActuel(e))],
+                ['Contrat actuel', e.statut === 'sorti' ? <span className="muted">Aucun</span> : libelleContrat(contratActuel(e))],
                 ['Compte de connexion', e.compte ? <Badge ton="bon">Lié</Badge> : <span className="muted">Aucun</span>],
+                ...(e.sortie ? [['Sortie', `${dateCourte(e.sortie.date)} · ${e.sortie.motif}`] as [string, string]] : []),
               ]}
             />
           )}
@@ -362,7 +389,7 @@ export function FicheEmployePage() {
         </div>
       </Card>
       {contrat && <SignerContrat e={e} fermer={fermerContrat} />}
-      {fin && <TerminerContrat e={e} fermer={fermerFin} />}
+      {fin && <SortieEmploye e={e} fermer={fermerFin} />}
       {avance && <AccorderAvance employeId={e.id} fermer={fermerAvance} />}
     </>
   );
@@ -423,39 +450,64 @@ function SignerContrat({ e, fermer }: { e: Employe; fermer: () => void }) {
   );
 }
 
-// 84. Terminer un contrat
-function TerminerContrat({ e, fermer }: { e: Employe; fermer: () => void }) {
-  const [date, setDate] = useState('2026-12-31');
+// 84, 175. Sortie d'un employé
+const MOTIFS_SORTIE = ['Démission', 'Fin de contrat', 'Licenciement', 'Retraite', 'Décès', 'Autre'];
+
+function SortieEmploye({ e, fermer }: { e: Employe; fermer: () => void }) {
+  const { ecole } = useSession();
+  const [date, setDate] = useState(AUJOURDHUI);
   const [motif, setMotif] = useState('Démission');
+  const [precision, setPrecision] = useState('');
+  const impact = impactSortie(e.id);
+  const erreurDate = date > AUJOURDHUI ? 'La sortie s’enregistre à sa date effective : aujourd’hui ou avant.' : date < e.embauche ? 'Avant la date d’embauche.' : undefined;
+  const motifFinal = motif === 'Autre' ? precision.trim() : precision.trim() ? `${motif} : ${precision.trim()}` : motif;
+  const valide = !!date && !erreurDate && motifFinal.length >= 3;
   return (
     <Dialogue
-      titre={`Terminer le contrat de ${e.nom}`}
+      titre={`Sortie de ${e.nom}`}
       fermer={fermer}
       actions={
         <>
           <Bouton onClick={fermer}>Annuler</Bouton>
           <Bouton
             variante="danger"
+            desactive={!valide}
             onClick={() => {
-              actionsRh.terminerContrat(e.id, date, motif);
-              notifier(`${e.nom} : contrat terminé, accès retirés.`);
+              actionsRh.enregistrerSortie(e.id, date, motifFinal, ecole?.id ?? 'e-calavi');
+              notifier(`Sortie de ${e.nom} enregistrée.`);
               fermer();
             }}
           >
-            Terminer le contrat
+            Enregistrer la sortie
           </Bouton>
         </>
       }
     >
       <Formulaire>
-        <Champ libelle="Date de fin">
+        <Champ libelle="Date de sortie" erreur={erreurDate}>
           <Texte type="date" valeur={date} onChange={setDate} />
         </Champ>
         <Champ libelle="Motif">
-          <Choix valeur={motif} onChange={setMotif} options={['Démission', 'Fin de contrat', 'Licenciement', 'Retraite', 'Décès'].map((m) => ({ valeur: m, libelle: m }))} />
+          <Choix valeur={motif} onChange={setMotif} options={MOTIFS_SORTIE.map((m) => ({ valeur: m, libelle: m }))} />
+        </Champ>
+        <Champ libelle={motif === 'Autre' ? 'Précisez (obligatoire)' : 'Précision (facultatif)'} large>
+          <Texte valeur={precision} onChange={setPrecision} />
         </Champ>
       </Formulaire>
-      <p className="callout callout-critique">Les accès de {e.nom} à l’application seront retirés à cette date. Ses affectations devront être réattribuées.</p>
+      <h3 className="small-title">Ce qui va changer</h3>
+      <ul className="consequences">
+        <li>
+          {impact.contrats.length === 0
+            ? 'Aucun contrat en cours.'
+            : `${impact.contrats.length === 1 ? 'Le contrat en cours prend fin' : `Les ${impact.contrats.length} contrats en cours prennent fin`} à cette date (${impact.contrats.map((c) => libelleContrat(c)).join(' ; ')}).`}
+        </li>
+        <li>{impact.affectations.length === 0 ? 'Aucune affectation à libérer.' : `Affectations libérées, à réattribuer : ${impact.affectations.join(', ')}.`}</li>
+        <li>
+          {impact.compte
+            ? `Accès retirés : ${impact.compte.nom} ne peut plus se connecter à ${ecole?.nom ?? 'l’école'} (ses éventuels accès à d’autres écoles ou comme parent restent).`
+            : 'Aucun compte de connexion lié.'}
+        </li>
+      </ul>
     </Dialogue>
   );
 }
@@ -689,6 +741,9 @@ export function PeriodePaiePage() {
   const p = etat.periodes.find((x) => x.id === id);
   if (!p) return <Vide icone={SearchX} titre="Période introuvable" />;
   const avances = p.bulletins.reduce((s, b) => s + b.avances, 0);
+  const negatifs = bulletinsNegatifs(p);
+  const primes = p.bulletins.reduce((s, b) => s + totalPrimes(b), 0);
+  const retenues = p.bulletins.reduce((s, b) => s + totalRetenues(b), 0);
   return (
     <>
       <PageHeader
@@ -708,7 +763,7 @@ export function PeriodePaiePage() {
               </Bouton>
             )}
             {p.statut === 'preparee' && (
-              <Bouton variante="primaire" icone={BadgeCheck} onClick={() => ouvrirConfirm('validee')}>
+              <Bouton variante="primaire" icone={BadgeCheck} desactive={negatifs.length > 0} titre={negatifs.length ? 'Un bulletin a un net négatif' : undefined} onClick={() => ouvrirConfirm('validee')}>
                 Valider
               </Bouton>
             )}
@@ -720,11 +775,17 @@ export function PeriodePaiePage() {
           </>
         }
       />
-      <Grille colonnes={3}>
+      <Grille colonnes={4}>
         <StatTile libelle="Masse salariale brute" valeur={entier(masse(p))} unite="FCFA" />
-        <StatTile libelle="Avances retenues" valeur={entier(avances)} unite="FCFA" />
-        <StatTile libelle="Net à verser" valeur={entier(masse(p) - avances)} unite="FCFA" detail={`${p.bulletins.length} bulletins`} />
+        <StatTile libelle="Primes" valeur={entier(primes)} unite="FCFA" />
+        <StatTile libelle="Avances et retenues" valeur={entier(avances + retenues)} unite="FCFA" />
+        <StatTile libelle="Net à verser" valeur={entier(netAVerser(p))} unite="FCFA" detail={`${p.bulletins.length} bulletins`} />
       </Grille>
+      {negatifs.length > 0 && (
+        <p className="callout callout-critique mt">
+          Net négatif pour {negatifs.map((b) => employeParId(b.employeId, etat)?.nom).join(', ')} : corrigez les retenues avant de valider la paie.
+        </p>
+      )}
       <Card className="mt">
         <TableauDonnees
           lignes={p.bulletins}
@@ -735,8 +796,9 @@ export function PeriodePaiePage() {
             { cle: 'e', libelle: 'Employé', rendu: (b) => <strong>{employeParId(b.employeId, etat)?.nom}</strong> },
             { cle: 'p', libelle: 'Poste', rendu: (b) => employeParId(b.employeId, etat)?.poste },
             { cle: 'br', libelle: 'Brut', align: 'droite', rendu: (b) => fcfa(b.brut) },
-            { cle: 'av', libelle: 'Avances retenues', align: 'droite', rendu: (b) => (b.avances ? fcfa(b.avances) : '—') },
-            { cle: 'n', libelle: 'Net', align: 'droite', rendu: (b) => <strong>{fcfa(b.net)}</strong> },
+            { cle: 'pr', libelle: 'Primes', align: 'droite', rendu: (b) => (totalPrimes(b) ? fcfa(totalPrimes(b)) : '—') },
+            { cle: 'av', libelle: 'Avances et retenues', align: 'droite', rendu: (b) => (b.avances + totalRetenues(b) ? fcfa(b.avances + totalRetenues(b)) : '—') },
+            { cle: 'n', libelle: 'Net', align: 'droite', rendu: (b) => (b.net < 0 ? <Badge ton="critique">{fcfa(b.net)}</Badge> : <strong>{fcfa(b.net)}</strong>) },
             { cle: 'o', libelle: '', align: 'droite', rendu: (b) => <Link to={`/paie/${p.id}/bulletin/${b.employeId}`}>Bulletin</Link> },
           ]}
         />
@@ -748,7 +810,10 @@ export function PeriodePaiePage() {
           libelleAction={confirm === 'validee' ? 'Valider' : 'Marquer payée'}
           fermer={fermerConfirm}
           confirmer={() => {
-            actionsRh.changerStatutPaie(p.id, confirm);
+            if (!actionsRh.changerStatutPaie(p.id, confirm)) {
+              notifier('Validation impossible : un bulletin a un net négatif.');
+              return;
+            }
             notifier(confirm === 'validee' ? 'Paie validée.' : 'Paie marquée payée.');
           }}
         />
@@ -772,6 +837,7 @@ export function BulletinPaiePage({ retourBase }: { retourBase: 'paie' | 'personn
   return (
     <>
       <PageHeader titre={`Bulletin de paie — ${p.libelle}`} sousTitre={e.nom} retour={retour} actions={<Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>Imprimer</Bouton>} />
+      {retourBase === 'paie' && p.statut === 'preparee' && <PrimesRetenues periodeId={p.id} employeId={e.id} />}
       <Feuille>
         <EnteteEcole ecole="Complexe scolaire Les Lauriers — Abomey-Calavi" sousTitre="N° employeur CNSS : 02-114-7788" />
         <h3>BULLETIN DE PAIE — {p.libelle.toUpperCase()}</h3>
@@ -806,6 +872,24 @@ export function BulletinPaiePage({ retourBase }: { retourBase: 'paie' | 'personn
               <td className="num">{c.type === 'mensuel' ? '1 mois' : `${b.brut / c.salaire} h × ${fcfa(c.salaire)}`}</td>
               <td className="num">{fcfa(b.brut)}</td>
             </tr>
+            {(b.elements ?? [])
+              .filter((x) => x.type === 'prime')
+              .map((x) => (
+                <tr key={x.id}>
+                  <td>{x.libelle}</td>
+                  <td className="num" />
+                  <td className="num">{fcfa(x.montant)}</td>
+                </tr>
+              ))}
+            {(b.elements ?? [])
+              .filter((x) => x.type === 'retenue')
+              .map((x) => (
+                <tr key={x.id}>
+                  <td>{x.libelle}</td>
+                  <td className="num" />
+                  <td className="num">− {fcfa(x.montant)}</td>
+                </tr>
+              ))}
             <tr>
               <td>Retenue sur avance</td>
               <td className="num" />
@@ -822,7 +906,7 @@ export function BulletinPaiePage({ retourBase }: { retourBase: 'paie' | 'personn
             </tr>
           </tbody>
         </table>
-        <p className="small">Arrêté à la somme de {enLettres(b.net)} francs CFA.</p>
+        {b.net >= 0 && <p className="small">Arrêté à la somme de {enLettres(b.net)} francs CFA.</p>}
         <div className="paper-foot">
           <div className="small">Fait à Abomey-Calavi, le {dateCourte(AUJOURDHUI)}</div>
           <div className="small">Le fondateur</div>
@@ -832,10 +916,190 @@ export function BulletinPaiePage({ retourBase }: { retourBase: 'paie' | 'personn
   );
 }
 
+// 176. Primes et retenues d'un bulletin (paie préparée, avant validation)
+function PrimesRetenues({ periodeId, employeId }: { periodeId: string; employeId: string }) {
+  const etat = useStore(rh);
+  const b = etat.periodes.find((x) => x.id === periodeId)?.bulletins.find((x) => x.employeId === employeId);
+  const [type, setType] = useState<ElementPaie['type']>('prime');
+  const [libelle, setLibelle] = useState('');
+  const [montant, setMontant] = useState<number | ''>('');
+  if (!b) return null;
+  const valide = libelle.trim().length >= 2 && typeof montant === 'number' && montant > 0;
+  const apercu = valide ? calculerNet({ ...b, elements: [...(b.elements ?? []), { id: '', type, libelle, montant: montant as number }] }) : null;
+  return (
+    <Card titre="Primes et retenues" sousTitre="Modifiables tant que la paie n’est pas validée" className="no-print mb">
+      <Tableau
+        lignes={b.elements ?? []}
+        vide="Aucune prime ni retenue sur ce bulletin."
+        colonnes={[
+          { cle: 't', libelle: 'Type', rendu: (x) => <Badge ton={x.type === 'prime' ? 'bon' : 'attention'}>{x.type === 'prime' ? 'Prime' : 'Retenue'}</Badge> },
+          { cle: 'l', libelle: 'Libellé', rendu: (x) => x.libelle },
+          { cle: 'm', libelle: 'Montant', align: 'droite', rendu: (x) => (x.type === 'prime' ? fcfa(x.montant) : `− ${fcfa(x.montant)}`) },
+          {
+            cle: 'a',
+            libelle: '',
+            align: 'droite',
+            rendu: (x) => (
+              <Bouton variante="fantome" icone={Trash2} titre={`Retirer « ${x.libelle} »`} onClick={() => actionsRh.retirerElementPaie(periodeId, employeId, x.id)}>
+                {''}
+              </Bouton>
+            ),
+          },
+        ]}
+      />
+      <div className="form form-3 ajout-element mt">
+        <Champ libelle="Type">
+          <Choix valeur={type} onChange={setType} options={[{ valeur: 'prime', libelle: 'Prime' }, { valeur: 'retenue', libelle: 'Retenue' }]} />
+        </Champ>
+        <Champ libelle="Libellé">
+          <Texte valeur={libelle} onChange={setLibelle} placeholder={type === 'prime' ? 'Prime de rendement' : 'Absence non justifiée'} />
+        </Champ>
+        <Champ libelle="Montant (FCFA)">
+          <Nombre valeur={montant} onChange={setMontant} min={0} etape={1000} />
+        </Champ>
+      </div>
+      <div className="toolbar">
+        <Bouton
+          icone={Plus}
+          desactive={!valide}
+          onClick={() => {
+            if (actionsRh.ajouterElementPaie(periodeId, employeId, { type, libelle, montant: montant as number })) {
+              notifier(type === 'prime' ? 'Prime ajoutée.' : 'Retenue ajoutée.');
+              setLibelle('');
+              setMontant('');
+            }
+          }}
+        >
+          Ajouter
+        </Bouton>
+        <span className="spacer" />
+        <span className="small">
+          Net : <strong>{fcfa(b.net)}</strong>
+          {apercu !== null && <> → {fcfa(apercu)}</>}
+        </span>
+      </div>
+      {b.net < 0 && <p className="callout callout-critique">Net négatif : la paie ne pourra pas être validée tant que les retenues dépassent le salaire.</p>}
+      {apercu !== null && apercu < 0 && b.net >= 0 && <p className="callout callout-attention">Avec cette retenue, le net deviendrait négatif.</p>}
+    </Card>
+  );
+}
+
+// 177. Feuille d'heures du vacataire : brouillon, soumission, correction après rejet
+/** Aujourd'hui pour le mois en cours, sinon le dernier jour du mois de la feuille. */
+function dateParDefaut(mois: string) {
+  if (AUJOURDHUI.startsWith(mois)) return AUJOURDHUI;
+  const [a, m] = mois.split('-').map(Number);
+  return `${mois}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, '0')}`;
+}
+
+function MaFeuilleHeures({ employe }: { employe: Employe }) {
+  const etat = useStore(rh);
+  const sco = useStore(scolarite);
+  const miennes = etat.feuilles.filter((f) => f.employeId === employe.id).sort((a, b) => b.mois.localeCompare(a.mois));
+  const initiale = miennes.find((f) => f.statut === 'rejetee') ?? miennes[0];
+  const [id, setIdBrut] = useState(initiale?.id ?? '');
+  const [soumission, ouvrirSoumission, fermerSoumission] = useOuverture();
+  const [ajout, setAjout] = useState<SeanceFeuille>({ date: dateParDefaut(initiale?.mois ?? AUJOURDHUI.slice(0, 7)), classe: '3e A', matiere: 'Mathématiques (soutien)', heures: 2 });
+  const setId = (v: string) => {
+    setIdBrut(v);
+    const x = miennes.find((m) => m.id === v);
+    if (x) setAjout({ ...ajout, date: dateParDefaut(x.mois) });
+  };
+  const f = miennes.find((x) => x.id === id);
+  const taux = contratVacataire(employe)?.salaire ?? 0;
+  if (!f) return <Vide icone={FileText} titre="Aucune feuille d’heures" />;
+  const modifiable = f.statut === 'brouillon' || f.statut === 'rejetee';
+  const statut = STATUT_FEUILLE[f.statut];
+  const erreurAjout = !ajout.date.startsWith(f.mois) ? `Date hors de ${libelleMois(f.mois).toLowerCase()}.` : ajout.date > AUJOURDHUI ? 'Séance pas encore faite.' : undefined;
+  return (
+    <Card
+      titre={`Feuille d’heures — ${libelleMois(f.mois)}`}
+      sousTitre={`${contratVacataire(employe)?.poste ?? 'Vacation'} · ${fcfa(taux)} de l’heure`}
+      action={
+        <div className="row-actions">
+          {miennes.length > 1 && (
+            <span aria-label="Mois de la feuille">
+              <Choix valeur={id} onChange={setId} options={miennes.map((x) => ({ valeur: x.id, libelle: `${libelleMois(x.mois)} · ${STATUT_FEUILLE[x.statut].libelle}` }))} />
+            </span>
+          )}
+          <Badge ton={statut.ton}>{statut.libelle}</Badge>
+        </div>
+      }
+    >
+      {f.statut === 'rejetee' && <p className="callout callout-critique">Rejetée par la direction : {f.motif} Corrigez la feuille puis soumettez-la à nouveau.</p>}
+      {f.statut === 'a-valider' && <p className="callout callout-info">Soumise le {dateCourte(f.soumiseLe ?? AUJOURDHUI)} : en attente de validation, elle n’est plus modifiable.</p>}
+      {f.statut === 'validee' && <p className="callout callout-info">Validée : elle sera payée avec la paie du mois.</p>}
+      <Tableau
+        lignes={f.seances.map((x, i) => ({ ...x, i }))}
+        vide="Aucune séance pour l’instant."
+        colonnes={[
+          { cle: 'd', libelle: 'Date', rendu: (x) => dateCourte(x.date) },
+          { cle: 'c', libelle: 'Classe', rendu: (x) => x.classe },
+          { cle: 'm', libelle: 'Matière', rendu: (x) => x.matiere },
+          { cle: 'h', libelle: 'Heures', align: 'droite', rendu: (x) => `${x.heures} h` },
+          {
+            cle: 'a',
+            libelle: '',
+            align: 'droite',
+            rendu: (x) =>
+              modifiable && (
+                <Bouton variante="fantome" onClick={() => actionsRh.majSeances(f.id, f.seances.filter((_, j) => j !== x.i))}>
+                  Retirer
+                </Bouton>
+              ),
+          },
+        ]}
+      />
+      {modifiable && (
+        <div className="ajout-seance">
+          <Champ libelle="Date" erreur={erreurAjout}>
+            <Texte type="date" valeur={ajout.date} onChange={(date) => setAjout({ ...ajout, date })} />
+          </Champ>
+          <Champ libelle="Classe">
+            <Choix valeur={ajout.classe} onChange={(classe) => setAjout({ ...ajout, classe })} options={sco.classes.map((c) => ({ valeur: c.nom, libelle: c.nom }))} />
+          </Champ>
+          <Champ libelle="Heures">
+            <Nombre valeur={ajout.heures} onChange={(h) => setAjout({ ...ajout, heures: h === '' ? 0 : h })} min={1} max={4} />
+          </Champ>
+          <Bouton
+            desactive={!!erreurAjout || ajout.heures < 1 || ajout.heures > 4}
+            onClick={() => actionsRh.majSeances(f.id, [...f.seances, ajout].sort((a, b) => a.date.localeCompare(b.date)))}
+          >
+            Ajouter la séance
+          </Bouton>
+        </div>
+      )}
+      <div className="row-actions mt">
+        <span className="muted">
+          Total : <strong>{heuresFeuille(f)} h</strong> · {fcfa(montantFeuille(f, etat))}
+        </span>
+        {modifiable && (
+          <Bouton variante="primaire" icone={Send} desactive={f.seances.length === 0} onClick={() => ouvrirSoumission(true)}>
+            {f.statut === 'rejetee' ? 'Soumettre à nouveau' : 'Soumettre'}
+          </Bouton>
+        )}
+      </div>
+      {soumission && (
+        <Confirmation
+          titre={`Soumettre la feuille de ${libelleMois(f.mois).toLowerCase()} ?`}
+          message={`${f.seances.length} séance${f.seances.length > 1 ? 's' : ''}, ${heuresFeuille(f)} h, soit ${fcfa(montantFeuille(f, etat))}.`}
+          consequences={['La direction la valide ou la rejette avec un motif.', 'Vous ne pourrez plus la modifier en attendant sa décision.']}
+          libelleAction="Soumettre"
+          fermer={fermerSoumission}
+          confirmer={() => {
+            actionsRh.soumettreFeuille(f.id);
+            notifier('Feuille d’heures soumise à la direction.');
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
 // 92-94. Espace de l'employé connecté (enseignant)
 export function MesHeuresPage() {
   const etat = useStore(rh);
-  const [onglet, setOnglet] = useState<'heures' | 'bulletins' | 'conges'>('heures');
+  const [onglet, setOnglet] = useState<'heures' | 'feuille' | 'bulletins' | 'conges'>('heures');
   const [demande, ouvrirDemande, fermerDemande] = useOuverture();
   const moi = employeParId(MOI_ENSEIGNANT, etat)!;
   const semaines = heuresParSemaine(moi.id);
@@ -856,6 +1120,7 @@ export function MesHeuresPage() {
         onChange={setOnglet}
         onglets={[
           { valeur: 'heures', libelle: 'Heures effectuées' },
+          ...(contratVacataire(moi) ? [{ valeur: 'feuille' as const, libelle: 'Ma feuille d’heures', compteur: etat.feuilles.filter((f) => f.employeId === moi.id && f.statut === 'rejetee').length || undefined }] : []),
           { valeur: 'bulletins', libelle: 'Mes bulletins de paie' },
           { valeur: 'conges', libelle: 'Mes congés' },
         ]}
@@ -872,6 +1137,7 @@ export function MesHeuresPage() {
           </Card>
         </>
       )}
+      {onglet === 'feuille' && <MaFeuilleHeures employe={moi} />}
       {onglet === 'bulletins' && (
         <Card>
           <Tableau

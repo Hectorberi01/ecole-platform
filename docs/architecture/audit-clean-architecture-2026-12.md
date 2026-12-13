@@ -102,9 +102,9 @@ Garde-fou : `Les_listes_fichiers_et_paginations_recus_ont_un_validateur` dans le
 
 ## Prochaines étapes proposées
 
-Le transfert entre écoles est déjà découpé en une étape par école (T4 corrigé depuis l'audit du 2 décembre, test sur PostgreSQL compris) ; `AccueillirEleveTransfere` modifie encore plusieurs agrégats, mais dans la seule école d'accueil.
+Le transfert entre écoles est déjà découpé en une étape par école (T4 corrigé depuis l'audit du 2 décembre, test sur base réelle compris) ; `AccueillirEleveTransfere` modifie encore plusieurs agrégats, mais dans la seule école d'accueil.
 
 1. Avant la production : clés de signature OpenIddict persistées (Identité utilise encore des clés éphémères).
 2. Webhooks Mobile Money à aligner sur le prestataire retenu (un secret par opérateur aujourd'hui).
 3. Couches `domain/` et `data/` des modules Flutter, avec les premiers vrais écrans.
-4. Mettre le dépôt sous git, puis supprimer `.agent/trash/avant-decoupage/`.
+4. Supprimer `.agent/trash/avant-decoupage/` (le dépôt est sous git depuis le commit `efa7a04`).

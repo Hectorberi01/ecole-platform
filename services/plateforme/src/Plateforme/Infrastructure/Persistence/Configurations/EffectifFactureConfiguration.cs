@@ -18,7 +18,7 @@ internal sealed class EffectifFactureConfiguration : IEntityTypeConfiguration<Ef
         builder.Ignore(e => e.Nombre);
         builder.Ignore(e => e.Retires);
 
-        // Élèves facturés : tableau uuid[] (cardinality() pour le nombre).
+        // Élèves facturés : tableau JSON (OPENJSON pour le nombre).
         builder.PrimitiveCollection<List<Guid>>("_eleves").HasColumnName("eleves");
         builder.PrimitiveCollection<List<Guid>>("_retires").HasColumnName("retires");
     }

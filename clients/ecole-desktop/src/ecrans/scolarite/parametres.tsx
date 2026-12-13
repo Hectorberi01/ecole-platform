@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Lock, Save } from 'lucide-react';
 import { Confirmation, useOuverture } from '../../components/dialogue';
-import { Champ, Choix, Formulaire, Texte } from '../../components/formulaire';
+import { lireFichier } from '../../components/export';
+import { BoutonFichier, Champ, Choix, Formulaire, Texte } from '../../components/formulaire';
 import { Etapes } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
@@ -72,8 +73,18 @@ export function ParametresEcolePage() {
         </Card>
         <Card titre="Logo">
           <div className="logo-preview">
-            <span className="brand-mark brand-mark-lg">LL</span>
-            <Bouton>Changer le logo</Bouton>
+            {p.logo ? <img className="logo-image" src={p.logo} alt="Logo de l’école" /> : <span className="brand-mark brand-mark-lg">LL</span>}
+            <BoutonFichier
+              accepte=".png,.jpg,.jpeg"
+              onFichier={async (f) => {
+                if (!/^image\/(png|jpeg)$/.test(f.type)) return notifier('Format accepté : PNG ou JPG.', 'critique');
+                if (f.size > 1024 * 1024) return notifier('Image trop lourde : 1 Mo au plus.', 'critique');
+                setP({ ...p, logo: await lireFichier(f) });
+                notifier('Nouveau logo prêt : cliquez sur Enregistrer pour l’appliquer.', 'info');
+              }}
+            >
+              Changer le logo
+            </BoutonFichier>
             <span className="small muted">PNG ou JPG, 512 × 512 px conseillé. Imprimé sur les reçus, bulletins et cartes.</span>
           </div>
         </Card>

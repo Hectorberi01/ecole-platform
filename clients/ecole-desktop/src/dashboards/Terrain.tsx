@@ -1,6 +1,10 @@
-import { BookOpen, CalendarClock, ClipboardCheck, ClipboardList, FileWarning, MessageSquare, PhoneCall, ShieldAlert, Timer, UserX, Wallet } from 'lucide-react';
+import { BookOpen, CalendarClock, ClipboardCheck, ClipboardList, FileWarning, MessageSquare, PhoneCall, ShieldAlert, Timer, UserRound, UserX, Wallet } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import type { AccueilEleve, AccueilEnseignant, AccueilParent, AccueilSurveillant } from '../api/types';
 import { Barres, Colonnes } from '../components/charts';
+import { Confirmation, useOuverture } from '../components/dialogue';
+import { notifier } from '../components/toast';
+import { actionsVieScolaire } from '../demo/vieScolaire';
 import { Badge, Bouton, Card, Grille, Liste, PageHeader, StatTile, Tableau } from '../components/ui';
 import { entier, fcfa, note } from '../domain/format';
 import { useSession } from '../session/SessionContext';
@@ -13,6 +17,7 @@ const aujourdhui = () => {
 
 export function AccueilEnseignant() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
   return (
     <>
       <PageHeader titre="Accueil" sousTitre={`${aujourdhui()} · ${ecole?.nom}`} />
@@ -20,7 +25,7 @@ export function AccueilEnseignant() {
         {(d: AccueilEnseignant) => (
           <>
             <Grille colonnes={4}>
-              <StatTile libelle="Séances aujourd’hui" icone={CalendarClock} valeur={entier(d.seancesDuJour.length)} detail={`${d.seancesDuJour.filter((s) => !s.appelFait).length} appels à faire`} />
+              <StatTile libelle="Séances aujourd’hui" icone={CalendarClock} valeur={entier(d.seancesDuJour.length)} detail={`${d.seancesDuJour.filter((s) => !s.appelFait && !s.annulee).length} appels à faire`} />
               <StatTile libelle="Notes à saisir" icone={ClipboardList} valeur={entier(d.notesASaisir.reduce((s, n) => s + (n.total - n.saisies), 0))} detail="notes manquantes" />
               <StatTile libelle="Cahier de textes" icone={BookOpen} valeur={entier(d.cahierDeTextes.length)} detail="séances à compléter" />
               <StatTile libelle="Mes heures" icone={Timer} valeur={`${d.heuresMois} h`} detail="effectuées ce mois" />
@@ -28,7 +33,7 @@ export function AccueilEnseignant() {
             <Card titre="Séances du jour">
               <Liste>
                 {d.seancesDuJour.map((s) => (
-                  <li key={s.debut}>
+                  <li key={s.seanceId}>
                     <div className="seance">
                       <span className="seance-time">
                         {s.debut}
@@ -41,7 +46,7 @@ export function AccueilEnseignant() {
                         <div className="small muted">Salle {s.salle}</div>
                       </div>
                     </div>
-                    {s.appelFait ? <Badge ton="bon">Appel fait</Badge> : <Bouton variante="primaire" icone={ClipboardCheck}>Faire l’appel</Bouton>}
+                    {s.annulee ? <Badge ton="neutre">Séance annulée</Badge> : s.appelFait ? <Badge ton="bon">Appel fait</Badge> : <Bouton variante="primaire" icone={ClipboardCheck} onClick={() => naviguer(`/appel/${s.seanceId}`)}>Faire l’appel</Bouton>}
                   </li>
                 ))}
               </Liste>
@@ -78,7 +83,7 @@ export function AccueilEnseignant() {
                         <strong>{c.classe}</strong> <span className="muted">· {c.matiere}</span>
                         <div className="small muted">Séance du {c.date}</div>
                       </div>
-                      <Bouton>Compléter</Bouton>
+                      <Bouton onClick={() => naviguer(`/cahier?seance=${c.seanceId}`)}>Compléter</Bouton>
                     </li>
                   ))}
                 </Liste>
@@ -95,11 +100,21 @@ const GRAVITE = { mineur: 'attention', moyen: 'serieux', grave: 'critique' } as 
 
 export function AccueilSurveillant() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
+  const [refus, ouvrirRefus, fermerRefus] = useOuverture<{ absenceId: string; eleve: string }>();
   return (
     <>
-      <PageHeader titre="Accueil" sousTitre={`Vie scolaire · ${ecole?.nom}`} actions={<Bouton variante="primaire" icone={ShieldAlert}>Signaler un incident</Bouton>} />
+      <PageHeader
+        titre="Accueil"
+        sousTitre={`Vie scolaire · ${ecole?.nom}`}
+        actions={
+          <Bouton variante="primaire" icone={ShieldAlert} onClick={() => naviguer('/incidents?action=signaler')}>
+            Signaler un incident
+          </Bouton>
+        }
+      />
       <Charge cle={ecole?.id ?? ''} charger={() => api.accueilSurveillant(ecole!.id)}>
-        {(d: AccueilSurveillant) => (
+        {(d: AccueilSurveillant, recharger) => (
           <>
             <Grille colonnes={3}>
               <StatTile libelle="Absents aujourd’hui" icone={UserX} valeur={entier(d.absentsDuJour.length)} detail={`${d.absentsDuJour.filter((a) => !a.parentPrevenu).length} parents à prévenir`} />
@@ -117,7 +132,19 @@ export function AccueilSurveillant() {
                     {
                       cle: 'parent',
                       libelle: 'Parent',
-                      rendu: (l) => (l.parentPrevenu ? <Badge ton="bon">Prévenu</Badge> : <Bouton variante="fantome" icone={PhoneCall}>Prévenir</Bouton>),
+                      rendu: (l) => (l.parentPrevenu ? <Badge ton="bon">Prévenu</Badge> : (
+                          <Bouton
+                            variante="fantome"
+                            icone={PhoneCall}
+                            onClick={() => {
+                              actionsVieScolaire.prevenirParent(l.absenceId);
+                              notifier('SMS envoyé au parent.');
+                              recharger();
+                            }}
+                          >
+                            Prévenir
+                          </Bouton>
+                        )),
                     },
                   ]}
                 />
@@ -130,7 +157,7 @@ export function AccueilSurveillant() {
               <Card titre="Justificatifs à traiter">
                 <Liste>
                   {d.justificatifsATraiter.map((j) => (
-                    <li key={j.eleve}>
+                    <li key={j.absenceId}>
                       <div>
                         <strong>{j.eleve}</strong> <span className="muted">· {j.classe}</span>
                         <div className="small muted">
@@ -138,8 +165,19 @@ export function AccueilSurveillant() {
                         </div>
                       </div>
                       <div className="row-actions">
-                        <Bouton variante="fantome">Refuser</Bouton>
-                        <Bouton variante="primaire">Accepter</Bouton>
+                        <Bouton variante="fantome" onClick={() => ouvrirRefus({ absenceId: j.absenceId, eleve: j.eleve })}>
+                          Refuser
+                        </Bouton>
+                        <Bouton
+                          variante="primaire"
+                          onClick={() => {
+                            actionsVieScolaire.traiterJustificatif(j.absenceId, true);
+                            notifier('Justificatif accepté.');
+                            recharger();
+                          }}
+                        >
+                          Accepter
+                        </Bouton>
                       </div>
                     </li>
                   ))}
@@ -161,6 +199,21 @@ export function AccueilSurveillant() {
                 </Liste>
               </Card>
             </div>
+            {refus && (
+              <Confirmation
+                titre={`Refuser le justificatif de ${refus.eleve}`}
+                message="Le motif est envoyé au parent."
+                motif="obligatoire"
+                libelleAction="Refuser"
+                danger
+                fermer={fermerRefus}
+                confirmer={(motif) => {
+                  actionsVieScolaire.traiterJustificatif(refus.absenceId, false, motif);
+                  notifier('Justificatif refusé, parent prévenu.');
+                  recharger();
+                }}
+              />
+            )}
           </>
         )}
       </Charge>
@@ -170,6 +223,7 @@ export function AccueilSurveillant() {
 
 export function AccueilParent() {
   const { api } = useSession();
+  const naviguer = useNavigate();
   return (
     <>
       <PageHeader titre="Accueil" sousTitre="Mes enfants" />
@@ -211,9 +265,22 @@ export function AccueilParent() {
                   {e.prochaineEcheance && <p className="small muted">Prochaine échéance : {e.prochaineEcheance}</p>}
                   {!e.lectureSeule && (
                     <div className="row-actions">
-                      {e.soldeAPayer > 0 && <Bouton variante="primaire" icone={Wallet}>Payer</Bouton>}
-                      <Bouton icone={ClipboardList}>Notes</Bouton>
-                      <Bouton variante="fantome" icone={MessageSquare}>Messages</Bouton>
+                      {e.soldeAPayer > 0 && (
+                        <Bouton variante="primaire" icone={Wallet} onClick={() => naviguer(`/paiements?payer=${e.eleveId}`)}>
+                          Payer
+                        </Bouton>
+                      )}
+                      <Bouton icone={ClipboardList} onClick={() => naviguer(`/notes?enfant=${e.eleveId}`)}>
+                        Notes
+                      </Bouton>
+                      {e.eleveId && (
+                        <Bouton icone={UserRound} onClick={() => naviguer(`/enfants/${e.eleveId}`)}>
+                          Fiche
+                        </Bouton>
+                      )}
+                      <Bouton variante="fantome" icone={MessageSquare} onClick={() => naviguer('/messages')}>
+                        Messages
+                      </Bouton>
                     </div>
                   )}
                 </Card>

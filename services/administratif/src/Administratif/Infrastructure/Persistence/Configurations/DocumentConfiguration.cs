@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Administratif.Infrastructure.Persistence.Configurations;
 
-/// <summary>Document délivré : contenu figé en jsonb et son empreinte SHA-256 ; le PDF est dans le stockage objet verrouillé.</summary>
+/// <summary>Document délivré : contenu figé en JSON et son empreinte SHA-256 ; le PDF est dans le stockage objet verrouillé.</summary>
 internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
 {
     public void Configure(EntityTypeBuilder<Document> builder)
@@ -25,7 +25,7 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         builder.Property(d => d.MotifAnnulation).HasMaxLength(500);
         builder.ComplexProperty(d => d.Contenu, c =>
         {
-            c.Property(x => x.Champs).HasColumnName("contenu").HasColumnType("jsonb").HasConversion(
+            c.Property(x => x.Champs).HasColumnName("contenu").HasColumnType("nvarchar(max)").HasConversion(
                 new ValueConverter<IReadOnlyDictionary<string, string>, string>(
                     d => JsonSerializer.Serialize(d, (JsonSerializerOptions?)null),
                     v => JsonSerializer.Deserialize<SortedDictionary<string, string>>(v, (JsonSerializerOptions?)null)!.AsReadOnly()),

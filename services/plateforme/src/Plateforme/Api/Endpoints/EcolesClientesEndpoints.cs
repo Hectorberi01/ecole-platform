@@ -1,7 +1,9 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Plateforme.Application.Abonnements.Commands.ActiverAbonnement;
+using Plateforme.Application.Abonnements.Commands.CreerOffre;
 using Plateforme.Application.Abonnements.Commands.SuspendreAbonnement;
+using Plateforme.Application.Abonnements.Queries.ListerOffres;
 using Plateforme.Application.Echanges;
 using Plateforme.Application.EcolesClientes.Commands.CreerEcoleCliente;
 using Plateforme.Application.EcolesClientes.Commands.DemarrerEssai;
@@ -34,5 +36,14 @@ internal static class EcolesClientesEndpoints
         ecoles.MapPost("/{id:guid}/abonnement/suspension", (Guid id, MotifRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new SuspendreAbonnementCommand(id, body.Motif), ct).SansContenu())
             .Pour<SuspendreAbonnementCommand>();
+
+        var offres = api.SousDomaine("Offres").MapGroup("/offres");
+
+        offres.MapPost(string.Empty, (CreerOffreCommand body, ISender sender, CancellationToken ct) =>
+                sender.Send(body, ct).Cree(id => $"/api/plateforme/v1/offres/{id}"))
+            .Pour<CreerOffreCommand>();
+
+        offres.MapGet(string.Empty, (ISender sender, CancellationToken ct) => sender.Send(new ListerOffresQuery(), ct).Ok())
+            .Pour<ListerOffresQuery>();
     }
 }

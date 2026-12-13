@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<A
     public AdministratifDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<AdministratifDbContext>()
-            .UseNpgsql("Host=localhost;Database=administratif_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=administratif_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new AdministratifDbContext(options, new NoTenant());
     }

@@ -1,6 +1,7 @@
 import { AUJOURDHUI } from '../domain/format';
 import { generateur } from './alea';
 import { MOI_ENSEIGNANT, rh } from './rh';
+import { actionsEnvois } from './envois';
 import { scolarite } from './scolarite';
 import { creerStore, nouvelId } from './store';
 
@@ -30,6 +31,7 @@ export interface Seance {
   fin: string;
   salle: string;
   appel: 'a-faire' | 'fait';
+  annulation?: { motif: string; par: string; heure: string };
 }
 
 export type Presence = 'present' | 'absent' | 'retard';
@@ -64,7 +66,10 @@ export interface Sanction {
   incidentId?: string;
   proposePar: string;
   date: string;
-  statut: 'proposee' | 'validee' | 'rejetee';
+  /** validee = prononcée par la direction. */
+  statut: 'proposee' | 'validee' | 'rejetee' | 'executee' | 'annulee';
+  executeeLe?: string;
+  annulation?: { date: string; motif: string };
 }
 
 export interface EntreeCahier {
@@ -217,6 +222,8 @@ export const vieScolaire = creerStore({
     { id: 'sa1', eleveId: premiers[4].id, type: 'Exclusion temporaire', duree: '2 jours', motif: 'Bagarre dans la cour', incidentId: 'in1', proposePar: 'Surveillant général', date: '2026-12-10', statut: 'proposee' },
     { id: 'sa2', eleveId: premiers[12].id, type: 'Retenue', duree: '2 heures (samedi)', motif: 'Téléphone en classe', incidentId: 'in2', proposePar: 'Rodrigue Hounkpatin', date: '2026-12-09', statut: 'proposee' },
     { id: 'sa3', eleveId: premiers[27].id, type: 'Avertissement', motif: 'Insolence', incidentId: 'in4', proposePar: 'Afiavi Dossou', date: '2026-12-04', statut: 'validee' },
+    { id: 'sa4', eleveId: premiers[20].id, type: 'Retenue', duree: '1 heure (mercredi)', motif: 'Tenue non conforme répétée', incidentId: 'in3', proposePar: 'Pacôme Adjaho', date: '2026-12-08', statut: 'validee' },
+    { id: 'sa5', eleveId: premiers[33].id, type: 'Retenue', duree: '2 heures (samedi)', motif: 'Retards répétés', proposePar: 'Pacôme Adjaho', date: '2026-11-20', statut: 'executee', executeeLe: '2026-11-28' },
   ] as Sanction[],
   cahier: [] as EntreeCahier[],
 });
@@ -253,7 +260,25 @@ export const actionsVieScolaire = {
   genererSeances(lundi: string) {
     return vieScolaire.lire().cours.length + lundi.length * 0;
   },
+  /** Pas d'appel pour une séance annulée. Les parents des absents sont prévenus par SMS. */
   validerAppel(seanceId: string, presences: Record<string, { statut: Presence; minutes?: number }>, horsLigne: boolean) {
+    const se = vieScolaire.lire().seances.find((x) => x.id === seanceId);
+    if (!se || se.annulation || se.appel === 'fait') return false;
+    if (!horsLigne) {
+      const eleves = scolarite.lire().eleves;
+      actionsEnvois.journaliser(
+        Object.entries(presences)
+          .filter(([, p]) => p.statut !== 'present')
+          .flatMap(([eleveId, p]) => {
+            const e = eleves.find((x) => x.id === eleveId);
+            const t = e?.tuteurs.find((x) => x.urgence) ?? e?.tuteurs[0];
+            if (!e || !t) return [];
+            const objet = p.statut === 'absent' ? ('Absence' as const) : ('Retard' as const);
+            const texte = p.statut === 'absent' ? `${e.prenoms} est absent(e) en ${se.matiere} (${se.debut}). Justifiez l’absence dans l’application.` : `${e.prenoms} est arrivé(e) avec ${p.minutes ?? 0} min de retard en ${se.matiere}.`;
+            return [{ canal: 'sms' as const, objet, destinataire: t.nom, contact: t.telephone, texte }];
+          }),
+      );
+    }
     vieScolaire.modifier((s) => {
       const seance = s.seances.find((x) => x.id === seanceId)!;
       const nouvelles: Absence[] = Object.entries(presences)
@@ -266,7 +291,22 @@ export const actionsVieScolaire = {
         absences: [...nouvelles, ...s.absences],
       };
     });
-    return horsLigne;
+    return true;
+  },
+  /** Motif obligatoire ; impossible une fois l'appel fait. Les familles de la classe sont prévenues par SMS. */
+  annulerSeance(seanceId: string, motif: string, par: string, heure: string) {
+    const se = vieScolaire.lire().seances.find((x) => x.id === seanceId);
+    if (!se || se.annulation || se.appel === 'fait' || motif.trim().length < 5) return 0;
+    vieScolaire.modifier((s) => ({ ...s, seances: s.seances.map((x) => (x.id === seanceId ? { ...x, annulation: { motif: motif.trim(), par, heure } } : x)) }));
+    return actionsEnvois.journaliser(
+      scolarite
+        .lire()
+        .eleves.filter((e) => e.classeId === se.classeId)
+        .flatMap((e) => {
+          const t = e.tuteurs.find((x) => x.urgence) ?? e.tuteurs[0];
+          return t ? [{ canal: 'sms' as const, objet: 'Séance annulée' as const, destinataire: t.nom, contact: t.telephone, texte: `${se.matiere} de ${se.debut} à ${se.fin} est annulé(e) aujourd’hui : ${motif.trim()}` }] : [];
+        }),
+    );
   },
   traiterJustificatif(id: string, accepte: boolean, motif?: string) {
     vieScolaire.modifier((s) => ({ ...s, absences: s.absences.map((a) => (a.id === id ? { ...a, justification: accepte ? 'acceptee' : 'refusee', motif: accepte ? a.motif : motif } : a)) }));
@@ -283,7 +323,14 @@ export const actionsVieScolaire = {
     vieScolaire.modifier((s) => ({ ...s, sanctions: [{ ...x, id: nouvelId('sa'), statut: 'proposee' }, ...s.sanctions] }));
   },
   deciderSanction(id: string, statut: 'validee' | 'rejetee') {
-    vieScolaire.modifier((s) => ({ ...s, sanctions: s.sanctions.map((x) => (x.id === id ? { ...x, statut } : x)) }));
+    vieScolaire.modifier((s) => ({ ...s, sanctions: s.sanctions.map((x) => (x.id === id && x.statut === 'proposee' ? { ...x, statut } : x)) }));
+  },
+  /** Seule une sanction prononcée s'exécute ou s'annule. */
+  executerSanction(id: string) {
+    vieScolaire.modifier((s) => ({ ...s, sanctions: s.sanctions.map((x) => (x.id === id && x.statut === 'validee' ? { ...x, statut: 'executee', executeeLe: AUJOURDHUI } : x)) }));
+  },
+  annulerSanction(id: string, motif: string) {
+    vieScolaire.modifier((s) => ({ ...s, sanctions: s.sanctions.map((x) => (x.id === id && x.statut === 'validee' ? { ...x, statut: 'annulee', annulation: { date: AUJOURDHUI, motif } } : x)) }));
   },
   remplirCahier(e: Omit<EntreeCahier, 'id'>) {
     vieScolaire.modifier((s) => ({ ...s, cahier: [...s.cahier.filter((c) => c.seanceId !== e.seanceId), { ...e, id: nouvelId('ct') }] }));

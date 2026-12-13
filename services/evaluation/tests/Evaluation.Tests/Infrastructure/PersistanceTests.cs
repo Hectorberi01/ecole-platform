@@ -14,7 +14,7 @@ using EvaluationNotee = Evaluation.Domain.Notes.Evaluation;
 
 namespace Evaluation.Tests.Infrastructure;
 
-/// <summary>Notes et historique, bulletins, copies locales et lectures SQL sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Notes et historique, bulletins, copies locales et lectures SQL sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

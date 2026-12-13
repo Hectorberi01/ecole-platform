@@ -23,7 +23,7 @@ internal sealed class PlateformePublications(IIntegrationEventPublisher publicat
     IDomainEventHandler<Domaine.Support.AccesAssistanceRevoque>
 {
     public Task Handle(Domaine.EcolesClientes.EcoleProvisionnee e, CancellationToken cancellationToken) =>
-        Publier(e.EcoleId.Value, PlateformeEvenements.EcoleProvisionnee, e.EcoleId.Value, new V1.EcoleProvisionnee(e.EcoleId.Value, e.Nom, e.Ville, e.Pays, e.OccurredAt));
+        Publier(e.EcoleId.Value, PlateformeEvenements.EcoleProvisionnee, e.EcoleId.Value, new V1.EcoleProvisionnee(e.EcoleId.Value, e.Nom, e.Ville, e.Pays, e.OccurredAt, e.GroupeScolaire));
 
     public Task Handle(Domaine.EcolesClientes.EcoleSuspendue e, CancellationToken cancellationToken) =>
         Publier(e.EcoleId.Value, PlateformeEvenements.EcoleSuspendue, e.EcoleId.Value, new V1.EcoleSuspendue(e.EcoleId.Value, e.OccurredAt));

@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Scolarite.Infrastructure.Persistence;
 
 #nullable disable
@@ -19,102 +19,107 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "10.0.15")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("BuildingBlocks.Messaging.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("event_id");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("event_type");
 
                     b.Property<DateTime>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("processed_at");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("topic");
 
                     b.HasKey("EventId")
                         .HasName("pk_inbox");
 
-                    b.ToTable("inbox", (string)null);
+                    b.ToTable("inbox", null, t =>
+                        {
+                            t.HasTrigger("noter_ecole_active_inbox");
+                        });
 
-                    b.HasAnnotation("Ecole:SansTenant", true);
+                    b
+                        .HasAnnotation("Ecole:SansTenant", true)
+                        .HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("BuildingBlocks.Messaging.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<int>("Attempts")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("attempts");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("type");
 
                     b.Property<int>("EventVersion")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("event_version");
 
                     b.Property<string>("LastError")
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("last_error");
 
                     b.Property<string>("MessageKey")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("message_key");
 
                     b.Property<DateTime>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("occurred_at");
 
                     b.Property<string>("Payload")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("payload");
 
                     b.Property<DateTime?>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("processed_at");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("topic");
 
                     b.Property<string>("TraceParent")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("traceparent");
 
                     b.HasKey("Id")
@@ -124,35 +129,40 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_outbox_a_publier")
                         .HasFilter("processed_at IS NULL");
 
-                    b.ToTable("outbox", (string)null);
+                    b.ToTable("outbox", null, t =>
+                        {
+                            t.HasTrigger("noter_ecole_active_outbox");
+                        });
 
-                    b.HasAnnotation("Ecole:SansTenant", true);
+                    b
+                        .HasAnnotation("Ecole:SansTenant", true)
+                        .HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("BuildingBlocks.Persistence.Socle.CommandeHorsLigne", b =>
                 {
                     b.Property<Guid>("IdentifiantClient")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("identifiant_client");
 
                     b.Property<string>("Commande")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("commande");
 
                     b.Property<DateTimeOffset>("EnregistreeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("enregistree_le");
 
                     b.Property<string>("Reponse")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("reponse");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.HasKey("IdentifiantClient")
@@ -168,11 +178,11 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("EcoleId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("ecole_id");
 
                     b.Property<DateTimeOffset>("VueLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("vue_le");
 
                     b.HasKey("EcoleId")
@@ -186,37 +196,38 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Eleves.Eleve", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<DateTimeOffset>("CreeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("cree_le");
 
                     b.Property<Guid>("IdentiteEleveId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("identite_eleve_id");
 
                     b.Property<string>("Matricule")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasColumnType("nvarchar(20)")
                         .HasColumnName("matricule");
 
                     b.Property<string>("Photo")
                         .HasMaxLength(300)
-                        .HasColumnType("character varying(300)")
+                        .HasColumnType("nvarchar(300)")
                         .HasColumnName("photo");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "EtatCivil", "Scolarite.Domain.Eleves.Eleve.EtatCivil#EtatCivil", b1 =>
                         {
@@ -228,36 +239,36 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
 
                             b1.Property<string>("LieuNaissance")
                                 .HasMaxLength(100)
-                                .HasColumnType("character varying(100)")
+                                .HasColumnType("nvarchar(100)")
                                 .HasColumnName("lieu_naissance");
 
                             b1.Property<string>("Nom")
                                 .IsRequired()
                                 .HasMaxLength(100)
-                                .HasColumnType("character varying(100)")
+                                .HasColumnType("nvarchar(100)")
                                 .HasColumnName("nom");
 
                             b1.Property<string>("Prenoms")
                                 .IsRequired()
                                 .HasMaxLength(100)
-                                .HasColumnType("character varying(100)")
+                                .HasColumnType("nvarchar(100)")
                                 .HasColumnName("prenoms");
 
                             b1.Property<string>("Sexe")
                                 .IsRequired()
                                 .HasMaxLength(60)
-                                .HasColumnType("character varying(60)")
+                                .HasColumnType("nvarchar(60)")
                                 .HasColumnName("sexe");
                         });
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Reinscription", "Scolarite.Domain.Eleves.Eleve.Reinscription#PropositionReinscription", b1 =>
                         {
                             b1.Property<DateTimeOffset>("ProposeeLe")
-                                .HasColumnType("timestamp with time zone")
+                                .HasColumnType("datetimeoffset")
                                 .HasColumnName("reinscription_proposee_le");
 
                             b1.Property<bool>("Redouble")
-                                .HasColumnType("boolean")
+                                .HasColumnType("bit")
                                 .HasColumnName("reinscription_redouble");
                         });
 
@@ -280,53 +291,54 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Familles.Tuteur", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("nom");
 
                     b.Property<string>("Prenoms")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasColumnType("nvarchar(150)")
                         .HasColumnName("prenoms");
 
                     b.Property<string>("Telephone")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasColumnType("nvarchar(20)")
                         .HasColumnName("telephone");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<Guid?>("Utilisateur")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("utilisateur_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "ContactUrgence", "Scolarite.Domain.Familles.Tuteur.ContactUrgence#ContactUrgence", b1 =>
                         {
                             b1.Property<string>("Nom")
                                 .IsRequired()
                                 .HasMaxLength(150)
-                                .HasColumnType("character varying(150)")
+                                .HasColumnType("nvarchar(150)")
                                 .HasColumnName("contact_urgence_nom");
 
                             b1.Property<string>("Telephone")
                                 .IsRequired()
                                 .HasMaxLength(20)
-                                .HasColumnType("character varying(20)")
+                                .HasColumnType("nvarchar(20)")
                                 .HasColumnName("contact_urgence_telephone");
                         });
 
@@ -349,63 +361,64 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Inscriptions.Inscription", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("AnneeScolaireId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("annee_scolaire_id");
 
                     b.Property<DateTimeOffset?>("AnnuleeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("annulee_le");
 
                     b.Property<Guid>("ClasseId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("classe_id");
 
                     b.Property<DateTimeOffset>("DemandeeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("demandee_le");
 
                     b.Property<Guid>("EleveId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("eleve_id");
 
                     b.Property<string>("MotifAnnulation")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("motif_annulation");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<DateTimeOffset?>("TransfereeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("transferee_le");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("type");
 
                     b.Property<DateTimeOffset?>("ValideeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("validee_le");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_inscriptions");
@@ -427,71 +440,72 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Mobilite.DemandeTransfert", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid?>("ClasseAccueil")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("classe_accueil_id");
 
                     b.Property<DateTimeOffset>("DemandeeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("demandee_le");
 
                     b.Property<string>("Dossier")
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("dossier");
 
                     b.Property<Guid>("EcoleAccueil")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("ecole_accueil_id");
 
                     b.Property<Guid>("EcoleOrigine")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("ecole_origine_id");
 
                     b.Property<Guid?>("EleveAccueil")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("eleve_accueil_id");
 
                     b.Property<Guid>("EleveOrigine")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("eleve_origine_id");
 
                     b.Property<string>("EtatCivilTransmis")
-                        .HasColumnType("jsonb")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("etat_civil_transmis");
 
                     b.Property<Guid>("IdentiteEleve")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("identite_eleve_id");
 
                     b.Property<bool>("MemeGroupe")
-                        .HasColumnType("boolean")
+                        .HasColumnType("bit")
                         .HasColumnName("meme_groupe");
 
                     b.Property<string>("MotifAnnulation")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("motif_annulation");
 
                     b.Property<string>("MotifReport")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("motif_report");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_demandes_transfert");
@@ -505,32 +519,38 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.HasIndex("IdentiteEleve")
                         .HasDatabaseName("ix_demandes_transfert_identite_eleve");
 
-                    b.ToTable("demandes_transfert", "global");
+                    b.ToTable("demandes_transfert", "global", t =>
+                        {
+                            t.HasTrigger("journaliser_transfert");
+                        });
 
-                    b.HasAnnotation("Ecole:SansTenant", true);
+                    b
+                        .HasAnnotation("Ecole:SansTenant", true)
+                        .HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Scolarite.Domain.Mobilite.IdentiteEleve", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<DateTimeOffset>("CreeeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("creee_le");
 
                     b.Property<string>("Identifiant")
                         .IsRequired()
                         .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasColumnType("nvarchar(20)")
                         .HasColumnName("identifiant");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_identites_eleves");
@@ -547,11 +567,11 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Referentiel.AnneeScolaire", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<DateTimeOffset?>("ClotureeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("cloturee_le");
 
                     b.Property<DateOnly>("Debut")
@@ -563,24 +583,25 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                         .HasColumnName("fin");
 
                     b.Property<DateTimeOffset?>("OuverteLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("ouverte_le");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_annees_scolaires");
@@ -598,49 +619,50 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Domain.Referentiel.Classe", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("AnneeScolaireId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("annee_scolaire_id");
 
                     b.Property<int>("Capacite")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("capacite");
 
                     b.Property<string>("Niveau")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("niveau");
 
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("nom");
 
                     b.Property<string>("Serie")
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("serie");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_classes");
@@ -658,17 +680,17 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Infrastructure.Persistence.Annuaire.EcoleConnue", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid?>("Groupe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("groupe_id");
 
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasColumnType("nvarchar(150)")
                         .HasColumnName("nom");
 
                     b.HasKey("Id")
@@ -685,15 +707,15 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Scolarite.Infrastructure.Persistence.MatriculeSequence", b =>
                 {
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<int>("Annee")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("annee");
 
                     b.Property<int>("Dernier")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("dernier");
 
                     b.HasKey("TenantId", "Annee")
@@ -710,25 +732,25 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Scolarite.Domain.Eleves.LienTuteur", "Tuteurs", b1 =>
                         {
                             b1.Property<Guid>("EleveId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("eleve_id");
 
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tuteur_id");
 
                             b1.Property<bool>("EstContactPrincipal")
-                                .HasColumnType("boolean")
+                                .HasColumnType("bit")
                                 .HasColumnName("contact_principal");
 
                             b1.Property<string>("Lien")
                                 .IsRequired()
                                 .HasMaxLength(60)
-                                .HasColumnType("character varying(60)")
+                                .HasColumnType("nvarchar(60)")
                                 .HasColumnName("lien");
 
                             b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tenant_id");
 
                             b1.HasKey("EleveId", "Id")
@@ -750,31 +772,31 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Scolarite.Domain.Eleves.PieceDossier", "Pieces", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("id");
 
                             b1.Property<DateTimeOffset>("AjouteeLe")
-                                .HasColumnType("timestamp with time zone")
+                                .HasColumnType("datetimeoffset")
                                 .HasColumnName("ajoutee_le");
 
                             b1.Property<Guid>("EleveId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("eleve_id");
 
                             b1.Property<string>("Fichier")
                                 .IsRequired()
                                 .HasMaxLength(300)
-                                .HasColumnType("character varying(300)")
+                                .HasColumnType("nvarchar(300)")
                                 .HasColumnName("fichier");
 
                             b1.Property<string>("Libelle")
                                 .IsRequired()
                                 .HasMaxLength(100)
-                                .HasColumnType("character varying(100)")
+                                .HasColumnType("nvarchar(100)")
                                 .HasColumnName("libelle");
 
                             b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tenant_id");
 
                             b1.HasKey("Id")
@@ -803,7 +825,7 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Scolarite.Domain.Mobilite.EcoleFrequentee", "Ecoles", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("id");
 
                             b1.Property<DateOnly>("Arrivee")
@@ -815,15 +837,15 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                                 .HasColumnName("depart");
 
                             b1.Property<Guid>("Ecole")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("ecole_id");
 
                             b1.Property<Guid>("Eleve")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("eleve_id");
 
                             b1.Property<Guid>("IdentiteEleveId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("identite_eleve_id");
 
                             b1.HasKey("Id")
@@ -846,12 +868,12 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Scolarite.Domain.Mobilite.EmpreinteDedoublonnage", "Empreintes", b1 =>
                         {
                             b1.Property<Guid>("IdentiteEleveId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("identite_eleve_id");
 
                             b1.Property<string>("Valeur")
                                 .HasMaxLength(64)
-                                .HasColumnType("character varying(64)")
+                                .HasColumnType("nvarchar(64)")
                                 .HasColumnName("empreinte");
 
                             b1.HasKey("IdentiteEleveId", "Valeur")
@@ -877,11 +899,11 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Scolarite.Domain.Referentiel.Periode", "Periodes", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("id");
 
                             b1.Property<Guid>("AnneeScolaireId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("annee_scolaire_id");
 
                             b1.Property<DateOnly>("Debut")
@@ -893,17 +915,17 @@ namespace Scolarite.Infrastructure.Persistence.Migrations
                                 .HasColumnName("fin");
 
                             b1.Property<int>("Numero")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("numero");
 
                             b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tenant_id");
 
                             b1.Property<string>("Type")
                                 .IsRequired()
                                 .HasMaxLength(60)
-                                .HasColumnType("character varying(60)")
+                                .HasColumnType("nvarchar(60)")
                                 .HasColumnName("type");
 
                             b1.HasKey("Id")

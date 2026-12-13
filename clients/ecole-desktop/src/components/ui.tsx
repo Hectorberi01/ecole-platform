@@ -184,6 +184,7 @@ export function Bouton({
       className={`btn btn-${variante}`}
       disabled={desactive}
       title={titre}
+      aria-label={children === '' || children === undefined ? titre : undefined}
       onClick={(e) => {
         e.stopPropagation();
         onClick?.();

@@ -8,7 +8,7 @@ namespace Reporting.Infrastructure.Persistence.Projections;
 
 /// <summary>
 /// Projections en base, désignées par (école, clé). Lire une autre école que la courante (vue du fondateur)
-/// n'est permis que dans son groupe : app.tenant_ids ouvre alors la policy RLS groupe_fondateur.
+/// n'est permis que dans son groupe : SESSION_CONTEXT(N'tenant_ids') élargit alors la lecture de la RLS.
 /// </summary>
 internal sealed class ProjectionStore(ReportingDbContext db, ITenantContext tenant, IAnnuaireGroupes groupes) : IProjectionStore
 {
@@ -54,25 +54,10 @@ internal sealed class ProjectionStore(ReportingDbContext db, ITenantContext tena
             throw new InvalidOperationException($"L'école {ecole.Value} n'est pas du groupe de l'école courante.");
         }
 
-        var transactionPropre = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
-        try
-        {
-            await db.PremierAsync<string>(
-                "SELECT set_config('app.tenant_ids', @ecoles, true)", new { ecoles = string.Join(',', groupe.Select(e => e.Value)) }, cancellationToken);
-            var projections = await db.Set<T>().IgnoreQueryFilters().Where(p => p.TenantId == ecole.Value).AsNoTracking().ToListAsync(cancellationToken);
-            if (transactionPropre is not null)
-            {
-                await transactionPropre.CommitAsync(cancellationToken);
-            }
-
-            return projections;
-        }
-        finally
-        {
-            if (transactionPropre is not null)
-            {
-                await transactionPropre.DisposeAsync();
-            }
-        }
+        return await db.AvecContexteAsync<IReadOnlyList<T>>(
+            ReportingDbContext.CleEcolesDuGroupe,
+            string.Join(',', groupe.Select(e => e.Value)),
+            async () => await db.Set<T>().IgnoreQueryFilters().Where(p => p.TenantId == ecole.Value).AsNoTracking().ToListAsync(cancellationToken),
+            cancellationToken);
     }
 }

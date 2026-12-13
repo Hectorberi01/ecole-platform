@@ -10,7 +10,7 @@ using Microsoft.Extensions.Options;
 
 namespace BuildingBlocks.Messaging.Outbox;
 
-/// <summary>Relaie l'outbox vers Kafka. Plusieurs instances possibles grâce à FOR UPDATE SKIP LOCKED.</summary>
+/// <summary>Relaie l'outbox vers Kafka. Plusieurs instances possibles grâce à UPDLOCK, READPAST (lignes verrouillées sautées).</summary>
 internal sealed partial class OutboxRelay<TDbContext>(
     IServiceScopeFactory scopeFactory,
     IServiceProvider serviceProvider,
@@ -53,7 +53,7 @@ internal sealed partial class OutboxRelay<TDbContext>(
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         var batch = await db.Set<OutboxMessage>()
-            .FromSqlRaw("SELECT * FROM outbox WHERE processed_at IS NULL ORDER BY occurred_at LIMIT {0} FOR UPDATE SKIP LOCKED", options.Value.OutboxBatchSize)
+            .FromSqlRaw("SELECT TOP ({0}) * FROM outbox WITH (UPDLOCK, READPAST, ROWLOCK) WHERE processed_at IS NULL ORDER BY occurred_at", options.Value.OutboxBatchSize)
             .ToListAsync(cancellationToken);
 
         foreach (var message in batch)

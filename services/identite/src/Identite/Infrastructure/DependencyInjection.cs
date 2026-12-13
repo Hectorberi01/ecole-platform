@@ -2,7 +2,9 @@ using Identite.Infrastructure.Jobs;
 using BuildingBlocks.Adapters.Redis;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Persistence;
+using BuildingBlocks.Persistence.Socle;
 using Identite.Application.Abstractions;
+using Identite.Infrastructure.Amorcage;
 using Identite.Infrastructure.Adapters.Securite;
 using Identite.Infrastructure.Messaging;
 using Identite.Infrastructure.OpenIddict;
@@ -37,6 +39,9 @@ public static class DependencyInjection
         services.AddRedisEcole(configuration);
 
         services.AddTachesIdentite(configuration);
+
+        // Job de migration : premier administrateur plateforme (Identite:AdministrateurInitial).
+        services.AddScoped<IEtapeMigration, AmorcageAdministrateurPlateforme>();
         return services;
     }
 }

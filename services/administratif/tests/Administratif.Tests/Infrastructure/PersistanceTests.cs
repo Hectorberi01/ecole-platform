@@ -14,7 +14,7 @@ using Scolarite.Contracts.V1;
 
 namespace Administratif.Tests.Infrastructure;
 
-/// <summary>Documents figés, vérification publique, examens, archives et données d'élève sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Documents figés, vérification publique, examens, archives et données d'élève sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -90,9 +90,9 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         await using var scope = Scope(ecole);
         var relu = await scope.ServiceProvider.GetRequiredService<IArchiveRepository>().DeLEleveAsync(eleve, Ct);
         relu!.Elements.ShouldHaveSingleItem().Reference.ShouldBe(reference);
-        var doublon = await Should.ThrowAsync<Npgsql.PostgresException>(() => scope.ServiceProvider.GetRequiredService<AdministratifDbContext>().Database
+        var doublon = await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() => scope.ServiceProvider.GetRequiredService<AdministratifDbContext>().Database
             .ExecuteSqlAsync($"INSERT INTO elements_archive (id, nature, reference_id, libelle, date, dossier_archive_id, tenant_id) VALUES ({Guid.CreateVersion7()}, 'Bulletin', {reference}, 'Doublon', '2026-12-21', {dossier.Id.Value}, {ecole.Value})", Ct));
-        doublon.SqlState.ShouldBe("23505");
+        doublon.Number.ShouldBeOneOf(2601, 2627);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BuildingBlocks.IntegrationTests;
 
-/// <summary>Concurrence optimiste sur la colonne système xmin.</summary>
+/// <summary>Concurrence optimiste sur la colonne rowversion.</summary>
 public sealed class ConcurrenceTests(MessagingFixture fixture) : IClassFixture<MessagingFixture>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -30,27 +30,27 @@ public sealed class ConcurrenceTests(MessagingFixture fixture) : IClassFixture<M
     public async Task If_match_perime_est_refuse_des_le_chargement_et_la_bonne_version_donne_un_nouvel_etag()
     {
         var (tenant, id) = await CreerAsync();
-        uint xmin;
+        ulong version;
         await using (var lecture = fixture.ScopeFor(tenant))
         {
             var db = lecture.ServiceProvider.GetRequiredService<TestDbContext>();
-            xmin = await db.Cours.Where(c => c.Id == id).Select(c => EF.Property<uint>(c, ConcurrenceInterceptor.Colonne)).SingleAsync(Ct);
+            version = await db.Cours.Where(c => c.Id == id).Select(c => EF.Property<ulong>(c, ConcurrenceInterceptor.Colonne)).SingleAsync(Ct);
         }
 
         await using (var perime = fixture.ScopeFor(tenant))
         {
-            perime.ServiceProvider.GetRequiredService<VersionAttendue>().Exiger(id, xmin + 1000);
+            perime.ServiceProvider.GetRequiredService<VersionAttendue>().Exiger(id, version + 1000);
             await Should.ThrowAsync<ConflitDeVersionException>(() => Charger(perime, id));
         }
 
         await using var juste = fixture.ScopeFor(tenant);
-        var version = juste.ServiceProvider.GetRequiredService<VersionAttendue>();
-        version.Exiger(id, xmin);
+        var attendue = juste.ServiceProvider.GetRequiredService<VersionAttendue>();
+        attendue.Exiger(id, version);
         (await Charger(juste, id)).Renommer("Maths renommé");
         await juste.ServiceProvider.GetRequiredService<TestDbContext>().SaveChangesAsync(Ct);
 
-        version.Obtenue.ShouldNotBeNull();
-        version.Obtenue.ShouldNotBe(xmin);
+        attendue.Obtenue.ShouldNotBeNull();
+        attendue.Obtenue.ShouldNotBe(version);
     }
 
     private async Task<(Guid Tenant, Guid Id)> CreerAsync()

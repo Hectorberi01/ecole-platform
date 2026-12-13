@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { Bouton } from './ui';
 
 export function Champ({ libelle, aide, erreur, children, large }: { libelle: string; aide?: string; erreur?: string; children: ReactNode; large?: boolean }) {
   return (
@@ -74,5 +76,28 @@ export function Depot({ fichier, onChange, accepte, texte }: { fichier: string |
       {fichier ? <strong>{fichier}</strong> : <span>{texte}</span>}
       <span className="small muted">{fichier ? 'Cliquer pour remplacer' : 'Glisser-déposer ou cliquer pour choisir'}</span>
     </label>
+  );
+}
+
+/** Bouton qui ouvre le sélecteur de fichiers du système. */
+export function BoutonFichier({ accepte, onFichier, icone, variante, children }: { accepte?: string; onFichier: (f: File) => void; icone?: LucideIcon; variante?: 'primaire' | 'secondaire' | 'fantome'; children: ReactNode }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={ref}
+        type="file"
+        accept={accepte}
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onFichier(f);
+          e.target.value = '';
+        }}
+      />
+      <Bouton icone={icone} variante={variante} onClick={() => ref.current?.click()}>
+        {children}
+      </Bouton>
+    </>
   );
 }

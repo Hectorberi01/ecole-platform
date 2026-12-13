@@ -20,7 +20,7 @@ internal sealed class EcoleConfiguration : IEntityTypeConfiguration<Ecole>
         {
             p.Property(x => x.TypePeriode).HasColumnName("type_periode");
             p.Property(x => x.Bareme).HasColumnName("bareme");
-            p.Property(x => x.Devise).HasColumnName("devise").HasColumnType("character(3)");
+            p.Property(x => x.Devise).HasColumnName("devise").HasColumnType("nchar(3)");
             p.Property(x => x.Logo).HasColumnName("logo").HasMaxLength(500);
         });
     }

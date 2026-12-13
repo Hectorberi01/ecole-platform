@@ -1,6 +1,7 @@
 import type { Route } from '../registre';
 import { CaissePage, JournalPage, RecuPage } from './caisse';
 import { DepensesPage, EcheancierPage, FinancePage, ImpayesClassePage, ImpayesPage, RapprochementPage } from './comptabilite';
+import { BudgetsPage, FournisseursPage, GrandLivrePage, SaisirEcriturePage } from './comptes';
 import { GrillePage, GrillesPage } from './grilles';
 
 export const ROUTES_FINANCE: Route[] = [
@@ -15,6 +16,10 @@ export const ROUTES_FINANCE: Route[] = [
   { chemin: 'impayes/:classeId', element: <ImpayesClassePage retour="/impayes" baseEleve="/impayes/eleve" /> },
   { chemin: 'depenses', element: <DepensesPage /> },
   { chemin: 'rapprochement', element: <RapprochementPage /> },
+  { chemin: 'fournisseurs', element: <FournisseursPage /> },
+  { chemin: 'budgets', element: <BudgetsPage /> },
+  { chemin: 'grand-livre', element: <GrandLivrePage /> },
+  { chemin: 'grand-livre/nouvelle', element: <SaisirEcriturePage /> },
   { chemin: 'finance', element: <FinancePage /> },
   { chemin: 'finance/impayes/:classeId', element: <ImpayesClassePage retour="/finance" baseEleve="/eleves" /> },
   { chemin: 'finance/grilles/:id', element: <GrillePage retour="/finance" /> },

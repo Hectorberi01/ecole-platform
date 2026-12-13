@@ -8,48 +8,48 @@ namespace Finance.Infrastructure.Persistence;
 public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options, ITenantContext tenantContext)
     : EcoleDbContext(options, tenantContext)
 {
+    /// <summary>Clé de SESSION_CONTEXT : jeton d'un reçu vérifié sans école courante.</summary>
+    public const string CleVerificationRecu = "verification_recu";
+
+    /// <summary>Trigger qui n'autorise qu'une transition sur recus : l'annulation, une fois.</summary>
+    public const string TriggerRecus = "recus_annulation_seule";
+
+    private const string JetonVise = $"CAST(SESSION_CONTEXT(N'{CleVerificationRecu}') AS nvarchar(200))";
+
     public override IEnumerable<string> SqlApresMigration =>
     [
-        // Compteur des reçus : une série par poste de caisse et par année, incrémentée sous verrou de ligne.
+        // Compteur des reçus : une série par poste de caisse et par année, incrémentée sous verrou.
         """
-        CREATE TABLE IF NOT EXISTS series_recus (
-            tenant_id uuid NOT NULL,
-            poste character varying(20) NOT NULL,
-            annee integer NOT NULL,
-            dernier integer NOT NULL,
-            PRIMARY KEY (tenant_id, poste, annee))
+        IF OBJECT_ID(N'dbo.series_recus', N'U') IS NULL
+            CREATE TABLE dbo.series_recus (
+                tenant_id uniqueidentifier NOT NULL,
+                poste nvarchar(20) NOT NULL,
+                annee int NOT NULL,
+                dernier int NOT NULL,
+                CONSTRAINT pk_series_recus PRIMARY KEY (tenant_id, poste, annee))
         """,
         RowLevelSecurity.EnableSql("series_recus"),
 
-        // Reçus en ajout seul : seule l'annulation (une fois) reste permise.
-        MigrationBuilderExtensions.SqlAjoutSeul("recus"),
+        // Reçus en ajout seul : jamais supprimés, et seule l'annulation (une fois) les modifie.
+        MigrationBuilderExtensions.SqlSansSuppression("recus"),
         $$"""
-        DO $$ BEGIN
-            EXECUTE format('GRANT UPDATE (annule_le, motif_annulation) ON recus TO %I', replace(current_database(), '_db', '_app'));
-        EXCEPTION WHEN undefined_object THEN NULL;
-        END $$;
-        """,
-        $$"""
-        CREATE OR REPLACE FUNCTION recus_annulation_seule() RETURNS trigger AS $$
+        CREATE OR ALTER TRIGGER [dbo].[{{TriggerRecus}}] ON [dbo].[recus] AFTER UPDATE AS
         BEGIN
-            IF OLD.annule_le IS NOT NULL OR NEW.annule_le IS NULL
-               OR (NEW.id, NEW.paiement_id, NEW.numero, NEW.jeton_verification, NEW.emis_le, NEW.tenant_id)
-                  IS DISTINCT FROM (OLD.id, OLD.paiement_id, OLD.numero, OLD.jeton_verification, OLD.emis_le, OLD.tenant_id) THEN
-                RAISE EXCEPTION 'recus est en ajout seul : seule l''annulation est permise';
-            END IF;
-            RETURN NEW;
-        END $$ LANGUAGE plpgsql;
+            SET NOCOUNT ON;
+            IF UPDATE(id) OR EXISTS (
+                SELECT 1 FROM inserted i JOIN deleted d ON d.id = i.id
+                WHERE d.annule_le IS NOT NULL OR i.annule_le IS NULL
+                   OR EXISTS (SELECT i.paiement_id, i.numero, i.jeton_verification, i.emis_le, i.tenant_id
+                              EXCEPT SELECT d.paiement_id, d.numero, d.jeton_verification, d.emis_le, d.tenant_id))
+                THROW 50001, N'recus est en ajout seul : seule l''annulation est permise', 1;
+        END
         """,
-        "DROP TRIGGER IF EXISTS recus_annulation_seule ON recus",
-        "CREATE TRIGGER recus_annulation_seule BEFORE UPDATE ON recus FOR EACH ROW EXECUTE FUNCTION recus_annulation_seule()",
 
-        // Vérification publique d'un reçu par son jeton, sans école courante.
-        "DROP POLICY IF EXISTS verification_recu ON recus",
-        "CREATE POLICY verification_recu ON recus FOR SELECT USING (jeton_verification = NULLIF(current_setting('app.verification_recu', true), ''))",
-        "DROP POLICY IF EXISTS verification_recu ON paiements",
-        """
-        CREATE POLICY verification_recu ON paiements FOR SELECT USING (EXISTS (
-            SELECT 1 FROM recus r WHERE r.paiement_id = paiements.id AND r.jeton_verification = NULLIF(current_setting('app.verification_recu', true), '')))
-        """,
+        // Vérification publique d'un reçu par son jeton, sans école courante (le reçu et son paiement).
+        RowLevelSecurity.EnableAvecLectureSql("recus", [("jeton_verification", "nvarchar(200)")], $"@jeton_verification = {JetonVise}"),
+        RowLevelSecurity.EnableAvecLectureSql(
+            "paiements",
+            [("id", "uniqueidentifier")],
+            $"EXISTS (SELECT 1 FROM [dbo].[recus] r WHERE r.paiement_id = @id AND r.jeton_verification = {JetonVise})"),
     ];
 }

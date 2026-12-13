@@ -33,7 +33,7 @@ internal sealed class AttribuerRolePosteHandler(IUtilisateurRepository utilisate
     /// <summary>Rôles accordés par un poste : retirés au départ du personnel.</summary>
     internal static readonly IReadOnlySet<Role> RolesDePoste = new HashSet<Role>
     {
-        Role.Enseignant, Role.Directeur, Role.Censeur, Role.Secretaire, Role.Intendant, Role.Comptable, Role.Surveillant,
+        Role.Enseignant, Role.Directeur, Role.Censeur, Role.Secretaire, Role.Intendant, Role.Comptable, Role.Surveillant, Role.Caissier,
     };
 
     /// <summary>TypePoste de RH (Rh.Contracts) : Enseignant, Direction, Censorat, Secretariat, Intendance, Comptabilite, Surveillance...</summary>
@@ -45,6 +45,7 @@ internal sealed class AttribuerRolePosteHandler(IUtilisateurRepository utilisate
         "Secretariat" => Role.Secretaire,
         "Intendance" => Role.Intendant,
         "Comptabilite" => Role.Comptable,
+        "Caisse" => Role.Caissier,
         "Surveillance" => Role.Surveillant,
         _ => null,
     };

@@ -19,36 +19,17 @@ internal sealed class BulletinRepository(EvaluationDbContext db) : IBulletinRepo
         db.Set<Bulletin>().SingleOrDefaultAsync(b => b.Eleve == eleve && b.Periode == periode, cancellationToken);
 
     /// <summary>
-    /// Bulletins publiés d'une autre école : la policy RLS dossier_transfert ne rend visibles que ceux de cet élève
-    /// (variables locales à la transaction).
+    /// Bulletins publiés d'une autre école : la lecture élargie de la RLS (dossier de transfert) ne rend visibles que ceux de cet élève,
+    /// le temps de la lecture (SESSION_CONTEXT).
     /// </summary>
-    public async Task<IReadOnlyList<Bulletin>> PubliesDeAsync(EcoleId ecole, Guid eleve, CancellationToken cancellationToken)
-    {
-        var transactionPropre = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
-        try
-        {
-            await db.PremierAsync<string>(
-                "SELECT set_config('app.dossier_ecole', @ecole, true), set_config('app.dossier_eleve', @eleve, true)",
-                new { ecole = ecole.Value.ToString(), eleve = eleve.ToString() },
-                cancellationToken);
-            var bulletins = await db.Set<Bulletin>().IgnoreQueryFilters()
-                .Where(b => b.TenantId == ecole.Value && b.Eleve == eleve && b.Statut == StatutBulletin.Publie)
-                .Include(b => b.Lignes)
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
-            if (transactionPropre is not null)
-            {
-                await transactionPropre.CommitAsync(cancellationToken);
-            }
-
-            return bulletins;
-        }
-        finally
-        {
-            if (transactionPropre is not null)
-            {
-                await transactionPropre.DisposeAsync();
-            }
-        }
-    }
+    public Task<IReadOnlyList<Bulletin>> PubliesDeAsync(EcoleId ecole, Guid eleve, CancellationToken cancellationToken) =>
+        db.AvecContexteAsync(EvaluationDbContext.CleDossierEcole, ecole.Value, () =>
+            db.AvecContexteAsync<IReadOnlyList<Bulletin>>(EvaluationDbContext.CleDossierEleve, eleve, async () =>
+                await db.Set<Bulletin>().IgnoreQueryFilters()
+                    .Where(b => b.TenantId == ecole.Value && b.Eleve == eleve && b.Statut == StatutBulletin.Publie)
+                    .Include(b => b.Lignes)
+                    .AsNoTracking()
+                    .ToListAsync(cancellationToken),
+                cancellationToken),
+            cancellationToken);
 }

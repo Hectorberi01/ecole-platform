@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<S
     public ScolariteDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<ScolariteDbContext>()
-            .UseNpgsql("Host=localhost;Database=scolarite_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=scolarite_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new ScolariteDbContext(options, new NoTenant());
     }

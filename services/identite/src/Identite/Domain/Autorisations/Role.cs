@@ -1,6 +1,6 @@
 namespace Identite.Domain.Autorisations;
 
-/// <summary>Les onze profils du cahier des charges.</summary>
+/// <summary>Les profils du cahier des charges, plus le caissier (poste de caisse).</summary>
 public enum Role
 {
     Fondateur,
@@ -14,4 +14,5 @@ public enum Role
     Parent,
     Eleve,
     AdministrateurPlateforme,
+    Caissier,
 }

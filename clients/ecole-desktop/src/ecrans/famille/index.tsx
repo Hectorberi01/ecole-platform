@@ -1,22 +1,41 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Ban, CheckCircle2, FilePlus2, Loader2, Upload, Wallet } from 'lucide-react';
-import { Dialogue, useOuverture } from '../../components/dialogue';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
+import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { QrVerification } from '../../components/document';
-import { Champ, Choix, Depot, Nombre, Texte, Zone } from '../../components/formulaire';
-import { Etapes } from '../../components/navigation';
+import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
+import { Etapes, Frise } from '../../components/navigation';
 import { notifier } from '../../components/toast';
-import { Badge, Bouton, Card, Grille, Liste, PageHeader, StatTile, Tableau, type Ton } from '../../components/ui';
+import { Badge, Bouton, Card, Grille, Infos, Liste, PageHeader, StatTile, Tableau, Vide, type Ton } from '../../components/ui';
 import { dateCourte, entier, fcfa } from '../../domain/format';
 import { actionsAdministratif, administratif, TYPES_DOCUMENT, type TypeDocument } from '../../demo/administratif';
 import { actionsFinance, echeancier, finance, LIBELLE_MODE, soldeEleve, type ModePaiement, type Recu } from '../../demo/finance';
-import { classeDe, ENFANTS_DEMO, nomComplet, scolarite } from '../../demo/scolarite';
+import {
+  actionsScolarite,
+  ANNUAIRE_ECOLES,
+  classeDe,
+  ECOLES_DU_GROUPE,
+  ELEMENTS_NON_TRANSFERABLES,
+  ELEMENTS_TRANSFERABLES,
+  ENFANTS_DEMO,
+  ETAPES_TRANSFERT,
+  NIVEAUX,
+  nomComplet,
+  scolarite,
+  transfertEnCours,
+  type Transfert,
+} from '../../demo/scolarite';
 import { fraisParent, moyensDisponibles, paiements, type MoyenMobile } from '../../demo/paiements';
 import { useStore } from '../../demo/store';
 import { DEVOIRS_DEMO, vieScolaire, type Absence } from '../../demo/vieScolaire';
 import { useSession } from '../../session/SessionContext';
-import { NotesEleve } from '../evaluation';
+import { CorpsDocument } from '../administratif';
+import { DocumentBulletin, NotesEleve, SECONDAIRE } from '../evaluation';
+import { DetailBulletinExterne, TableauBulletinsExternes } from '../evaluation/bulletinsExternes';
+import { PhotoEleve } from '../scolarite/commun';
+import { bulletinPublie, classement, evaluation, moyenneGenerale, type BulletinExterne } from '../../demo/evaluation';
 import { TableauTranches } from '../finance/echeancier';
+import { statutTransfert } from '../scolarite/commun';
 
 /** Enfants visibles selon le rôle : les deux enfants pour le parent, l'élève lui-même sinon. */
 function useEnfants() {
@@ -35,7 +54,8 @@ function ChoixEnfant({ valeur, onChange }: { valeur: string; onChange: (id: stri
 // 107. Notes (parent, élève)
 export function NotesFamillePage() {
   const enfants = useEnfants();
-  const [id, setId] = useState(enfants[0].id);
+  const [params] = useSearchParams();
+  const [id, setId] = useState(enfants.find((x) => x.id === params.get('enfant'))?.id ?? enfants[0].id);
   const e = enfants.find((x) => x.id === id)!;
   return (
     <>
@@ -51,7 +71,8 @@ export function NotesFamillePage() {
 export function PaiementsPage() {
   const enfants = useEnfants();
   const fin = useStore(finance);
-  const [payer, ouvrirPayer, fermerPayer] = useOuverture<string>();
+  const [params] = useSearchParams();
+  const [payer, ouvrirPayer, fermerPayer] = useOuverture<string>(enfants.some((x) => x.id === params.get('payer')) ? params.get('payer') : null);
   const recus = fin.recus.filter((r) => ENFANTS_DEMO.includes(r.eleveId));
   return (
     <>
@@ -273,16 +294,21 @@ const JUSTIF: Record<Absence['justification'], { ton: Ton; libelle: string }> = 
   refusee: { ton: 'neutre', libelle: 'Refusée' },
 };
 
+/** Absences des enfants de la famille de démonstration, avec deux absences anciennes d'Ulrich. */
+function absencesFamille(toutes: Absence[], aine: string): Absence[] {
+  return [
+    ...toutes.filter((a) => ENFANTS_DEMO.includes(a.eleveId)),
+    { id: 'abs-demo-1', eleveId: aine, date: '2026-12-08', seance: '07:30 – 12:30', justification: 'non-justifiee', parentPrevenu: true },
+    { id: 'abs-demo-2', eleveId: aine, date: '2026-11-19', seance: 'Journée', justification: 'refusee', motif: 'Justificatif illisible', parentPrevenu: true },
+  ];
+}
+
 // 116-117. Absences de mon enfant
 export function AbsencesFamillePage() {
   const vs = useStore(vieScolaire);
   const enfants = useEnfants();
   const [justif, ouvrirJustif, fermerJustif] = useOuverture<Absence>();
-  const absences: Absence[] = [
-    ...vs.absences.filter((a) => ENFANTS_DEMO.includes(a.eleveId)),
-    { id: 'abs-demo-1', eleveId: enfants[0].id, date: '2026-12-08', seance: '07:30 – 12:30', justification: 'non-justifiee', parentPrevenu: true },
-    { id: 'abs-demo-2', eleveId: enfants[0].id, date: '2026-11-19', seance: 'Journée', justification: 'refusee', motif: 'Justificatif illisible', parentPrevenu: true },
-  ];
+  const absences = absencesFamille(vs.absences, enfants[0].id);
   const [envoyes, setEnvoyes] = useState<string[]>([]);
   return (
     <>
@@ -366,7 +392,10 @@ export function DocumentsFamillePage() {
   const adm = useStore(administratif);
   const enfants = useEnfants();
   const [demande, ouvrirDemande, fermerDemande] = useOuverture();
+  const [document, ouvrirDocument, fermerDocument] = useOuverture<string>();
+  const sco = useStore(scolarite);
   const demandes = adm.demandes.filter((d) => ENFANTS_DEMO.includes(d.eleveId));
+  const ouvert = adm.registre.find((d) => d.numero === document);
   const delivres = adm.registre.filter((d) => ENFANTS_DEMO.includes(d.eleveId) && d.statut === 'valide');
   return (
     <>
@@ -386,7 +415,21 @@ export function DocumentsFamillePage() {
             colonnes={[
               { cle: 't', libelle: 'Document', rendu: (d) => d.type },
               { cle: 'e', libelle: 'Enfant', rendu: (d) => enfants.find((x) => x.id === d.eleveId)?.prenoms },
-              { cle: 's', libelle: 'Statut', rendu: (d) => (d.statut === 'delivree' ? <Badge ton="bon">Délivré</Badge> : <Badge ton="attention">En cours</Badge>) },
+              {
+                cle: 's',
+                libelle: 'Statut',
+                rendu: (d) =>
+                  d.statut === 'delivree' ? (
+                    <Badge ton="bon">Délivré</Badge>
+                  ) : d.statut === 'refusee' ? (
+                    <span>
+                      <Badge ton="critique">Refusée</Badge>
+                      <div className="small muted">{d.motifRefus}</div>
+                    </span>
+                  ) : (
+                    <Badge ton="attention">En cours</Badge>
+                  ),
+              },
             ]}
           />
         </Card>
@@ -397,12 +440,26 @@ export function DocumentsFamillePage() {
             colonnes={[
               { cle: 'n', libelle: 'Numéro', rendu: (d) => <code>{d.numero}</code> },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
-              { cle: 'o', libelle: '', align: 'droite', rendu: () => <Link to="#">PDF</Link> },
+              {
+                cle: 'o',
+                libelle: '',
+                align: 'droite',
+                rendu: (d) => (
+                  <Bouton variante="fantome" onClick={() => ouvrirDocument(d.numero)}>
+                    Ouvrir
+                  </Bouton>
+                ),
+              },
             ]}
           />
         </Card>
       </div>
       {demande && <DemanderDocumentParent fermer={fermerDemande} />}
+      {ouvert && (
+        <Dialogue titre={`${ouvert.type} · ${ouvert.numero}`} fermer={fermerDocument} large actions={<Bouton icone={Printer} onClick={() => window.print()}>Imprimer</Bouton>}>
+          <CorpsDocument type={ouvert.type} e={sco.eleves.find((e) => e.id === ouvert.eleveId)!} numero={ouvert.numero} />
+        </Dialogue>
+      )}
     </>
   );
 }
@@ -446,3 +503,448 @@ function DemanderDocumentParent({ fermer }: { fermer: () => void }) {
 }
 
 export { useEnfants };
+
+// 53-55. Transfert (parent) : demande, consentement, suivi
+const CODE_DEMO = '123456';
+
+export function TransfertsFamillePage() {
+  const etat = useStore(scolarite);
+  const enfants = useEnfants();
+  const naviguer = useNavigate();
+  const [consentement, ouvrirConsentement, fermerConsentement] = useOuverture<Transfert>();
+  const [refus, ouvrirRefus, fermerRefus] = useOuverture<Transfert>();
+  const [annulation, ouvrirAnnulation, fermerAnnulation] = useOuverture<Transfert>();
+  const miens = etat.transferts.filter((t) => t.sens === 'sortant' && t.eleveId && ENFANTS_DEMO.includes(t.eleveId));
+  const prenom = (t: Transfert) => enfants.find((e) => e.id === t.eleveId)?.prenoms ?? t.eleveNom;
+  return (
+    <>
+      <PageHeader
+        titre="Transfert"
+        sousTitre="Changer d’école en gardant le dossier scolaire"
+        actions={
+          <Bouton variante="primaire" icone={ArrowRightLeft} onClick={() => naviguer('/transfert/nouveau')}>
+            Demander un transfert
+          </Bouton>
+        }
+      />
+      {miens.length === 0 ? (
+        <Card>
+          <Vide icone={ArrowRightLeft} titre="Aucun transfert" texte="Vos demandes de transfert et celles de l’école apparaîtront ici." />
+        </Card>
+      ) : (
+        <div className="stack">
+          {miens.map((t) => {
+            const s = statutTransfert(t);
+            const attenteConsentement = t.etape === 0 && !t.annule;
+            return (
+              <Card key={t.id} titre={`${prenom(t)} → ${t.ecoleAutre}`} sousTitre={`Classe souhaitée : ${t.classeSouhaitee} · ${t.demandePar === 'parent' ? 'demandé par vous' : 'demandé par l’école'} le ${dateCourte(t.date)}`} action={<Badge ton={s.ton}>{s.libelle}</Badge>}>
+                {attenteConsentement && (
+                  <div className="callout callout-attention">
+                    <p className="m0">L’école demande votre accord pour transférer {prenom(t)} vers {t.ecoleAutre}. Rien ne se passe sans votre consentement.</p>
+                    <div className="row-actions mt">
+                      <Bouton variante="fantome" onClick={() => ouvrirRefus(t)}>
+                        Je refuse
+                      </Bouton>
+                      <Bouton variante="primaire" icone={CheckCircle2} onClick={() => ouvrirConsentement(t)}>
+                        Examiner et consentir
+                      </Bouton>
+                    </div>
+                  </div>
+                )}
+                <Frise
+                  annule={!!t.annule}
+                  atteinte={t.etape}
+                  etapes={ETAPES_TRANSFERT.map((e, i) => ({
+                    libelle: e,
+                    date: i === 0 ? dateCourte(t.date) : undefined,
+                    note: i === 1 && t.memeGroupe ? 'Automatique (même groupe)' : i === 3 && t.differe ? 'Libération différée par l’école' : undefined,
+                  }))}
+                />
+                {t.differe && <p className="callout callout-attention">Libération différée par l’école : {t.differe}</p>}
+                {t.annule && <p className="callout callout-critique">Annulé : {t.annule}</p>}
+                {!t.annule && t.etape >= 1 && t.etape < 3 && (
+                  <div className="row-actions mt">
+                    <Bouton variante="fantome" icone={Ban} onClick={() => ouvrirAnnulation(t)}>
+                      Annuler le transfert
+                    </Bouton>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+      {consentement && <ConsentirTransfert t={consentement} prenom={prenom(consentement)} fermer={fermerConsentement} />}
+      {refus && (
+        <Confirmation
+          titre={`Refuser le transfert de ${prenom(refus)} ?`}
+          message={`${prenom(refus)} reste inscrit(e) dans son école actuelle. L’école est prévenue.`}
+          motif="facultatif"
+          libelleAction="Refuser le transfert"
+          danger
+          fermer={fermerRefus}
+          confirmer={(m) => {
+            actionsScolarite.refuserTransfert(refus.id, `Refusé par le parent${m ? ` : ${m}` : ''}`);
+            notifier('Transfert refusé.', 'info');
+          }}
+        />
+      )}
+      {annulation && (
+        <Confirmation
+          titre="Annuler le transfert ?"
+          message={`${prenom(annulation)} reste inscrit(e) dans son école actuelle. Possible tant que l’élève n’est pas libéré.`}
+          motif="obligatoire"
+          libelleAction="Annuler le transfert"
+          danger
+          fermer={fermerAnnulation}
+          confirmer={(m) => {
+            actionsScolarite.refuserTransfert(annulation.id, `Annulé par le parent : ${m}`);
+            notifier('Transfert annulé.', 'info');
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Consentement confirmé par un code SMS : il engage le parent et ne se reprend qu'en annulant le transfert. */
+function ConsentirTransfert({ t, prenom, fermer }: { t: Transfert; prenom: string; fermer: () => void }) {
+  const { ecole, compte } = useSession();
+  const [code, setCode] = useState('');
+  const [erreur, setErreur] = useState<string | null>(null);
+  return (
+    <Dialogue
+      titre={`Consentir au transfert de ${prenom}`}
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Plus tard</Bouton>
+          <Bouton
+            variante="primaire"
+            desactive={!/^\d{6}$/.test(code)}
+            onClick={() => {
+              if (code !== CODE_DEMO) return setErreur('Code incorrect. Vérifiez le SMS reçu.');
+              actionsScolarite.avancerTransfert(t.id, 1);
+              notifier(`Consentement enregistré. ${t.ecoleAutre} doit maintenant accepter ${prenom}.`);
+              fermer();
+            }}
+          >
+            Je consens
+          </Bouton>
+        </>
+      }
+    >
+      <Infos
+        lignes={[
+          ['Enfant', prenom],
+          ['École actuelle', ecole?.nom ?? '—'],
+          ['École d’accueil', t.ecoleAutre],
+          ['Classe souhaitée', t.classeSouhaitee],
+        ]}
+      />
+      <div className="grid grid-2 mt">
+        <div>
+          <h3 className="small-title">Suit votre enfant</h3>
+          <ul className="list">
+            {ELEMENTS_TRANSFERABLES.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 className="small-title">Reste à l’école actuelle</h3>
+          <ul className="list list-muted">
+            {ELEMENTS_NON_TRANSFERABLES.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      <p className="small muted">Les sommes dues à l’école actuelle restent dues : elle peut différer la libération tant qu’elles ne sont pas réglées.</p>
+      <Champ libelle={`Code reçu par SMS au ${compte?.telephone ?? 'numéro du compte'}`} aide={`Démonstration : ${CODE_DEMO}`} erreur={erreur ?? undefined}>
+        <Texte
+          valeur={code}
+          onChange={(v) => {
+            setCode(v.replace(/\D/g, '').slice(0, 6));
+            setErreur(null);
+          }}
+          placeholder="6 chiffres"
+        />
+      </Champ>
+    </Dialogue>
+  );
+}
+
+export function DemanderTransfertParentPage() {
+  const etat = useStore(scolarite);
+  const enfants = useEnfants();
+  const naviguer = useNavigate();
+  const enCours = (id: string) => etat.transferts.some((t) => t.eleveId === id && transfertEnCours(t));
+  const disponibles = enfants.filter((e) => !enCours(e.id));
+  const [eleveId, setEleveId] = useState(disponibles[0]?.id ?? '');
+  const [recherche, setRecherche] = useState('');
+  const [ecole, setEcole] = useState('');
+  const eleve = enfants.find((e) => e.id === eleveId);
+  const [classe, setClasse] = useState<string>(eleve ? (classeDe(etat, eleve.classeId)?.niveau ?? '') : '');
+  const suggestions = recherche.trim().length >= 2 ? ANNUAIRE_ECOLES.filter((e) => e.toLowerCase().includes(recherche.toLowerCase())) : [];
+  const memeGroupe = ECOLES_DU_GROUPE.includes(ecole);
+  return (
+    <>
+      <PageHeader titre="Demander un transfert" retour="/transfert" />
+      <Card>
+        {disponibles.length === 0 ? (
+          <Vide icone={ArrowRightLeft} titre="Un transfert est déjà en cours" texte="Annulez-le ou attendez sa fin pour en demander un autre." />
+        ) : (
+          <>
+            <Formulaire>
+              <Champ libelle="Enfant">
+                <Choix
+                  valeur={eleveId}
+                  onChange={(v) => {
+                    setEleveId(v);
+                    const e = enfants.find((x) => x.id === v);
+                    setClasse(e ? (classeDe(etat, e.classeId)?.niveau ?? '') : '');
+                  }}
+                  options={disponibles.map((e) => ({ valeur: e.id, libelle: `${e.prenoms} — ${classeDe(etat, e.classeId)?.nom}` }))}
+                />
+              </Champ>
+              <Champ libelle="Classe souhaitée">
+                <Choix valeur={classe} onChange={setClasse} options={NIVEAUX.map((n) => ({ valeur: n, libelle: n }))} />
+              </Champ>
+              <Champ libelle="École d’accueil" aide="Écoles qui utilisent la plateforme" large>
+                {ecole ? (
+                  <div className="readonly-field">
+                    {ecole}{' '}
+                    <button className="link" onClick={() => setEcole('')}>
+                      changer
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    <Texte valeur={recherche} onChange={setRecherche} placeholder="Nom de l’école" />
+                    <div className="suggestions">
+                      {suggestions.map((e) => (
+                        <button key={e} onClick={() => setEcole(e)}>
+                          {e}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </Champ>
+            </Formulaire>
+            <p className="callout callout-info">
+              En envoyant la demande, vous donnez votre consentement. {memeGroupe ? 'Même groupe scolaire : le dossier passe sans délai.' : 'L’école d’accueil doit ensuite accepter, puis l’école actuelle libérer l’élève.'}
+            </p>
+            <div className="wizard-actions">
+              <Bouton
+                variante="primaire"
+                desactive={!eleve || !ecole || !classe}
+                onClick={() => {
+                  actionsScolarite.demanderTransfert(eleveId, ecole, classe, memeGroupe, 'parent');
+                  notifier('Demande de transfert envoyée.');
+                  naviguer('/transfert');
+                }}
+              >
+                Envoyer la demande
+              </Bouton>
+            </div>
+          </>
+        )}
+      </Card>
+    </>
+  );
+}
+
+// 108. Bulletins de mon enfant (parent, élève)
+export function BulletinsFamillePage() {
+  const enfants = useEnfants();
+  const ev = useStore(evaluation);
+  const sco = useStore(scolarite);
+  const [params] = useSearchParams();
+  const [id, setId] = useState(enfants.find((x) => x.id === params.get('enfant'))?.id ?? enfants[0].id);
+  const [detail, ouvrirDetail, fermerDetail] = useOuverture<BulletinExterne>();
+  const e = enfants.find((x) => x.id === id)!;
+  const classe = classeDe(sco, e.classeId);
+  const secondaire = !!classe && SECONDAIRE.includes(classe.niveau);
+  const publie = secondaire && bulletinPublie(classe.id, ev);
+  const rang = publie ? classement(classe.id, ev).find((r) => r.eleve.id === e.id) : undefined;
+  return (
+    <>
+      <PageHeader titre={enfants.length > 1 ? 'Bulletins de mes enfants' : 'Mes bulletins'} sousTitre="Année 2026-2027 et écoles précédentes" actions={<ChoixEnfant valeur={id} onChange={setId} />} />
+      <div className="stack">
+        <Card titre={`Cette année${classe ? ` — ${classe.nom}` : ''}`}>
+          {!secondaire ? (
+            <p className="muted">Bulletins calculés pour le collège et le lycée dans cette démo.</p>
+          ) : publie && rang ? (
+            <ul className="list">
+              <li>
+                <span>
+                  <strong>1er trimestre</strong>{' '}
+                  <span className="muted">
+                    · moyenne {rang.moyenne === null ? '—' : rang.moyenne.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} / 20 · rang {rang.rang} / {classement(classe.id, ev).length}
+                  </span>
+                </span>
+                <Link to={`/bulletins/${e.id}`}>Voir le bulletin</Link>
+              </li>
+            </ul>
+          ) : (
+            <p className="muted">1er trimestre : le bulletin sera visible dès sa publication par l’école.</p>
+          )}
+        </Card>
+        <Card titre="Écoles précédentes" sousTitre="Bulletins reçus avec un transfert ou enregistrés par l’école">
+          <TableauBulletinsExternes lignes={ev.bulletinsExternes.filter((b) => b.eleveId === e.id)} ouvrir={ouvrirDetail} />
+        </Card>
+      </div>
+      {detail && <DetailBulletinExterne b={detail} fermer={fermerDetail} />}
+    </>
+  );
+}
+
+export function BulletinFamillePage() {
+  const { eleveId } = useParams();
+  const enfants = useEnfants();
+  const ev = useStore(evaluation);
+  const sco = useStore(scolarite);
+  const e = enfants.find((x) => x.id === eleveId);
+  const classe = e ? classeDe(sco, e.classeId) : undefined;
+  if (!e || !classe || !bulletinPublie(classe.id, ev)) return <Vide icone={SearchX} titre="Bulletin non disponible" texte="Ce bulletin n’est pas encore publié par l’école." />;
+  return (
+    <>
+      <PageHeader
+        titre={`Bulletin de ${e.prenoms}`}
+        sousTitre={`${classe.nom} · 1er trimestre`}
+        retour={`/bulletins?enfant=${e.id}`}
+        actions={
+          <Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>
+            Imprimer
+          </Bouton>
+        }
+      />
+      <DocumentBulletin classe={classe} eleve={e} />
+    </>
+  );
+}
+
+// 163. Mes enfants, et fiche de mon enfant
+export function EnfantsPage() {
+  const enfants = useEnfants();
+  const sco = useStore(scolarite);
+  const naviguer = useNavigate();
+  return (
+    <>
+      <PageHeader titre="Mes enfants" />
+      <div className="grid grid-2">
+        {enfants.map((e) => (
+          <Card key={e.id}>
+            <div className="cell-person">
+              <PhotoEleve eleve={e} />
+              <div>
+                <strong>{nomComplet(e)}</strong>
+                <div className="small muted">
+                  {classeDe(sco, e.classeId)?.nom ?? 'Sans classe'} · CS Les Lauriers Calavi
+                </div>
+              </div>
+            </div>
+            <div className="row-actions mt">
+              <Bouton variante="primaire" icone={UserRound} onClick={() => naviguer(`/enfants/${e.id}`)}>
+                Voir la fiche
+              </Bouton>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+
+
+export function FicheEnfantPage() {
+  const { id } = useParams();
+  const enfants = useEnfants();
+  const sco = useStore(scolarite);
+  const ev = useStore(evaluation);
+  const fin = useStore(finance);
+  const vs = useStore(vieScolaire);
+  const naviguer = useNavigate();
+  const e = enfants.find((x) => x.id === id);
+  if (!e) return <Vide icone={SearchX} titre="Enfant introuvable" texte="Cette fiche n’est pas rattachée à votre compte." />;
+  const classe = classeDe(sco, e.classeId);
+  const secondaire = !!classe && SECONDAIRE.includes(classe.niveau);
+  const moyenne = secondaire ? moyenneGenerale(e.id, classe.id, ev) : null;
+  const solde = soldeEleve(e.id, fin);
+  const nonJustifiees = absencesFamille(vs.absences, enfants[0].id).filter((a) => a.eleveId === e.id && a.justification === 'non-justifiee').length;
+  const transfert = sco.transferts.find((t) => t.eleveId === e.id && transfertEnCours(t));
+  return (
+    <>
+      <PageHeader titre={nomComplet(e)} sousTitre={`${classe?.nom ?? 'Sans classe'} · CS Les Lauriers Calavi`} retour="/enfants" />
+      <Grille colonnes={4}>
+        <StatTile libelle="Moyenne générale" valeur={moyenne === null ? '—' : moyenne.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} unite={moyenne === null ? undefined : '/ 20'} detail="1er trimestre, notes publiées" />
+        <StatTile
+          libelle="Absences non justifiées"
+          valeur={String(nonJustifiees)}
+          statut={nonJustifiees ? { ton: 'attention', texte: 'À justifier' } : { ton: 'bon', texte: 'Aucune' }}
+        />
+        <StatTile
+          libelle="Reste à payer"
+          valeur={entier(solde.reste)}
+          unite="FCFA"
+          statut={solde.retard > 0 ? { ton: 'critique', texte: `${fcfa(solde.retard)} en retard` } : { ton: 'bon', texte: 'À jour' }}
+        />
+        <StatTile libelle="Transfert" valeur={transfert ? 'En cours' : 'Aucun'} detail={transfert ? `vers ${transfert.ecoleAutre}` : undefined} />
+      </Grille>
+      <div className="grid grid-main mt">
+        <Card titre="Scolarité">
+          <div className="fiche-civil">
+            <PhotoEleve eleve={e} />
+            <Infos
+              lignes={[
+                ['Né(e) le', `${dateCourte(e.naissance)} à ${e.lieu}`],
+                ['Classe', classe?.nom ?? 'Sans classe'],
+                ['Matricule', <code key="m">{e.matricule}</code>],
+                ['Identifiant plateforme', <code key="i">{e.identifiant}</code>],
+                ['Écoles précédentes', e.parcours.filter((p) => p.annee !== '2026-2027').map((p) => `${p.ecole} (${p.annee})`).join(', ') || 'Aucune'],
+              ]}
+            />
+          </div>
+          <h3 className="small-title mt">Responsables</h3>
+          <ul className="list">
+            {e.tuteurs.map((t) => (
+              <li key={t.id}>
+                <span>
+                  <strong>{t.nom}</strong> <span className="muted">· {t.lien}</span>
+                </span>
+                <span className="small">
+                  {t.telephone} {t.urgence && <Badge ton="info">Contact d’urgence</Badge>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="small muted">Une information à corriger ? Le secrétariat met à jour le dossier.</p>
+        </Card>
+        <Card titre="Accès rapides">
+          <div className="stack">
+            <Bouton icone={ClipboardList} onClick={() => naviguer(`/notes?enfant=${e.id}`)}>
+              Notes
+            </Bouton>
+            <Bouton icone={ScrollText} onClick={() => naviguer(`/bulletins?enfant=${e.id}`)}>
+              Bulletins
+            </Bouton>
+            <Bouton icone={Wallet} onClick={() => naviguer(solde.reste > 0 ? `/paiements?payer=${e.id}` : '/paiements')}>
+              {solde.reste > 0 ? 'Payer' : 'Paiements'}
+            </Bouton>
+            <Bouton icone={CalendarX} onClick={() => naviguer('/absences')}>
+              Absences
+            </Bouton>
+            <Bouton icone={FileText} onClick={() => naviguer('/documents')}>
+              Documents
+            </Bouton>
+            <Bouton icone={ArrowRightLeft} onClick={() => naviguer('/transfert')}>
+              Transfert
+            </Bouton>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}

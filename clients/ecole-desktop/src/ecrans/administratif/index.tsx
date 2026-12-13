@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Archive, Ban, CreditCard, FilePlus2, Lock, Printer, SearchX, Stamp, Trophy, UserPlus } from 'lucide-react';
+import { Archive, Ban, CreditCard, RefreshCw, FilePlus2, Lock, Printer, SearchX, Stamp, Trophy, UserPlus } from 'lucide-react';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille, QrVerification } from '../../components/document';
 import { Champ, Choix, Formulaire, Texte, Zone } from '../../components/formulaire';
@@ -9,7 +9,7 @@ import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, PageHeader, Tableau, Vide, type Ton } from '../../components/ui';
 import { AUJOURDHUI, dateCourte } from '../../domain/format';
-import { actionsAdministratif, administratif, TYPES_DOCUMENT, type DemandeDocument, type SessionExamen, type TypeDocument } from '../../demo/administratif';
+import { actionsAdministratif, administratif, carteEleve, MOTIFS_REIMPRESSION, MOTIFS_REVOCATION, TYPES_DOCUMENT, type DemandeDocument, type SessionExamen, type TypeDocument } from '../../demo/administratif';
 import { classeDe, nomComplet, scolarite, type Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import type { Route } from '../registre';
@@ -62,7 +62,16 @@ export function DocumentsPage() {
               { cle: 'c', libelle: 'Classe', rendu: (d) => classeDe(sco, eleve(d.eleveId).classeId)?.nom },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
               { cle: 'p', libelle: 'Demandeur', rendu: (d) => d.demandeur },
-              { cle: 's', libelle: 'Statut', rendu: (d) => <Badge ton={STATUT_DEMANDE[d.statut].ton}>{STATUT_DEMANDE[d.statut].libelle}</Badge> },
+              {
+                cle: 's',
+                libelle: 'Statut',
+                rendu: (d) => (
+                  <span>
+                    <Badge ton={STATUT_DEMANDE[d.statut].ton}>{STATUT_DEMANDE[d.statut].libelle}</Badge>
+                    {d.motifRefus && <div className="small muted">{d.motifRefus}</div>}
+                  </span>
+                ),
+              },
             ]}
           />
         </Card>
@@ -173,7 +182,7 @@ function DemanderDocument({ fermer }: { fermer: () => void }) {
   );
 }
 
-function CorpsDocument({ type, e, numero }: { type: TypeDocument; e: Eleve; numero: string }) {
+export function CorpsDocument({ type, e, numero }: { type: TypeDocument; e: Eleve; numero: string }) {
   const sco = scolarite.lire();
   const classe = classeDe(sco, e.classeId)?.nom ?? '—';
   const texte: Record<TypeDocument, string> = {
@@ -208,6 +217,7 @@ export function DelivrerDocumentPage() {
   const { id } = useParams();
   const adm = useStore(administratif);
   const naviguer = useNavigate();
+  const [refus, ouvrirRefus, fermerRefus] = useOuverture();
   const d = adm.demandes.find((x) => x.id === id);
   if (!d) return <Vide icone={SearchX} titre="Demande introuvable" />;
   const prochain = `DOC-2026-${String(153 + adm.registre.length).padStart(6, '0')}`;
@@ -218,34 +228,74 @@ export function DelivrerDocumentPage() {
         sousTitre={`${nomComplet(eleve(d.eleveId))} · demandé par ${d.demandeur.toLowerCase()} le ${dateCourte(d.date)}${d.motif ? ` · ${d.motif}` : ''}`}
         retour="/documents"
         actions={
-          <Bouton
-            variante="primaire"
-            icone={Stamp}
-            desactive={d.statut !== 'demandee'}
-            onClick={() => {
-              const n = actionsAdministratif.delivrer(d.id);
-              notifier(`Document ${n} délivré, disponible dans l’application du parent.`);
-              naviguer('/documents');
-            }}
-          >
-            Délivrer
-          </Bouton>
+          <>
+            {d.statut === 'demandee' && (
+              <Bouton variante="danger" icone={Ban} onClick={() => ouvrirRefus(true)}>
+                Refuser
+              </Bouton>
+            )}
+            <Bouton
+              variante="primaire"
+              icone={Stamp}
+              desactive={d.statut !== 'demandee'}
+              onClick={() => {
+                const n = actionsAdministratif.delivrer(d.id);
+                notifier(`Document ${n} délivré, disponible dans l’application du parent.`);
+                naviguer('/documents');
+              }}
+            >
+              Délivrer
+            </Bouton>
+          </>
         }
       />
+      {d.statut === 'refusee' && <p className="callout callout-critique">Demande refusée : {d.motifRefus}</p>}
       <CorpsDocument type={d.type} e={eleve(d.eleveId)} numero={d.numero ?? prochain} />
+      {refus && (
+        <Confirmation
+          titre={`Refuser la demande de ${d.type.toLowerCase()} ?`}
+          message={d.demandeur === 'Secrétariat' ? 'La demande est close sans document.' : `Le motif est affiché au ${d.demandeur === 'Parent' ? 'parent' : 'élève'} dans l’application.`}
+          motif="obligatoire"
+          libelleAction="Refuser la demande"
+          danger
+          fermer={fermerRefus}
+          confirmer={(m) => {
+            actionsAdministratif.refuserDemande(d.id, m);
+            notifier('Demande refusée.', 'info');
+            naviguer('/documents');
+          }}
+        />
+      )}
     </>
   );
 }
 
 // 131-132. Cartes d'élève
 export function CartesPage() {
+  const [onglet, setOnglet] = useState<'classes' | 'eleves'>('classes');
+  return (
+    <>
+      <PageHeader titre="Cartes d’élève" sousTitre="Une carte par élève et par année · 2026-2027" />
+      <Onglets
+        actif={onglet}
+        onChange={setOnglet}
+        onglets={[
+          { valeur: 'classes', libelle: 'Émission par classe' },
+          { valeur: 'eleves', libelle: 'Cartes des élèves' },
+        ]}
+      />
+      {onglet === 'classes' ? <CartesParClasse /> : <CartesParEleve />}
+    </>
+  );
+}
+
+function CartesParClasse() {
   const adm = useStore(administratif);
   const sco = useStore(scolarite);
   const [choisis, setChoisis] = useState<Set<string>>(new Set());
   const [apercu, ouvrirApercu, fermerApercu] = useOuverture<string>();
   return (
     <>
-      <PageHeader titre="Cartes d’élève" sousTitre="Une carte par élève et par année · 2026-2027" />
       <Card>
         <TableauDonnees
           lignes={sco.classes}
@@ -285,21 +335,150 @@ export function CartesPage() {
           ]}
         />
       </Card>
-      {apercu && (
-        <Dialogue
-          titre="Aperçu de la carte d’élève"
-          fermer={fermerApercu}
-          large
-          actions={
-            <Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>
-              Imprimer
-            </Bouton>
-          }
-        >
-          <CarteEleve e={eleve(apercu)} />
-        </Dialogue>
+      {apercu && <ApercuCarte eleveId={apercu} fermer={fermerApercu} />}
+    </>
+  );
+}
+
+function ApercuCarte({ eleveId, fermer }: { eleveId: string; fermer: () => void }) {
+  return (
+    <Dialogue
+      titre="Aperçu de la carte d’élève"
+      fermer={fermer}
+      large
+      actions={
+        <Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>
+          Imprimer
+        </Bouton>
+      }
+    >
+      <CarteEleve e={eleve(eleveId)} />
+    </Dialogue>
+  );
+}
+
+// 180. Réimprimer ou révoquer la carte d'un élève
+function CartesParEleve() {
+  const adm = useStore(administratif);
+  const sco = useStore(scolarite);
+  const [apercu, ouvrirApercu, fermerApercu] = useOuverture<string>();
+  const [action, ouvrirAction, fermerAction] = useOuverture<{ eleveId: string; type: 'reimpression' | 'revocation' }>();
+  const lignes = sco.eleves.flatMap((e) => {
+    const c = carteEleve(e.id, adm);
+    return c ? [{ eleve: e, carte: c }] : [];
+  });
+  return (
+    <>
+      <Card>
+        <TableauDonnees
+          lignes={lignes}
+          cle={(l) => l.eleve.id}
+          recherche={(l) => `${nomComplet(l.eleve)} ${l.eleve.matricule} ${l.carte.numero}`}
+          filtres={[
+            { libelle: 'Statut', options: [{ valeur: 'active', libelle: 'Active' }, { valeur: 'revoquee', libelle: 'Révoquée' }, { valeur: 'remplacee', libelle: 'Réimprimée' }], garde: (l, v) => (v === 'remplacee' ? l.carte.version > 1 : l.carte.statut === v) },
+          ]}
+          parPage={12}
+          vide="Aucune carte : émettez d’abord les cartes des classes."
+          colonnes={[
+            { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+            { cle: 'c', libelle: 'Classe', rendu: (l) => classeDe(sco, l.eleve.classeId)?.nom },
+            { cle: 'n', libelle: 'N° de carte', rendu: (l) => <code>{l.carte.numero}</code> },
+            {
+              cle: 's',
+              libelle: 'Statut',
+              rendu: (l) => (l.carte.statut === 'revoquee' ? <Badge ton="critique">Révoquée</Badge> : <Badge ton="bon">{l.carte.version > 1 ? `Active (${l.carte.version}e impression)` : 'Active'}</Badge>),
+            },
+            { cle: 'h', libelle: 'Dernier événement', rendu: (l) => (l.carte.historique[0] ? `${l.carte.historique[0].motif}, le ${dateCourte(l.carte.historique[0].date)}` : <span className="muted">—</span>) },
+            {
+              cle: 'a',
+              libelle: '',
+              align: 'droite',
+              rendu: (l) => (
+                <span className="row-actions">
+                  {l.carte.statut === 'active' && (
+                    <Bouton variante="fantome" onClick={() => ouvrirApercu(l.eleve.id)}>
+                      Aperçu
+                    </Bouton>
+                  )}
+                  <Bouton variante="fantome" icone={RefreshCw} onClick={() => ouvrirAction({ eleveId: l.eleve.id, type: 'reimpression' })}>
+                    Réimprimer
+                  </Bouton>
+                  {l.carte.statut === 'active' && (
+                    <Bouton variante="fantome" icone={Ban} onClick={() => ouvrirAction({ eleveId: l.eleve.id, type: 'revocation' })}>
+                      Révoquer
+                    </Bouton>
+                  )}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </Card>
+      {apercu && <ApercuCarte eleveId={apercu} fermer={fermerApercu} />}
+      {action && (
+        <MotifCarte
+          eleveId={action.eleveId}
+          type={action.type}
+          fermer={fermerAction}
+          fait={() => {
+            if (action.type === 'reimpression') ouvrirApercu(action.eleveId);
+          }}
+        />
       )}
     </>
+  );
+}
+
+function MotifCarte({ eleveId, type, fermer, fait }: { eleveId: string; type: 'reimpression' | 'revocation'; fermer: () => void; fait: () => void }) {
+  const e = eleve(eleveId);
+  const c = carteEleve(eleveId)!;
+  const motifs = type === 'reimpression' ? MOTIFS_REIMPRESSION : MOTIFS_REVOCATION;
+  const [motif, setMotif] = useState(motifs[0]);
+  const reimpression = type === 'reimpression';
+  return (
+    <Dialogue
+      titre={`${reimpression ? 'Réimprimer' : 'Révoquer'} la carte de ${nomComplet(e)}`}
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Annuler</Bouton>
+          <Bouton
+            variante={reimpression ? 'primaire' : 'danger'}
+            onClick={() => {
+              if (reimpression) {
+                const numero = actionsAdministratif.reimprimerCarte(eleveId, motif);
+                if (numero) notifier(`Nouvelle carte ${numero} prête à imprimer.`);
+              } else if (actionsAdministratif.revoquerCarte(eleveId, motif)) notifier('Carte révoquée : elle ne passe plus à la vérification.');
+              fermer();
+              fait();
+            }}
+          >
+            {reimpression ? 'Réimprimer' : 'Révoquer'}
+          </Bouton>
+        </>
+      }
+    >
+      <Champ libelle="Motif">
+        <Choix valeur={motif} onChange={setMotif} options={motifs.map((m) => ({ valeur: m, libelle: m }))} />
+      </Champ>
+      <ul className="consequences">
+        {reimpression ? (
+          <>
+            <li>Une nouvelle carte ({c.version + 1}e impression) est créée avec un nouveau numéro.</li>
+            <li>
+              La carte <code>{c.numero}</code> ne passera plus à la vérification.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>
+              La carte <code>{c.numero}</code> sera signalée comme révoquée à la vérification.
+            </li>
+            <li>Une nouvelle carte pourra être réimprimée plus tard si besoin.</li>
+          </>
+        )}
+      </ul>
+    </Dialogue>
   );
 }
 
@@ -324,7 +503,7 @@ function CarteEleve({ e }: { e: Eleve }) {
         </div>
       </div>
       <div className="paper paper-carte card-verso">
-        <QrVerification valeur={`CARTE-2026-${e.matricule}`} taille={92} />
+        <QrVerification valeur={carteEleve(e.id)?.numero ?? `CARTE-2026-${e.matricule}`} taille={92} />
         <div className="small">
           Complexe scolaire Les Lauriers
           <br />

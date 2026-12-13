@@ -9,29 +9,26 @@ public sealed class PlateformeDbContext(DbContextOptions<PlateformeDbContext> op
     : EcoleDbContext(options, tenantContext)
 {
     /// <summary>Compteur annuel des numéros de facture SaaS (hors modèle : upsert SQL).</summary>
+    /// <summary>Trigger qui n'autorise qu'une transition sur acces_assistance : la révocation.</summary>
+    public const string TriggerAcces = "acces_assistance_revocation_seule";
+
     public override IEnumerable<string> SqlApresMigration =>
     [
-        "CREATE TABLE IF NOT EXISTS sequences_factures (annee integer PRIMARY KEY, valeur integer NOT NULL)",
+        "IF OBJECT_ID(N'dbo.sequences_factures', N'U') IS NULL CREATE TABLE dbo.sequences_factures (annee int NOT NULL CONSTRAINT pk_sequences_factures PRIMARY KEY, valeur int NOT NULL)",
 
-        // Journal des accès : après le REVOKE de l'ajout seul, seule la révocation reste permise.
+        // Journal des accès : jamais supprimé, et seule la révocation le modifie.
+        MigrationBuilderExtensions.SqlSansSuppression("acces_assistance"),
         $$"""
-        DO $$ BEGIN
-            EXECUTE format('GRANT UPDATE (statut) ON acces_assistance TO %I', replace(current_database(), '_db', '_app'));
-        EXCEPTION WHEN undefined_object THEN NULL;
-        END $$;
-        """,
-        $$"""
-        CREATE OR REPLACE FUNCTION acces_assistance_revocation_seule() RETURNS trigger AS $$
+        CREATE OR ALTER TRIGGER [dbo].[{{TriggerAcces}}] ON [dbo].[acces_assistance] AFTER UPDATE AS
         BEGIN
-            IF OLD.statut <> 'Accorde' OR NEW.statut <> 'Revoque'
-               OR (NEW.id, NEW.ecole_id, NEW.agent_id, NEW.ticket_id, NEW.motif, NEW.debut, NEW.fin)
-                  IS DISTINCT FROM (OLD.id, OLD.ecole_id, OLD.agent_id, OLD.ticket_id, OLD.motif, OLD.debut, OLD.fin) THEN
-                RAISE EXCEPTION 'acces_assistance est en ajout seul : seule la révocation est permise';
-            END IF;
-            RETURN NEW;
-        END $$ LANGUAGE plpgsql;
+            SET NOCOUNT ON;
+            IF UPDATE(id) OR EXISTS (
+                SELECT 1 FROM inserted i JOIN deleted d ON d.id = i.id
+                WHERE d.statut <> N'Accorde' OR i.statut <> N'Revoque'
+                   OR EXISTS (SELECT i.ecole_id, i.agent_id, i.ticket_id, i.motif, i.debut, i.fin
+                              EXCEPT SELECT d.ecole_id, d.agent_id, d.ticket_id, d.motif, d.debut, d.fin))
+                THROW 50002, N'acces_assistance est en ajout seul : seule la révocation est permise', 1;
+        END
         """,
-        "DROP TRIGGER IF EXISTS acces_assistance_revocation_seule ON acces_assistance",
-        "CREATE TRIGGER acces_assistance_revocation_seule BEFORE UPDATE ON acces_assistance FOR EACH ROW EXECUTE FUNCTION acces_assistance_revocation_seule()",
     ];
 }

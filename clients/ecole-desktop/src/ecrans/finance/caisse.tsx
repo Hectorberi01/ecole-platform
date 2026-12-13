@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Ban, Banknote, Download, Loader2, Lock, LockOpen, Printer, Search, Send, SearchX, Smartphone } from 'lucide-react';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille, QrVerification } from '../../components/document';
@@ -62,7 +62,8 @@ export function CaissePage() {
   const operateur = disponibles.includes(choixOperateur) ? choixOperateur : disponibles[0];
   const [numero, setNumero] = useState('+229 01 ');
   const [mm, ouvrirMM, fermerMM] = useOuverture();
-  const [cloture, ouvrirCloture, fermerCloture] = useOuverture();
+  const [params] = useSearchParams();
+  const [cloture, ouvrirCloture, fermerCloture] = useOuverture(params.get('action') === 'cloturer' && fin.caisse.ouverte ? true : null);
 
   const resultats = useMemo(() => {
     const t = recherche.trim().toLowerCase();

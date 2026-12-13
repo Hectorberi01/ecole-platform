@@ -36,6 +36,15 @@ builder.Services.AddRateLimiter(limiter =>
         _ => new FixedWindowRateLimiterOptions { PermitLimit = gateway.RateLimit.PublicPermitLimit, Window = gateway.RateLimit.Window, QueueLimit = 0 }));
 });
 
+if (gateway.OriginesAutorisees.Count > 0)
+{
+    builder.Services.AddCors(cors => cors.AddDefaultPolicy(p => p
+        .WithOrigins([.. gateway.OriginesAutorisees])
+        .WithHeaders("Authorization", "Content-Type", "Accept", "Idempotency-Key", "If-Match")
+        .WithMethods("GET", "POST", "PUT", "DELETE")
+        .WithExposedHeaders("X-Total-Count", "ETag", "Retry-After")));
+}
+
 var (routes, clusters) = ProxyConfiguration.Build(gateway);
 builder.Services.AddReverseProxy()
     .LoadFromMemory(routes, clusters)
@@ -45,6 +54,11 @@ builder.Services.AddReverseProxy()
 var app = builder.Build();
 
 app.UseExceptionHandler();
+if (gateway.OriginesAutorisees.Count > 0)
+{
+    app.UseCors();
+}
+
 app.UseAuthentication();
 app.UseMiddleware<GatewayTenantMiddleware>();
 app.UseRateLimiter();

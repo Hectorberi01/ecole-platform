@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Rh.Infrastructure.Persistence;
 
 #nullable disable
@@ -19,102 +19,107 @@ namespace Rh.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder
                 .HasAnnotation("ProductVersion", "10.0.15")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
             modelBuilder.Entity("BuildingBlocks.Messaging.Inbox.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("event_id");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("event_type");
 
                     b.Property<DateTime>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("processed_at");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("topic");
 
                     b.HasKey("EventId")
                         .HasName("pk_inbox");
 
-                    b.ToTable("inbox", (string)null);
+                    b.ToTable("inbox", null, t =>
+                        {
+                            t.HasTrigger("noter_ecole_active_inbox");
+                        });
 
-                    b.HasAnnotation("Ecole:SansTenant", true);
+                    b
+                        .HasAnnotation("Ecole:SansTenant", true)
+                        .HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("BuildingBlocks.Messaging.Outbox.OutboxMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<int>("Attempts")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("attempts");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("type");
 
                     b.Property<int>("EventVersion")
-                        .HasColumnType("integer")
+                        .HasColumnType("int")
                         .HasColumnName("event_version");
 
                     b.Property<string>("LastError")
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("last_error");
 
                     b.Property<string>("MessageKey")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("message_key");
 
                     b.Property<DateTime>("OccurredAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("occurred_at");
 
                     b.Property<string>("Payload")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("payload");
 
                     b.Property<DateTime?>("ProcessedAt")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetime2")
                         .HasColumnName("processed_at");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Topic")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("topic");
 
                     b.Property<string>("TraceParent")
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("traceparent");
 
                     b.HasKey("Id")
@@ -124,35 +129,40 @@ namespace Rh.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_outbox_a_publier")
                         .HasFilter("processed_at IS NULL");
 
-                    b.ToTable("outbox", (string)null);
+                    b.ToTable("outbox", null, t =>
+                        {
+                            t.HasTrigger("noter_ecole_active_outbox");
+                        });
 
-                    b.HasAnnotation("Ecole:SansTenant", true);
+                    b
+                        .HasAnnotation("Ecole:SansTenant", true)
+                        .HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("BuildingBlocks.Persistence.Socle.CommandeHorsLigne", b =>
                 {
                     b.Property<Guid>("IdentifiantClient")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("identifiant_client");
 
                     b.Property<string>("Commande")
                         .IsRequired()
                         .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
+                        .HasColumnType("nvarchar(200)")
                         .HasColumnName("commande");
 
                     b.Property<DateTimeOffset>("EnregistreeLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("enregistree_le");
 
                     b.Property<string>("Reponse")
                         .IsRequired()
-                        .HasColumnType("jsonb")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("reponse");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.HasKey("IdentifiantClient")
@@ -168,11 +178,11 @@ namespace Rh.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("EcoleId")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("ecole_id");
 
                     b.Property<DateTimeOffset>("VueLe")
-                        .HasColumnType("timestamp with time zone")
+                        .HasColumnType("datetimeoffset")
                         .HasColumnName("vue_le");
 
                     b.HasKey("EcoleId")
@@ -186,40 +196,41 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Affectations.Affectation", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("AnneeScolaire")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("annee_scolaire_id");
 
                     b.Property<Guid>("Classe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("classe_id");
 
                     b.Property<Guid>("Enseignant")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("enseignant_id");
 
                     b.Property<bool>("EstRetiree")
-                        .HasColumnType("boolean")
+                        .HasColumnType("bit")
                         .HasColumnName("est_retiree");
 
                     b.Property<string>("Matiere")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("matiere");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_affectations");
@@ -239,42 +250,43 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Contrats.Contrat", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("Employe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("employe_id");
 
                     b.Property<string>("Salaire")
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("salaire");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<string>("Taux")
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("taux_horaire");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("type");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Periode", "Rh.Domain.Contrats.Contrat.Periode#PeriodeContrat", b1 =>
                         {
@@ -306,20 +318,20 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Paie.Avance", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("BulletinDePaieId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("bulletin_de_paie_id");
 
                     b.Property<string>("Montant")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("montant");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<DateOnly>("Versee")
@@ -341,24 +353,24 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Paie.BulletinDePaie", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("Employe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("employe_id");
 
                     b.Property<Guid>("PeriodeDePaieId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("periode_de_paie_id");
 
                     b.Property<string>("SalaireBase")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("salaire_base");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.HasKey("Id")
@@ -379,40 +391,41 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Paie.PeriodeDePaie", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<decimal>("Plafond")
                         .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)")
+                        .HasColumnType("decimal(5,2)")
                         .HasColumnName("plafond_avance");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Mois", "Rh.Domain.Paie.PeriodeDePaie.Mois#MoisPaie", b1 =>
                         {
                             b1.IsRequired();
 
                             b1.Property<int>("Annee")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("annee");
 
                             b1.Property<int>("Mois")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("mois");
                         });
 
@@ -428,26 +441,26 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Paie.Prime", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("BulletinDePaieId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("bulletin_de_paie_id");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasColumnType("nvarchar(150)")
                         .HasColumnName("libelle");
 
                     b.Property<string>("Montant")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("montant");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.HasKey("Id")
@@ -465,26 +478,26 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Paie.Retenue", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("BulletinDePaieId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("bulletin_de_paie_id");
 
                     b.Property<string>("Libelle")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasColumnType("nvarchar(150)")
                         .HasColumnName("libelle");
 
                     b.Property<string>("Montant")
                         .IsRequired()
-                        .HasColumnType("text")
+                        .HasColumnType("nvarchar(max)")
                         .HasColumnName("montant");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.HasKey("Id")
@@ -502,7 +515,7 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Personnel.Employe", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<DateOnly>("DateEmbauche")
@@ -516,34 +529,35 @@ namespace Rh.Infrastructure.Persistence.Migrations
                     b.Property<string>("Nom")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("character varying(100)")
+                        .HasColumnType("nvarchar(100)")
                         .HasColumnName("nom");
 
                     b.Property<string>("Prenoms")
                         .IsRequired()
                         .HasMaxLength(150)
-                        .HasColumnType("character varying(150)")
+                        .HasColumnType("nvarchar(150)")
                         .HasColumnName("prenoms");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<Guid?>("Utilisateur")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("utilisateur_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_employes");
@@ -562,7 +576,7 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Temps.Conge", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<DateOnly>("Debut")
@@ -570,7 +584,7 @@ namespace Rh.Infrastructure.Persistence.Migrations
                         .HasColumnName("debut");
 
                     b.Property<Guid>("Employe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("employe_id");
 
                     b.Property<DateOnly>("Fin")
@@ -580,24 +594,25 @@ namespace Rh.Infrastructure.Persistence.Migrations
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("type");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.HasKey("Id")
                         .HasName("pk_conges");
@@ -614,44 +629,45 @@ namespace Rh.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Rh.Domain.Temps.FeuilleDHeures", b =>
                 {
                     b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
                     b.Property<Guid>("Employe")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("employe_id");
 
                     b.Property<string>("MotifRejet")
                         .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
+                        .HasColumnType("nvarchar(500)")
                         .HasColumnName("motif_rejet");
 
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)
-                        .HasColumnType("character varying(60)")
+                        .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
 
                     b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid")
+                        .HasColumnType("uniqueidentifier")
                         .HasColumnName("tenant_id");
 
-                    b.Property<uint>("xmin")
+                    b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
+                        .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Mois", "Rh.Domain.Temps.FeuilleDHeures.Mois#MoisPaie", b1 =>
                         {
                             b1.IsRequired();
 
                             b1.Property<int>("Annee")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("annee");
 
                             b1.Property<int>("Mois")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("mois");
                         });
 
@@ -709,7 +725,7 @@ namespace Rh.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Rh.Domain.Personnel.Poste", "Postes", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("id");
 
                             b1.Property<DateOnly>("Debut")
@@ -717,7 +733,7 @@ namespace Rh.Infrastructure.Persistence.Migrations
                                 .HasColumnName("debut");
 
                             b1.Property<Guid>("EmployeId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("employe_id");
 
                             b1.Property<DateOnly?>("Fin")
@@ -725,13 +741,13 @@ namespace Rh.Infrastructure.Persistence.Migrations
                                 .HasColumnName("fin");
 
                             b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tenant_id");
 
                             b1.Property<string>("Type")
                                 .IsRequired()
                                 .HasMaxLength(60)
-                                .HasColumnType("character varying(60)")
+                                .HasColumnType("nvarchar(60)")
                                 .HasColumnName("type");
 
                             b1.HasKey("Id")
@@ -758,11 +774,11 @@ namespace Rh.Infrastructure.Persistence.Migrations
                     b.OwnsMany("Rh.Domain.Temps.LigneHeures", "Lignes", b1 =>
                         {
                             b1.Property<Guid>("Id")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("id");
 
                             b1.Property<Guid>("Classe")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("classe_id");
 
                             b1.Property<DateOnly>("Date")
@@ -770,19 +786,19 @@ namespace Rh.Infrastructure.Persistence.Migrations
                                 .HasColumnName("date");
 
                             b1.Property<int>("Duree")
-                                .HasColumnType("integer")
+                                .HasColumnType("int")
                                 .HasColumnName("minutes");
 
                             b1.Property<Guid>("FeuilleDHeuresId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("feuille_d_heures_id");
 
                             b1.Property<Guid>("Seance")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("seance_id");
 
                             b1.Property<Guid>("TenantId")
-                                .HasColumnType("uuid")
+                                .HasColumnType("uniqueidentifier")
                                 .HasColumnName("tenant_id");
 
                             b1.HasKey("Id")

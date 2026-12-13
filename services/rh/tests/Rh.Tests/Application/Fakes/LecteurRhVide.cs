@@ -4,7 +4,7 @@ using Rh.Application.Temps.Queries.MesHeures;
 
 namespace Rh.Tests.Application.Fakes;
 
-/// <summary>Lectures SQL testées sur PostgreSQL (Infrastructure) ; ici, rien à lire.</summary>
+/// <summary>Lectures SQL testées sur SQL Server (Infrastructure) ; ici, rien à lire.</summary>
 public sealed class LecteurRhVide : ILecteurRh
 {
     public Task<IReadOnlyList<EmployeDto>> PersonnelAsync(bool actifsSeulement, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<EmployeDto>>([]);

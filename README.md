@@ -19,7 +19,7 @@ SaaS de gestion d'écoles privées (Bénin / UEMOA), en microservices .NET 10, a
 | `tests/Ecole.EndToEnd.Tests` | Parcours témoin Scolarite -> Kafka -> Finance (Testcontainers) |
 | `templates/ecole-service` | Modèle `dotnet new ecole-service` |
 | `clients/` | Workspace Flutter : `ecole_app` + `packages/core` + `packages/features` (voir `clients/README.md`) |
-| `deploy/` | docker-compose de dev, scripts PostgreSQL (bases, rôle applicatif, RLS), chart Helm générique, données de démo |
+| `deploy/` | docker-compose de dev, scripts SQL Server (une base et deux utilisateurs par service), chart Helm générique, données de démo |
 | `docs/adr/` | Décisions d'architecture |
 | `docs/domain`, `docs/application`, `docs/api`, `docs/infrastructure` | Une note par couche (conventions, écarts au cahier, points ouverts) |
 
@@ -27,7 +27,7 @@ SaaS de gestion d'écoles privées (Bénin / UEMOA), en microservices .NET 10, a
 
 ```bash
 dotnet build EcolePlatform.sln          # 0 avertissement : TreatWarningsAsErrors
-dotnet test EcolePlatform.sln           # Docker requis (PostgreSQL et Kafka via Testcontainers)
+dotnet test EcolePlatform.sln           # Docker requis (SQL Server et Kafka via Testcontainers ; `-m:1` limite le nombre de conteneurs SQL Server simultanés)
 dotnet test services/finance/Finance.slnf   # un seul service
 ```
 
@@ -37,7 +37,7 @@ Chaque service compte trois projets :
 services/finance/
 ├── src/Finance/            # UN projet de code : Domain/, Application/, Infrastructure/, Api/ (namespaces = dossiers)
 ├── src/Contracts/          # Finance.Contracts : événements publiés, sans dépendance
-└── tests/Finance.Tests/    # UN projet de tests : Domain/, Application/, Api/ (PostgreSQL Testcontainers), Architecture/
+└── tests/Finance.Tests/    # UN projet de tests : Domain/, Application/, Api/ (SQL Server Testcontainers), Architecture/
 ```
 
 Les règles de couches sont vérifiées par namespace (NetArchTest, `tests/*/Architecture`) : Domain -> rien (sauf BuildingBlocks.Domain), Application -> Domain et ports de BuildingBlocks.Application (jamais Persistence, Messaging, Tenancy, Web ni Adapters), Infrastructure -> pas d'Api, Contracts -> rien, et jamais le code d'un autre service, seulement ses Contracts.
@@ -50,9 +50,9 @@ Un fichier `.cs` = un seul type de premier niveau (le nom du fichier est celui d
 dotnet run --project aspire/Ecole.AppHost
 ```
 
-Le tableau de bord Aspire s'ouvre (http://localhost:15080, l'URL de connexion est affichée dans la console). L'AppHost démarre PostgreSQL (une base par service : `identite_db`, `finance_db`, `vie_scolaire_db`...), Kafka (+ Kafka UI), Redis, MinIO, les 10 services et la gateway (http://localhost:5080). La clé JWT de développement et le mot de passe MinIO sont générés au premier lancement et conservés dans les user-secrets de l'AppHost.
+Le tableau de bord Aspire s'ouvre (http://localhost:15080, l'URL de connexion est affichée dans la console). L'AppHost démarre SQL Server 2022 (une base par service : `identite_db`, `finance_db`, `vie_scolaire_db`...), Kafka (+ Kafka UI), Redis, MinIO, les 10 services et la gateway (http://localhost:5080). La clé JWT de développement et le mot de passe MinIO sont générés au premier lancement et conservés dans les user-secrets de l'AppHost.
 
-En développement, PostgreSQL tourne avec le superutilisateur Aspire : la RLS est installée mais ne s'applique qu'au rôle applicatif (voir ADR 0003). Les migrations EF sont appliquées au démarrage (`Database:MigrateOnStartup`).
+En développement, les services se connectent en `sa` (sysadmin) : la RLS est installée mais ne s'applique qu'à l'utilisateur applicatif (voir ADR 0003). L'image SQL Server n'existe qu'en amd64 : sur Mac Apple Silicon, activer l'émulation Rosetta de Docker Desktop ou OrbStack et prévoir 2 Go de mémoire. Les migrations EF sont appliquées au démarrage (`Database:MigrateOnStartup`).
 
 ## Parcours témoin via la gateway
 
@@ -97,10 +97,11 @@ cp deploy/.env.example deploy/.env      # choisir des mots de passe locaux (fich
 docker compose -f deploy/docker-compose.dev.yml --env-file deploy/.env up -d
 ```
 
-PostgreSQL (5432, rôle `ecole_app` non superutilisateur, 10 bases, fonction `ecole_enable_tenant_rls`), Kafka KRaft (9092), Kafka UI (8085), Redis (6379), MinIO (9000/9001). Les services lisent alors leurs chaînes de connexion depuis l'environnement, par exemple :
+SQL Server 2022 (1433, 10 bases, utilisateurs `{service}_proprietaire` et `{service}_app` créés par `sqlserver-init`), Kafka KRaft (9092), Kafka UI (8085), Redis (6379), MinIO (9000/9001). Les services lisent alors leurs chaînes de connexion depuis l'environnement, par exemple :
 
 ```bash
-export ConnectionStrings__scolarite-db="Host=localhost;Database=scolarite_db;Username=ecole_app;Password=<ECOLE_APP_PASSWORD>"
+dotnet run --project services/scolarite/src/Scolarite -- --migrer   # avec la chaîne de scolarite_proprietaire
+export ConnectionStrings__scolarite-db="Server=localhost,1433;Database=scolarite_db;User Id=scolarite_app;Password=<ECOLE_APP_PASSWORD>;TrustServerCertificate=True"
 export ConnectionStrings__kafka=localhost:9092
 export Auth__DevSigningKey=<clé d'au moins 32 caractères>
 dotnet run --project services/scolarite/src/Scolarite

@@ -15,7 +15,7 @@ internal sealed class AbonnementConfiguration : IEntityTypeConfiguration<Abonnem
         builder.ComplexProperty(a => a.Prix, p => p.ComplexProperty(x => x.Montant, m =>
         {
             m.Property(x => x.Amount).HasColumnName("prix_par_eleve");
-            m.Property(x => x.Currency).HasColumnName("prix_par_eleve_devise").HasColumnType("character(3)");
+            m.Property(x => x.Currency).HasColumnName("prix_par_eleve_devise").HasColumnType("nchar(3)");
         }));
         builder.Property(a => a.QuotaSms).EnValeur().HasColumnName("quota_sms_mensuel");
         builder.ComplexProperty(a => a.Periode, p =>

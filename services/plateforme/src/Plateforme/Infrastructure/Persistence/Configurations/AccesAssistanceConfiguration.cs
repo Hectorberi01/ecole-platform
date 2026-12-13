@@ -10,7 +10,7 @@ internal sealed class AccesAssistanceConfiguration : IEntityTypeConfiguration<Ac
 {
     public void Configure(EntityTypeBuilder<AccesAssistance> builder)
     {
-        builder.ToTable("acces_assistance").SansTenant().AjoutSeul();
+        builder.ToTable("acces_assistance", t => t.HasTrigger(PlateformeDbContext.TriggerAcces)).SansTenant().AjoutSeul();
         builder.HasKey(a => a.Id);
         builder.Property(a => a.Id).ValueGeneratedNever();
         builder.Property(a => a.Agent).HasColumnName("agent_id");

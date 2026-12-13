@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Un seul projet de tests : Domain/, Application/, Api/ (PostgreSQL Testcontainers), Architecture/ (NetArchTest). -->
+  <!-- Un seul projet de tests : Domain/, Application/, Api/ (SQL Server Testcontainers), Architecture/ (NetArchTest). -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Scolarite\Scolarite.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Scolarite.Contracts.csproj" />
@@ -7,7 +7,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="NetArchTest.Rules" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>

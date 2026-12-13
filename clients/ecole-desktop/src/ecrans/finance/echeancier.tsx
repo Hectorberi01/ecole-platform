@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BadgePercent } from 'lucide-react';
+import { BadgePercent, ListChecks } from 'lucide-react';
 import { Dialogue, useOuverture } from '../../components/dialogue';
 import { Champ, Choix, Nombre } from '../../components/formulaire';
 import { notifier } from '../../components/toast';
@@ -8,6 +8,7 @@ import { dateCourte, entier, fcfa } from '../../domain/format';
 import { actionsFinance, echeancier, finance, LIBELLE_MODE, soldeEleve, type Tranche } from '../../demo/finance';
 import type { Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
+import { grilleEleve, ModifierFraisFacultatifs } from './frais';
 
 export const STATUT_TRANCHE: Record<Tranche['statut'], { ton: Ton; libelle: string }> = {
   'a-venir': { ton: 'neutre', libelle: 'À venir' },
@@ -36,6 +37,9 @@ export function TableauTranches({ tranches }: { tranches: Tranche[] }) {
 export function EcheancierEleve({ eleve }: { eleve: Eleve }) {
   const etat = useStore(finance);
   const [reduction, ouvrirReduction, fermerReduction] = useOuverture();
+  const [frais, ouvrirFrais, fermerFrais] = useOuverture();
+  const facultatifs = grilleEleve(eleve)?.lignes.filter((l) => !l.obligatoire) ?? [];
+  const choisis = etat.fraisChoisis[eleve.id] ?? [];
   const tranches = echeancier(eleve.id, etat);
   const solde = soldeEleve(eleve.id, etat);
   const recus = etat.recus.filter((r) => r.eleveId === eleve.id);
@@ -55,11 +59,21 @@ export function EcheancierEleve({ eleve }: { eleve: Eleve }) {
       </Grille>
       <div className="section-head">
         <h3>Échéancier</h3>
-        <Bouton variante="fantome" icone={BadgePercent} onClick={() => ouvrirReduction(true)}>
-          Accorder une réduction
-        </Bouton>
+        <div className="toolbar">
+          {facultatifs.length > 0 && (
+            <Bouton variante="fantome" icone={ListChecks} onClick={() => ouvrirFrais(true)}>
+              Frais facultatifs
+            </Bouton>
+          )}
+          <Bouton variante="fantome" icone={BadgePercent} onClick={() => ouvrirReduction(true)}>
+            Accorder une réduction
+          </Bouton>
+        </div>
       </div>
       <TableauTranches tranches={tranches} />
+      {facultatifs.length > 0 && (
+        <p className="small muted">Frais facultatifs : {choisis.length ? choisis.join(' · ') : 'aucun'}</p>
+      )}
       {reductions.length > 0 && (
         <p className="small muted">Réductions : {reductions.map((r) => `${fcfa(r.montant)} (${r.motif})`).join(' · ')}</p>
       )}
@@ -76,6 +90,7 @@ export function EcheancierEleve({ eleve }: { eleve: Eleve }) {
         ]}
       />
       {reduction && <AccorderReduction eleve={eleve} fermer={fermerReduction} />}
+      {frais && <ModifierFraisFacultatifs eleve={eleve} fermer={fermerFrais} />}
     </div>
   );
 }

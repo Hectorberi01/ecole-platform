@@ -1,6 +1,11 @@
 import { BookCheck, ClipboardList, FileText, Gavel, Landmark, Plus, Receipt, Scale, Scaling, ShieldAlert, Shuffle, Timer, UserPlus, Wallet, Lock, LockOpen, Printer } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import type { AccueilCaissier, AccueilCenseur, AccueilComptable, AccueilSecretaire } from '../api/types';
 import { Barres, Colonnes } from '../components/charts';
+import { Confirmation, useOuverture } from '../components/dialogue';
+import { notifier } from '../components/toast';
+import { actionsCommunication } from '../demo/communication';
+import { actionsVieScolaire } from '../demo/vieScolaire';
 import { Badge, Bouton, Card, Grille, Liste, PageHeader, StatTile, Tableau } from '../components/ui';
 import { LIBELLES_MODE, axeCompact, entier, fcfa, fcfaCompact, montantCompact, pourcent } from '../domain/format';
 import { useSession } from '../session/SessionContext';
@@ -8,11 +13,21 @@ import { Charge } from './Charge';
 
 export function AccueilCenseur() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
+  const [relance, ouvrirRelance, fermerRelance] = useOuverture<AccueilCenseur['notesEnRetard']>();
   return (
     <>
-      <PageHeader titre="Accueil" sousTitre={`Censeur · ${ecole?.nom}`} actions={<Bouton icone={ClipboardList}>Notes et bulletins</Bouton>} />
+      <PageHeader
+        titre="Accueil"
+        sousTitre={`Censeur · ${ecole?.nom}`}
+        actions={
+          <Bouton icone={ClipboardList} onClick={() => naviguer('/notes')}>
+            Notes et bulletins
+          </Bouton>
+        }
+      />
       <Charge cle={ecole?.id ?? ''} charger={() => api.accueilCenseur(ecole!.id)}>
-        {(d: AccueilCenseur) => (
+        {(d: AccueilCenseur, recharger) => (
           <>
             <Grille colonnes={4}>
               <StatTile libelle="Saisie des notes" icone={BookCheck} valeur={pourcent(d.tauxSaisieNotes)} detail="évaluations du trimestre saisies" />
@@ -21,7 +36,14 @@ export function AccueilCenseur() {
               <StatTile libelle="Conseils de classe" icone={Scale} valeur={entier(d.conseilsAVenir.length)} detail="dans les 7 prochains jours" />
             </Grille>
             <div className="grid grid-main">
-              <Card titre="Saisie des notes en retard" action={<Bouton variante="fantome">Relancer tous</Bouton>}>
+              <Card
+                titre="Saisie des notes en retard"
+                action={
+                  <Bouton variante="fantome" desactive={d.notesEnRetard.length === 0} onClick={() => ouvrirRelance(d.notesEnRetard)}>
+                    Relancer tous
+                  </Bouton>
+                }
+              >
                 <Tableau
                   lignes={d.notesEnRetard}
                   colonnes={[
@@ -45,7 +67,7 @@ export function AccueilCenseur() {
               <Card titre="Sanctions à valider">
                 <Liste>
                   {d.sanctionsAValider.map((s) => (
-                    <li key={s.eleve}>
+                    <li key={s.id}>
                       <div>
                         <strong>{s.eleve}</strong> <span className="muted">· {s.classe}</span>
                         <div className="small muted">
@@ -53,8 +75,26 @@ export function AccueilCenseur() {
                         </div>
                       </div>
                       <div className="row-actions">
-                        <Bouton variante="fantome">Rejeter</Bouton>
-                        <Bouton variante="primaire">Valider</Bouton>
+                        <Bouton
+                          variante="fantome"
+                          onClick={() => {
+                            actionsVieScolaire.deciderSanction(s.id, 'rejetee');
+                            notifier('Sanction rejetée.');
+                            recharger();
+                          }}
+                        >
+                          Rejeter
+                        </Bouton>
+                        <Bouton
+                          variante="primaire"
+                          onClick={() => {
+                            actionsVieScolaire.deciderSanction(s.id, 'validee');
+                            notifier('Sanction validée, parents prévenus.');
+                            recharger();
+                          }}
+                        >
+                          Valider
+                        </Bouton>
                       </div>
                     </li>
                   ))}
@@ -73,6 +113,7 @@ export function AccueilCenseur() {
                 </Liste>
               </Card>
             </div>
+            {relance && <RelanceSaisie retards={relance} fermer={fermerRelance} />}
           </>
         )}
       </Charge>
@@ -80,11 +121,42 @@ export function AccueilCenseur() {
   );
 }
 
+/** Un message par enseignant concerné, dans Messages. */
+function RelanceSaisie({ retards, fermer }: { retards: AccueilCenseur['notesEnRetard']; fermer: () => void }) {
+  const parEnseignant = new Map<string, string[]>();
+  for (const r of retards) parEnseignant.set(r.enseignant, [...(parEnseignant.get(r.enseignant) ?? []), `${r.classe} (${r.matiere})`]);
+  const n = parEnseignant.size;
+  return (
+    <Confirmation
+      titre="Relancer la saisie des notes ?"
+      message={`Un message sera envoyé à ${n} enseignant${n > 1 ? 's' : ''} : ${[...parEnseignant.keys()].join(', ')}.`}
+      consequences={['Chaque message liste les classes et matières en retard.', 'Les messages apparaissent dans Messages.']}
+      libelleAction="Envoyer les relances"
+      fermer={fermer}
+      confirmer={() => {
+        for (const [enseignant, cases] of parEnseignant) {
+          actionsCommunication.nouvelle(enseignant, 'Enseignant', 'Saisie des notes en retard', `Bonjour, la saisie des notes est en retard pour : ${cases.join(', ')}. Merci de la terminer au plus vite.`);
+        }
+        notifier(`Relance envoyée à ${n} enseignant${n > 1 ? 's' : ''}.`);
+      }}
+    />
+  );
+}
+
 export function AccueilSecretaire() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
   return (
     <>
-      <PageHeader titre="Accueil" sousTitre={`Secrétariat · ${ecole?.nom}`} actions={<Bouton variante="primaire" icone={UserPlus}>Nouvelle inscription</Bouton>} />
+      <PageHeader
+        titre="Accueil"
+        sousTitre={`Secrétariat · ${ecole?.nom}`}
+        actions={
+          <Bouton variante="primaire" icone={UserPlus} onClick={() => naviguer('/inscriptions/nouvelle')}>
+            Nouvelle inscription
+          </Bouton>
+        }
+      />
       <Charge cle={ecole?.id ?? ''} charger={() => api.accueilSecretaire(ecole!.id)}>
         {(d: AccueilSecretaire) => (
           <>
@@ -117,14 +189,16 @@ export function AccueilSecretaire() {
               <Card titre="Demandes de documents">
                 <Liste>
                   {d.demandesDocuments.map((doc) => (
-                    <li key={doc.eleve + doc.type}>
+                    <li key={doc.id}>
                       <div>
                         <strong>{doc.type}</strong>
                         <div className="small muted">
                           {doc.eleve} · demandé par {doc.demandeur.toLowerCase()} le {doc.date}
                         </div>
                       </div>
-                      <Bouton icone={Printer}>Produire</Bouton>
+                      <Bouton icone={Printer} onClick={() => naviguer(`/documents/${doc.id}`)}>
+                        Produire
+                      </Bouton>
                     </li>
                   ))}
                 </Liste>
@@ -154,9 +228,18 @@ export function AccueilSecretaire() {
 
 export function AccueilCaissier() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
   return (
     <>
-      <PageHeader titre="Accueil" sousTitre={`Caisse · ${ecole?.nom}`} actions={<Bouton variante="primaire" icone={Plus}>Encaisser</Bouton>} />
+      <PageHeader
+        titre="Accueil"
+        sousTitre={`Caisse · ${ecole?.nom}`}
+        actions={
+          <Bouton variante="primaire" icone={Plus} onClick={() => naviguer('/caisse')}>
+            Encaisser
+          </Bouton>
+        }
+      />
       <Charge cle={ecole?.id ?? ''} charger={() => api.accueilCaissier(ecole!.id)}>
         {(d: AccueilCaissier) => (
           <>
@@ -173,7 +256,14 @@ export function AccueilCaissier() {
               <StatTile libelle="Mobile Money" icone={Receipt} valeur={entier(d.parMode.filter((m) => m.mode.includes('-')).reduce((s, m) => s + m.montant, 0))} unite="FCFA" detail="MTN, Moov, Celtiis" />
             </Grille>
             <div className="grid grid-main">
-              <Card titre="Encaissements du jour" action={<Bouton variante="fantome">Journal complet</Bouton>}>
+              <Card
+                titre="Encaissements du jour"
+                action={
+                  <Bouton variante="fantome" onClick={() => naviguer('/journal')}>
+                    Journal complet
+                  </Bouton>
+                }
+              >
                 <Tableau
                   lignes={d.encaissements}
                   colonnes={[
@@ -196,7 +286,14 @@ export function AccueilCaissier() {
                   formatEtiquette={fcfaCompact}
                 />
                 <div className="card-foot">
-                  <Bouton icone={Lock}>Clôturer la caisse</Bouton>
+                  <Bouton
+                    icone={Lock}
+                    desactive={!d.caisse.ouverte}
+                    titre={d.caisse.ouverte ? undefined : 'La caisse est déjà fermée'}
+                    onClick={() => naviguer('/caisse?action=cloturer')}
+                  >
+                    Clôturer la caisse
+                  </Bouton>
                 </div>
               </Card>
             </div>
@@ -216,9 +313,18 @@ const LIBELLES_PAIE: Record<AccueilComptable['paie']['statut'], string> = {
 
 export function AccueilComptable() {
   const { api, ecole } = useSession();
+  const naviguer = useNavigate();
   return (
     <>
-      <PageHeader titre="Accueil" sousTitre={`Intendance · ${ecole?.nom}`} actions={<Bouton variante="primaire" icone={Plus}>Enregistrer une dépense</Bouton>} />
+      <PageHeader
+        titre="Accueil"
+        sousTitre={`Intendance · ${ecole?.nom}`}
+        actions={
+          <Bouton variante="primaire" icone={Plus} onClick={() => naviguer('/depenses?action=nouvelle')}>
+            Enregistrer une dépense
+          </Bouton>
+        }
+      />
       <Charge cle={ecole?.id ?? ''} charger={() => api.accueilComptable(ecole!.id)}>
         {(d: AccueilComptable) => (
           <>

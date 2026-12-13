@@ -8,6 +8,8 @@ export interface ParametresEcole {
   langue: 'fr' | 'fon' | 'en';
   arrondi: '0.01' | '0.25' | '0.5';
   decoupage: 'trimestres' | 'semestres';
+  /** Data URL du logo (PNG ou JPG), imprimé sur les documents. */
+  logo?: string;
 }
 
 

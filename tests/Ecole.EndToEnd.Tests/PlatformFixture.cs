@@ -2,22 +2,22 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using BuildingBlocks.Persistence;
+using BuildingBlocks.Testing;
 using BuildingBlocks.Web.Auth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using Testcontainers.Kafka;
-using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
 
 namespace Ecole.EndToEnd.Tests;
 
-/// <summary>Scolarite et Finance réels, reliés par un vrai Kafka, chacun sur sa base PostgreSQL.</summary>
+/// <summary>Scolarite et Finance réels, reliés par un vrai Kafka, chacun sur sa base SQL Server.</summary>
 public sealed class PlatformFixture : IAsyncLifetime
 {
     public const string DevSigningKey = "cle-de-developpement-des-tests-e2e-0123456789";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly MsSqlContainer _sqlServer = SqlServerDeTest.Creer();
     private readonly KafkaContainer _kafka = new KafkaBuilder("confluentinc/cp-kafka:7.7.1").Build();
     private readonly ActivityListener _listener;
 
@@ -40,7 +40,7 @@ public sealed class PlatformFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _kafka.StartAsync());
+        await Task.WhenAll(_sqlServer.StartAsync(), _kafka.StartAsync());
         Scolarite = Configure(new WebApplicationFactory<Scolarite.AssemblyMarker>(), "scolarite-db", "scolarite_db");
         Finance = Configure(new WebApplicationFactory<Finance.AssemblyMarker>(), "finance-db", "finance_db");
 
@@ -57,7 +57,7 @@ public sealed class PlatformFixture : IAsyncLifetime
         await Finance.DisposeAsync();
         _listener.Dispose();
         await _kafka.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await _sqlServer.DisposeAsync();
     }
 
     /// <summary>Client authentifié avec un jeton de développement (tenant + rôles).</summary>
@@ -74,7 +74,7 @@ public sealed class PlatformFixture : IAsyncLifetime
     private WebApplicationFactory<TMarker> Configure<TMarker>(WebApplicationFactory<TMarker> factory, string connectionName, string database)
         where TMarker : class
     {
-        var connectionString = new NpgsqlConnectionStringBuilder(_postgres.GetConnectionString()) { Database = database }.ConnectionString;
+        var connectionString = SqlServerDeTest.ChaineConnexion(_sqlServer, database);
         return factory.WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");

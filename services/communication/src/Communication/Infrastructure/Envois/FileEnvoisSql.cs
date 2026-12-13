@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Communication.Infrastructure.Envois;
 
 /// <summary>
-/// Accès du travailleur à la file : réservation par lots (FOR UPDATE SKIP LOCKED, plusieurs instances), puis retrait ou report.
+/// Accès du travailleur à la file : réservation par lots (UPDLOCK, READPAST : plusieurs instances), puis retrait ou report.
 /// Une réservation expire au bout de 2 min : une instance arrêtée en cours de lot ne bloque rien.
 /// </summary>
 internal sealed class FileEnvoisSql(CommunicationDbContext db, TimeProvider temps)
@@ -15,14 +15,12 @@ internal sealed class FileEnvoisSql(CommunicationDbContext db, TimeProvider temp
     public async Task<IReadOnlyList<EnvoiReserve>> ReserverAsync(int taille, CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE envois_a_faire SET verrou_jusqu_a = @jusqua, tentatives = tentatives + 1
-            WHERE notification_id IN (
-                SELECT notification_id FROM envois_a_faire
+            WITH lot AS (
+                SELECT TOP (@taille) verrou_jusqu_a, tentatives, notification_id, tenant_id FROM envois_a_faire WITH (UPDLOCK, READPAST, ROWLOCK)
                 WHERE disponible_le <= @maintenant AND (verrou_jusqu_a IS NULL OR verrou_jusqu_a < @maintenant)
-                ORDER BY priorite, disponible_le
-                LIMIT @taille
-                FOR UPDATE SKIP LOCKED)
-            RETURNING notification_id AS NotificationId, tenant_id AS TenantId, tentatives AS Tentatives
+                ORDER BY priorite, disponible_le)
+            UPDATE lot SET verrou_jusqu_a = @jusqua, tentatives = tentatives + 1
+            OUTPUT inserted.notification_id AS NotificationId, inserted.tenant_id AS TenantId, inserted.tentatives AS Tentatives;
             """;
         var maintenant = temps.GetUtcNow();
         var connexion = db.Database.GetDbConnection();

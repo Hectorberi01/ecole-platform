@@ -14,7 +14,7 @@ using Edt = VieScolaire.Domain.EmploiDuTemps.EmploiDuTemps;
 
 namespace VieScolaire.Tests.Infrastructure;
 
-/// <summary>Séances et appels, absences, emploi du temps, cahier de textes et lectures SQL sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Séances et appels, absences, emploi du temps, cahier de textes et lectures SQL sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

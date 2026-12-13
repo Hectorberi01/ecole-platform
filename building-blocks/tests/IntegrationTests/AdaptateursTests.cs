@@ -74,7 +74,7 @@ public sealed class AdaptateursTests(AdaptateursFixture fixture) : IClassFixture
             var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
             foreach (var ecole in ecoles)
             {
-                await db.Database.ExecuteSqlAsync($"INSERT INTO ecoles_actives (ecole_id, vue_le) VALUES ({ecole}, now())", Ct);
+                await db.Database.ExecuteSqlAsync($"INSERT INTO ecoles_actives (ecole_id, vue_le) VALUES ({ecole}, SYSDATETIMEOFFSET())", Ct);
             }
         }
 
@@ -86,13 +86,13 @@ public sealed class AdaptateursTests(AdaptateursFixture fixture) : IClassFixture
     }
 
     [Fact]
-    public async Task Quartz_declenche_les_taches_sur_le_magasin_postgres()
+    public async Task Quartz_declenche_les_taches_sur_le_magasin_sql_server()
     {
         (await MessagingFixture.EventuallyAsync(() => Task.FromResult(!AdaptateursFixture.Battements.IsEmpty), TimeSpan.FromSeconds(20))).ShouldBeTrue();
 
         await using var scope = fixture.Scope();
         var db = scope.ServiceProvider.GetRequiredService<TestDbContext>();
-        var instances = await db.Database.SqlQueryRaw<int>("SELECT count(*)::int AS \"Value\" FROM qrtz_scheduler_state").SingleAsync(Ct);
+        var instances = await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM qrtz_scheduler_state").SingleAsync(Ct);
         instances.ShouldBe(1);
     }
 }

@@ -12,10 +12,12 @@ public sealed class IdentiteDbContext(DbContextOptions<IdentiteDbContext> option
     /// <summary>Une attribution en vigueur unique par (utilisateur, rôle, école, classe).</summary>
     public override IEnumerable<string> SqlApresMigration =>
     [
+        // Index unique filtré : SQL Server tient deux NULL pour égaux, une école ou une classe absente compte donc une seule fois.
         """
-        CREATE UNIQUE INDEX IF NOT EXISTS ux_attributions_roles_en_vigueur
-        ON attributions_roles (utilisateur_id, role, COALESCE(ecole_id, '00000000-0000-0000-0000-000000000000'), COALESCE(classe_id, '00000000-0000-0000-0000-000000000000'))
-        WHERE etat <> 'Retiree'
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ux_attributions_roles_en_vigueur' AND object_id = OBJECT_ID(N'dbo.attributions_roles'))
+            CREATE UNIQUE INDEX ux_attributions_roles_en_vigueur
+            ON dbo.attributions_roles (utilisateur_id, role, ecole_id, classe_id)
+            WHERE etat <> N'Retiree'
         """,
     ];
 

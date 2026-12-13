@@ -47,14 +47,14 @@ export interface ComparaisonEcoles {
 export interface AccueilCenseur {
   tauxSaisieNotes: number;
   notesEnRetard: Array<{ classe: string; matiere: string; enseignant: string; joursRetard: number }>;
-  sanctionsAValider: Array<{ eleve: string; classe: string; motif: string; proposePar: string; date: string }>;
+  sanctionsAValider: Array<{ id: string; eleve: string; classe: string; motif: string; proposePar: string; date: string }>;
   conseilsAVenir: Array<{ classe: string; date: string; heure: string }>;
   saisieParNiveau: Array<{ niveau: string; taux: number }>;
 }
 
 export interface AccueilSecretaire {
   inscriptionsEnAttente: Array<{ eleve: string; classe: string; date: string; piecesManquantes: string[] }>;
-  demandesDocuments: Array<{ type: string; eleve: string; demandeur: string; date: string }>;
+  demandesDocuments: Array<{ id: string; type: string; eleve: string; demandeur: string; date: string }>;
   transfertsEntrants: Array<{ eleve: string; ecoleOrigine: string; classe: string; date: string; statut: 'demande' | 'dossier-recu' }>;
   inscriptionsParJour: Array<{ jour: string; nombre: number }>;
 }
@@ -79,20 +79,22 @@ export interface AccueilComptable {
 }
 
 export interface AccueilEnseignant {
-  seancesDuJour: Array<{ debut: string; fin: string; classe: string; matiere: string; salle: string; appelFait: boolean }>;
+  seancesDuJour: Array<{ seanceId: string; debut: string; fin: string; classe: string; matiere: string; salle: string; appelFait: boolean; annulee?: boolean }>;
   notesASaisir: Array<{ classe: string; evaluation: string; dateLimite: string; saisies: number; total: number }>;
-  cahierDeTextes: Array<{ classe: string; date: string; matiere: string }>;
+  cahierDeTextes: Array<{ seanceId: string; classe: string; date: string; matiere: string }>;
   heuresMois: number;
 }
 
 export interface AccueilSurveillant {
-  absentsDuJour: Array<{ eleve: string; classe: string; depuis: string; parentPrevenu: boolean }>;
-  justificatifsATraiter: Array<{ eleve: string; classe: string; date: string; motif: string }>;
+  absentsDuJour: Array<{ absenceId: string; eleve: string; classe: string; depuis: string; parentPrevenu: boolean }>;
+  justificatifsATraiter: Array<{ absenceId: string; eleve: string; classe: string; date: string; motif: string }>;
   incidents: Array<{ date: string; eleve: string; classe: string; nature: string; gravite: 'mineur' | 'moyen' | 'grave' }>;
   absencesParJour: Array<{ jour: string; absences: number }>;
 }
 
 export interface EnfantResume {
+  /** Absent pour un enfant transféré (historique en lecture seule). */
+  eleveId?: string;
   nom: string;
   classe: string;
   ecole: string;
@@ -124,7 +126,7 @@ export interface VueAdminPlateforme {
   elevesFactures: number;
   factureMois: number;
   facturesEnRetard: { nombre: number; montant: number };
-  ticketsOuverts: Array<{ numero: string; ecole: string; sujet: string; priorite: 'basse' | 'normale' | 'haute'; depuis: string }>;
-  essaisFinissant: Array<{ ecole: string; ville: string; finLe: string }>;
+  ticketsOuverts: Array<{ id: string; numero: string; ecole: string; sujet: string; priorite: 'basse' | 'normale' | 'haute'; depuis: string }>;
+  essaisFinissant: Array<{ ecoleId: string; ecole: string; ville: string; finLe: string }>;
   factureParMois: Array<{ mois: string; montant: number }>;
 }

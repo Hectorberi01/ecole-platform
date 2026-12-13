@@ -39,10 +39,11 @@ public abstract class EcoleDbContext(DbContextOptions options, ITenantContext te
         Conventions.TenantPartout.AjouterAuxEnfants(modelBuilder, this);
         Conventions.ConventionsEcole.SuffixerIdentifiants(modelBuilder);
 
-        // Jeton de concurrence des agrégats : colonne système xmin (aucune colonne créée), exposée en ETag.
+        // Jeton de concurrence des agrégats : colonne rowversion (8 octets, lue en ulong), exposée en ETag.
         foreach (var type in modelBuilder.Model.GetEntityTypes().Where(t => t.BaseType is null && !t.IsOwned() && typeof(IHasDomainEvents).IsAssignableFrom(t.ClrType)))
         {
-            modelBuilder.Entity(type.ClrType).Property<uint>(ConcurrenceInterceptor.Colonne).IsRowVersion();
+            modelBuilder.Entity(type.ClrType).Property<ulong>(ConcurrenceInterceptor.Colonne)
+                .HasColumnName(ConcurrenceInterceptor.NomColonne).IsRowVersion().HasConversion<byte[]>();
         }
     }
 

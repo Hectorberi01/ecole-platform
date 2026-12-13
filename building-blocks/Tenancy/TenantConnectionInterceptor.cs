@@ -1,12 +1,13 @@
+using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace BuildingBlocks.Tenancy;
 
-/// <summary>Positionne app.tenant_id à chaque ouverture de connexion : base de la Row-Level Security PostgreSQL.</summary>
+/// <summary>Positionne SESSION_CONTEXT(N'tenant_id') à chaque ouverture de connexion : base de la Row-Level Security SQL Server.</summary>
 public sealed class TenantConnectionInterceptor(ITenantContext tenantContext) : DbConnectionInterceptor
 {
-    private const string Sql = "SELECT set_config('app.tenant_id', @tenant, false)";
+    private const string Sql = "EXEC sp_set_session_context @key = N'tenant_id', @value = @tenant";
 
     public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
     {
@@ -30,7 +31,8 @@ public sealed class TenantConnectionInterceptor(ITenantContext tenantContext) : 
 #pragma warning restore CA2100
         var parameter = command.CreateParameter();
         parameter.ParameterName = "tenant";
-        parameter.Value = tenantContext.TenantId?.ToString() ?? string.Empty;
+        parameter.DbType = DbType.Guid;
+        parameter.Value = tenantContext.TenantId is { } tenant ? tenant : DBNull.Value;
         command.Parameters.Add(parameter);
         return command;
     }

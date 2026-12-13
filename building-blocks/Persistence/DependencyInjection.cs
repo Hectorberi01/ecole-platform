@@ -11,14 +11,14 @@ namespace BuildingBlocks.Persistence;
 
 public static class DependencyInjection
 {
-    /// <summary>DbContext PostgreSQL du service avec intercepteurs (tenant RLS, garde tenant, événements de domaine) et health check.</summary>
+    /// <summary>DbContext SQL Server du service avec intercepteurs (tenant RLS, garde tenant, événements de domaine) et health check.</summary>
     public static IServiceCollection AddEcoleDbContext<TDbContext>(this IServiceCollection services, string connectionName)
         where TDbContext : EcoleDbContext
     {
         services.AddScoped<ConcurrenceInterceptor>();
         services.AddScoped<DomainEventsInterceptor>();
         services.AddDbContext<TDbContext>((sp, options) => options
-            .UseNpgsql(ConnectionString(sp.GetRequiredService<IConfiguration>(), connectionName), npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer(ConnectionString(sp.GetRequiredService<IConfiguration>(), connectionName), sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .AddInterceptors(
                 sp.GetRequiredService<TenantConnectionInterceptor>(),
                 sp.GetRequiredService<TenantGuardInterceptor>(),
@@ -47,7 +47,7 @@ public static class DependencyInjection
     /// <summary>
     /// Job de migration : lancé avec --migrer, le service applique ses migrations puis s'arrête (true).
     /// Les migrations ne sont jamais appliquées au démarrage normal. Le job utilise le rôle propriétaire du schéma
-    /// (chaîne de connexion fournie au job), le service le rôle applicatif sans BYPASSRLS.
+    /// (chaîne de connexion fournie au job), le service l'utilisateur applicatif {base}_app, soumis à la RLS.
     /// </summary>
     public static async Task<bool> MigrerSiDemandeAsync<TDbContext>(this WebApplication app, string[] args)
         where TDbContext : DbContext
@@ -72,13 +72,14 @@ public static class DependencyInjection
         var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
         await db.Database.MigrateAsync();
 
-        // Schémas hors public (ex. ecole, global) : droits du rôle applicatif, absents des privilèges par défaut.
-        foreach (var schema in db.Model.GetEntityTypes().Select(t => t.GetSchema()).OfType<string>().Where(s => s != "public").Distinct(StringComparer.Ordinal))
+        // Droits de l'utilisateur applicatif sur chaque schéma du modèle (dbo compris).
+        foreach (var schema in db.Model.GetEntityTypes().Select(t => t.GetSchema() ?? "dbo").Append("dbo").Distinct(StringComparer.Ordinal))
         {
             await db.Database.ExecuteSqlRawAsync(MigrationBuilderExtensions.SqlAccesSchema(schema));
         }
 
         // RLS sur toutes les tables à tenant_id (idempotent) : aucune table oubliée dans une migration.
+        await db.Database.ExecuteSqlRawAsync(RowLevelSecurity.SqlPredicatEcole);
         foreach (var table in Conventions.TenantPartout.TablesAvecTenant(db.Model))
         {
             await db.Database.ExecuteSqlRawAsync(RowLevelSecurity.EnableSql(table));

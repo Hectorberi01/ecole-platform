@@ -21,7 +21,7 @@ internal sealed class NoteEleveConfiguration : IEntityTypeConfiguration<NoteElev
         {
             t.ToTable("notes_historique").AjoutSeul();
             t.WithOwner().HasForeignKey("EvaluationId", "EleveId");
-            t.Property<long>("Id").UseIdentityAlwaysColumn();
+            t.Property<long>("Id").UseIdentityColumn();
             t.HasKey("Id");
             t.Property(x => x.Auteur).HasColumnName("auteur_id");
             t.Property(x => x.Ancienne).HasPrecision(5, 2);

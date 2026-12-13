@@ -7,6 +7,8 @@ public static class TablesSocle
 {
     public const string AucuneEcole = "00000000-0000-0000-0000-000000000000";
 
+    private static readonly string[] TablesMessagerie = ["outbox", "inbox"];
+
     internal static void Appliquer(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<EcoleActive>(b =>
@@ -22,27 +24,25 @@ public static class TablesSocle
             b.ToTable("commandes_hors_ligne");
             b.HasKey(c => c.IdentifiantClient);
             b.Property(c => c.Commande).HasMaxLength(200);
-            b.Property(c => c.Reponse).HasColumnType("jsonb");
+            b.Property(c => c.Reponse).HasColumnType("nvarchar(max)");
         });
     }
 
     /// <summary>Toute école vue dans l'outbox ou l'inbox entre dans ecoles_actives (trigger, une fois).</summary>
     internal static IEnumerable<string> SqlEcolesActives =>
-    [
-        $$"""
-        CREATE OR REPLACE FUNCTION noter_ecole_active() RETURNS trigger AS $$
-        BEGIN
-            IF NEW.tenant_id <> '{{AucuneEcole}}' THEN
-                INSERT INTO ecoles_actives (ecole_id, vue_le) VALUES (NEW.tenant_id, now()) ON CONFLICT (ecole_id) DO NOTHING;
-            END IF;
-            RETURN NEW;
-        END $$ LANGUAGE plpgsql;
-        """,
-        "DROP TRIGGER IF EXISTS noter_ecole_active ON outbox",
-        "CREATE TRIGGER noter_ecole_active AFTER INSERT ON outbox FOR EACH ROW EXECUTE FUNCTION noter_ecole_active()",
-        "DROP TRIGGER IF EXISTS noter_ecole_active ON inbox",
-        "CREATE TRIGGER noter_ecole_active AFTER INSERT ON inbox FOR EACH ROW EXECUTE FUNCTION noter_ecole_active()",
-    ];
+        TablesMessagerie.Select(table => $$"""
+            CREATE OR ALTER TRIGGER [dbo].[{{Declencheur}}_{{table}}] ON [dbo].[{{table}}] AFTER INSERT AS
+            BEGIN
+                SET NOCOUNT ON;
+                INSERT INTO [dbo].[ecoles_actives] (ecole_id, vue_le)
+                SELECT DISTINCT i.tenant_id, SYSDATETIMEOFFSET() FROM inserted i
+                WHERE i.tenant_id <> '{{AucuneEcole}}'
+                  AND NOT EXISTS (SELECT 1 FROM [dbo].[ecoles_actives] e WITH (UPDLOCK, HOLDLOCK) WHERE e.ecole_id = i.tenant_id);
+            END
+            """);
+
+    /// <summary>Préfixe des triggers de l'outbox et de l'inbox (déclarés au modèle : EF n'utilise pas OUTPUT sur ces tables).</summary>
+    public const string Declencheur = "noter_ecole_active";
 
     /// <summary>Écoles actives du service, pour les tâches planifiées.</summary>
     public static Task<IReadOnlyList<Guid>> EcolesActivesAsync(this DbContext db, CancellationToken cancellationToken) =>

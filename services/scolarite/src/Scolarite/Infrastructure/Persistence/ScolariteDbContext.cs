@@ -6,7 +6,7 @@ namespace Scolarite.Infrastructure.Persistence;
 
 /// <summary>
 /// Base scolarite_db, deux schémas : ecole (RLS par école) et global (identités et transferts, hors RLS).
-/// Outbox et inbox restent dans public.
+/// Outbox et inbox restent dans dbo.
 /// </summary>
 public sealed class ScolariteDbContext(DbContextOptions<ScolariteDbContext> options, ITenantContext tenantContext)
     : EcoleDbContext(options, tenantContext)
@@ -15,28 +15,33 @@ public sealed class ScolariteDbContext(DbContextOptions<ScolariteDbContext> opti
 
     public const string SchemaGlobal = "global";
 
+    /// <summary>Trigger du journal des transferts, déclaré au modèle (EF n'utilise pas OUTPUT sur la table).</summary>
+    public const string TriggerJournal = "journaliser_transfert";
+
     /// <summary>Journal des transferts : une ligne par changement de statut, écrite par trigger, en ajout seul.</summary>
     public override IEnumerable<string> SqlApresMigration =>
     [
         """
-        CREATE TABLE IF NOT EXISTS global.journal_transferts (
-            id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-            demande_id uuid NOT NULL,
-            statut character varying(60) NOT NULL,
-            ecrit_le timestamp with time zone NOT NULL DEFAULT now())
+        IF OBJECT_ID(N'[global].[journal_transferts]', N'U') IS NULL
+            CREATE TABLE [global].[journal_transferts] (
+                id bigint IDENTITY(1, 1) NOT NULL CONSTRAINT pk_journal_transferts PRIMARY KEY,
+                demande_id uniqueidentifier NOT NULL,
+                statut nvarchar(60) NOT NULL,
+                ecrit_le datetimeoffset NOT NULL CONSTRAINT df_journal_transferts_ecrit_le DEFAULT SYSDATETIMEOFFSET())
         """,
-        "CREATE INDEX IF NOT EXISTS ix_journal_transferts_demande ON global.journal_transferts (demande_id)",
+        """
+        IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_journal_transferts_demande' AND object_id = OBJECT_ID(N'[global].[journal_transferts]'))
+            CREATE INDEX ix_journal_transferts_demande ON [global].[journal_transferts] (demande_id)
+        """,
         $$"""
-        CREATE OR REPLACE FUNCTION global.journaliser_transfert() RETURNS trigger AS $$
+        CREATE OR ALTER TRIGGER [global].[{{TriggerJournal}}] ON [global].[demandes_transfert] AFTER INSERT, UPDATE AS
         BEGIN
-            IF TG_OP = 'INSERT' OR NEW.statut IS DISTINCT FROM OLD.statut THEN
-                INSERT INTO global.journal_transferts (demande_id, statut) VALUES (NEW.id, NEW.statut);
-            END IF;
-            RETURN NEW;
-        END $$ LANGUAGE plpgsql;
+            SET NOCOUNT ON;
+            INSERT INTO [global].[journal_transferts] (demande_id, statut)
+            SELECT i.id, i.statut FROM inserted i LEFT JOIN deleted d ON d.id = i.id
+            WHERE d.id IS NULL OR d.statut <> i.statut;
+        END
         """,
-        "DROP TRIGGER IF EXISTS journaliser_transfert ON global.demandes_transfert",
-        "CREATE TRIGGER journaliser_transfert AFTER INSERT OR UPDATE ON global.demandes_transfert FOR EACH ROW EXECUTE FUNCTION global.journaliser_transfert()",
         MigrationBuilderExtensions.SqlAccesSchema(SchemaGlobal),
         MigrationBuilderExtensions.SqlAjoutSeul("global.journal_transferts"),
     ];

@@ -4,7 +4,10 @@ var builder = DistributedApplication.CreateBuilder(args);
 var jwtDevKey = builder.AddParameter("jwt-dev-key", new GenerateParameterDefault { MinLength = 48, Special = false }, secret: true, persist: true);
 var minioPassword = builder.AddParameter("minio-password", new GenerateParameterDefault { MinLength = 24, Special = false }, secret: true, persist: true);
 
-var postgres = builder.AddPostgres("postgres").WithDataVolume("ecole-postgres");
+// SQL Server 2022 (image amd64, émulée sur Mac Apple Silicon). Les services s'y connectent en sa : la RLS ne les filtre pas en développement.
+var sqlServer = builder.AddSqlServer("sqlserver")
+    .WithEnvironment("MSSQL_MEMORY_LIMIT_MB", "2048")
+    .WithDataVolume("ecole-sqlserver");
 var kafka = builder.AddKafka("kafka").WithKafkaUI();
 var redis = builder.AddRedis("redis");
 // Silo : fork maintenu de MinIO, même API S3 (les images minio/minio ne sont plus publiées).
@@ -16,12 +19,12 @@ var minio = builder.AddContainer("minio", "docker.io/pgsty/silo", "RELEASE.2026-
     .WithHttpEndpoint(targetPort: 9001, name: "console")
     .WithVolume("ecole-minio", "/data");
 
-// Un service = une base PostgreSQL dédiée ({slug}_db), Kafka, Redis, MinIO (un bucket par service) et la clé JWT de développement.
+// Un service = une base SQL Server dédiée ({slug}_db), Kafka, Redis, MinIO (un bucket par service) et la clé JWT de développement.
 // Ses migrations passent par un job dédié ({slug}-migration, argument --migrer) qui doit se terminer avant le démarrage.
 IResourceBuilder<ProjectResource> Service<TProject>(string slug)
     where TProject : IProjectMetadata, new()
 {
-    var database = postgres.AddDatabase($"{slug}-db", $"{slug.Replace('-', '_')}_db");
+    var database = sqlServer.AddDatabase($"{slug}-db", $"{slug.Replace('-', '_')}_db");
     var migration = builder.AddProject<TProject>($"{slug}-migration")
         .WithArgs("--migrer")
         .WithReference(database).WaitFor(database);

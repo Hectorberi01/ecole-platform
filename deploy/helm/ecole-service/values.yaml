@@ -11,15 +11,15 @@ image:
 replicaCount: 2
 
 # Secrets attendus (créés hors chart, chiffrés dans le cluster ; jamais dans le dépôt). Clés selon le service :
-#   tous          ConnectionStrings__<slug>-db (rôle applicatif), ConnectionStrings__kafka, ConnectionStrings__redis
+#   tous          ConnectionStrings__<slug>-db (utilisateur <slug>_app), ConnectionStrings__kafka, ConnectionStrings__redis
 #   à fichiers    Stockage__Url, Stockage__CleAcces, Stockage__CleSecrete
 #   identite      Identite__CleEmpreinte      rh  Rh__CleChiffrementMontants
 #   finance       MobileMoney__Agregateur__CleApi, Webhooks__MobileMoney__<operateur>__Secret
 #   communication Communication__Sms__CleApi, Communication__WhatsApp__Jeton, Communication__Push__CredentialsJson, Communication__Email__MotDePasse
 existingSecret: ""
 
-# Job de migration (hook pre-install / pre-upgrade). Son secret ne contient que la chaîne du rôle propriétaire :
-#   ConnectionStrings__<slug>-db (rôle <slug>_proprietaire)
+# Job de migration (hook pre-install / pre-upgrade). Son secret ne contient que la chaîne du propriétaire :
+#   ConnectionStrings__<slug>-db (utilisateur <slug>_proprietaire, db_owner ; voir deploy/sqlserver/utilisateurs.sql)
 migration:
   enabled: true
   existingSecret: ""

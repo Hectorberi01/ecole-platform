@@ -15,7 +15,7 @@ internal sealed class PlanEvaluationConfiguration : IEntityTypeConfiguration<Pla
         builder.Property(p => p.AnneeScolaire).HasColumnName("annee_scolaire_id");
         builder.Property(p => p.Niveau).HasMaxLength(30);
         builder.Property(p => p.Serie).HasMaxLength(10);
-        builder.HasIndex(p => new { p.TenantId, p.AnneeScolaire, p.Niveau, p.Serie }).IsUnique().AreNullsDistinct(false);
+        builder.HasIndex(p => new { p.TenantId, p.AnneeScolaire, p.Niveau, p.Serie }).IsUnique().HasFilter(null); // Sans filtre : SQL Server tient les NULL pour égaux (une seule série vide par niveau).
         builder.ComplexProperty(p => p.Poids, poids =>
         {
             poids.Property(x => x.Interrogations).HasColumnName("poids_interrogations");

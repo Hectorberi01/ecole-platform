@@ -1218,6 +1218,9 @@ tr.clickable {
 .callout-critique {
   background: var(--critical-wash);
 }
+.callout-bon {
+  background: var(--good-wash);
+}
 .card .callout:last-child {
   margin-bottom: 0;
 }
@@ -2103,4 +2106,149 @@ tbody tr:hover td.tt-cell {
   padding: 0;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.apercu-piece {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+.logo-image {
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #fff;
+}
+.paper-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.paper-logo:has(img) {
+  background: #fff;
+  overflow: hidden;
+}
+
+/* Facture SaaS */
+.facture-numero {
+  margin-left: auto;
+  text-align: right;
+}
+.facture-parties {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+}
+.paper tfoot th,
+.paper tfoot td {
+  border-bottom: none;
+}
+.paper tfoot tr:first-child th {
+  border-top: 2px solid #111;
+}
+
+/* Impression : seul le document (.paper) sort sur papier. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .paper,
+  .paper * {
+    visibility: visible !important;
+  }
+  .paper {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100% !important;
+    min-height: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.ajout-seance {
+  display: grid;
+  grid-template-columns: 1fr 1fr 110px auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+}
+
+/* Comptabilité */
+.lien {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  text-align: left;
+}
+.lien:hover {
+  text-decoration: underline;
+}
+.spacer {
+  flex: 1;
+}
+.progress.progress-large {
+  width: 120px;
+  height: 8px;
+  border-radius: 4px;
+}
+.saisie-ecriture {
+  margin-top: 12px;
+}
+.saisie-ecriture td {
+  vertical-align: middle;
+}
+.saisie-ecriture .field {
+  margin: 0;
+}
+.filtres-livre {
+  margin: 0;
+}
+.total-frais {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+img.avatar.photo {
+  object-fit: cover;
+  padding: 0;
+}
+.photo-edition {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.grille-cases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 16px;
+}
+
+/* Mode http : échec de synchronisation avec la passerelle */
+.banner-synchro {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  padding: 6px 16px;
+  background: var(--critical-wash, #fdecec);
+  color: var(--critical, #b42318);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
 }

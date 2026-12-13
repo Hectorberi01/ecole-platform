@@ -17,7 +17,7 @@ using Scolarite.Contracts.V1;
 
 namespace Finance.Tests.Infrastructure;
 
-/// <summary>Dépôts, compteur de reçus, projections et lectures SQL sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Dépôts, compteur de reçus, projections et lectures SQL sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -124,7 +124,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
 
         await using var autre = Scope(ecole);
         var db = autre.ServiceProvider.GetRequiredService<FinanceDbContext>();
-        await Should.ThrowAsync<Npgsql.PostgresException>(() =>
+        await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() =>
             db.Database.ExecuteSqlAsync($"UPDATE recus SET numero = 'REECRIT' WHERE paiement_id = {paiement.Id.Value}", Ct));
     }
 

@@ -9,7 +9,7 @@ internal sealed class RecuConfiguration : IEntityTypeConfiguration<Recu>
 {
     public void Configure(EntityTypeBuilder<Recu> builder)
     {
-        builder.ToTable("recus");
+        builder.ToTable("recus", t => t.HasTrigger(FinanceDbContext.TriggerRecus));
         builder.HasKey(r => r.Id);
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Numero).EnValeur(40);

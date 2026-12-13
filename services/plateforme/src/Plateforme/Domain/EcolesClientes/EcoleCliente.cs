@@ -42,6 +42,9 @@ public sealed class EcoleCliente : AggregateRoot<EcoleId>
 
     public string? Motif { get; private set; }
 
+    /// <summary>Groupe scolaire (même fondateur) : transmis aux services au provisionnement.</summary>
+    public Guid? GroupeScolaire { get; private set; }
+
     public IReadOnlyCollection<ContactEcole> Contacts => _contacts.AsReadOnly();
 
     /// <summary>Prospect : fiche commerciale seule, l'école n'existe pas encore dans les services.</summary>
@@ -108,6 +111,8 @@ public sealed class EcoleCliente : AggregateRoot<EcoleId>
         return Result.Success();
     }
 
+    public void RattacherAuGroupe(Guid groupe) => GroupeScolaire = groupe;
+
     public bool EssaiExpire(DateOnly aujourdhui) => Statut == StatutEcoleCliente.EnEssai && aujourdhui > FinEssai;
 
     public Result<ContactEcoleId> AjouterContact(string nom, string fonction, string telephone)
@@ -164,7 +169,7 @@ public sealed class EcoleCliente : AggregateRoot<EcoleId>
     private void Provisionner(DateTimeOffset maintenant)
     {
         ProvisionneeLe = maintenant;
-        Raise(new EcoleProvisionnee(Id, Nom, Ville.Nom, Ville.Pays, maintenant));
+        Raise(new EcoleProvisionnee(Id, Nom, Ville.Nom, Ville.Pays, maintenant, GroupeScolaire));
     }
 
     private Result Passer(StatutEcoleCliente attendu, StatutEcoleCliente suivant, string? motif, TimeProvider temps, Func<DateTimeOffset, IDomainEvent> evenement)

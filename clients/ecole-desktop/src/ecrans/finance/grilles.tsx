@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Plus, Save, Send, SearchX, Trash2 } from 'lucide-react';
-import { Confirmation, useOuverture } from '../../components/dialogue';
+import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { Case, Champ, Nombre, Texte } from '../../components/formulaire';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, PageHeader, Vide } from '../../components/ui';
 import { fcfa } from '../../domain/format';
 import { actionsFinance, finance, type Grille } from '../../demo/finance';
+import { NIVEAUX, type Niveau } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 
 const total = (g: Grille) => g.lignes.filter((l) => l.obligatoire).reduce((s, l) => s + l.montant, 0);
@@ -34,11 +35,69 @@ export function GrillesVue({ base }: { base: string }) {
 }
 
 export function GrillesPage() {
+  const [creation, ouvrirCreation, fermerCreation] = useOuverture();
   return (
     <>
-      <PageHeader titre="Grilles tarifaires" sousTitre="Année 2026-2027" actions={<Bouton variante="primaire" icone={Plus}>Nouvelle grille</Bouton>} />
+      <PageHeader
+        titre="Grilles tarifaires"
+        sousTitre="Année 2026-2027"
+        actions={
+          <Bouton variante="primaire" icone={Plus} onClick={() => ouvrirCreation(true)}>
+            Nouvelle grille
+          </Bouton>
+        }
+      />
       <GrillesVue base="/grilles" />
+      {creation && <NouvelleGrille fermer={fermerCreation} />}
     </>
+  );
+}
+
+function NouvelleGrille({ fermer }: { fermer: () => void }) {
+  const naviguer = useNavigate();
+  const { grilles } = useStore(finance);
+  const [libelle, setLibelle] = useState('');
+  const [niveaux, setNiveaux] = useState<Niveau[]>([]);
+  // Une grille en projet peut couvrir des niveaux déjà tarifés (préparation de l'année suivante).
+  const publies = new Set(grilles.filter((g) => g.statut === 'publiee').flatMap((g) => g.niveaux));
+  const dejaTarifes = niveaux.filter((n) => publies.has(n));
+  const valide = libelle.trim().length >= 3 && niveaux.length > 0;
+  return (
+    <Dialogue
+      titre="Nouvelle grille"
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Annuler</Bouton>
+          <Bouton
+            variante="primaire"
+            desactive={!valide}
+            onClick={() => {
+              const id = actionsFinance.creerGrille(libelle.trim(), niveaux);
+              notifier('Grille créée en brouillon : renseignez les montants.');
+              naviguer(`/grilles/${id}`);
+            }}
+          >
+            Créer
+          </Bouton>
+        </>
+      }
+    >
+      <Champ libelle="Libellé">
+        <Texte valeur={libelle} onChange={setLibelle} placeholder="Ex. Collège 2027-2028" />
+      </Champ>
+      <Champ libelle="Niveaux">
+        <div className="role-grid">
+          {NIVEAUX.map((n) => (
+            <Case key={n} coche={niveaux.includes(n)} onChange={(v) => setNiveaux(v ? [...niveaux, n] : niveaux.filter((x) => x !== n))}>
+              {n}
+            </Case>
+          ))}
+        </div>
+      </Champ>
+      {dejaTarifes.length > 0 && <p className="callout callout-info">Déjà couverts par une grille publiée : {dejaTarifes.join(', ')}. La nouvelle grille reste un projet tant qu’elle n’est pas publiée.</p>}
+      <p className="small muted">La grille est créée avec l’inscription et trois tranches de scolarité à 0 FCFA, à compléter avant publication.</p>
+    </Dialogue>
   );
 }
 

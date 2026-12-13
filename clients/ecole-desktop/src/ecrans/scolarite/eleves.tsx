@@ -1,8 +1,9 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRightLeft, Download, FileSpreadsheet, Paperclip, Phone, SearchX, Upload, UserPlus, Users } from 'lucide-react';
-import { Dialogue, useOuverture } from '../../components/dialogue';
-import { Champ, Choix, Depot, Formulaire, Texte } from '../../components/formulaire';
+import { ArrowRightLeft, Download, FileSpreadsheet, ImageUp, Paperclip, Pencil, Phone, SearchX, Trash2, Undo2, Unlink, Upload, UserCheck, UserPlus, Users } from 'lucide-react';
+import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
+import { blobDepuisDataUrl, lireFichier, telecharger, telechargerCsv } from '../../components/export';
+import { BoutonFichier, Case, Champ, Choix, Depot, Formulaire, Texte } from '../../components/formulaire';
 import { Etapes, Onglets } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
@@ -11,7 +12,13 @@ import { dateCourte } from '../../domain/format';
 import {
   actionsScolarite,
   classeDe,
+  elevesConnusPlateforme,
   elevesSimilaires,
+  erreurEtatCivil,
+  telephoneBeninValide,
+  type EleveConnu,
+  FICHIERS_PIECES,
+  MAX_PIECES,
   nomComplet,
   scolarite,
   tuteurParTelephone,
@@ -19,8 +26,11 @@ import {
   type Tuteur,
 } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { Initiales, PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
 import { ONGLETS_FICHE_SUPPLEMENTAIRES } from './ficheOnglets';
+import { MODE_DEMO } from '../../api/client';
+import { executer } from '../../api/http/executer';
+import { chargerFiche, scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 39. Recherche d'élèves
 export function ElevesPage() {
@@ -78,9 +88,14 @@ type OngletFiche = 'etat-civil' | 'tuteurs' | 'pieces' | 'inscriptions' | 'parco
 export function FicheElevePage() {
   const { id } = useParams();
   const etat = useStore(scolarite);
+  // Mode http : les tuteurs viennent de la fiche complète.
+  useEffect(() => {
+    if (!MODE_DEMO && id) void executer(() => chargerFiche(id));
+  }, [id]);
   const naviguer = useNavigate();
   const [onglet, setOnglet] = useState<OngletFiche>('etat-civil');
   const [tuteur, ouvrirTuteur, fermerTuteur] = useOuverture();
+  const [piece, ouvrirPiece, fermerPiece] = useOuverture<string>();
   const eleve = etat.eleves.find((e) => e.id === id);
   if (!eleve) return <Vide icone={SearchX} titre="Élève introuvable" />;
   const classe = classeDe(etat, eleve.classeId);
@@ -91,7 +106,7 @@ export function FicheElevePage() {
   const contenu: Record<string, ReactNode> = {
     'etat-civil': (
       <div className="fiche-civil">
-        <Initiales nom={nomComplet(eleve)} grand />
+        <PhotoEleve eleve={eleve} />
         <Infos
           lignes={[
             ['Nom', eleve.nom],
@@ -101,6 +116,7 @@ export function FicheElevePage() {
             ['Matricule', <code>{eleve.matricule}</code>],
             ['Identifiant plateforme', <code>{eleve.identifiant}</code>],
             ['Classe', classe?.nom ?? 'Non affecté'],
+            ...(eleve.modifications?.length ? ([['Dernière modification', `${eleve.modifications[0].quoi} le ${dateCourte(eleve.modifications[0].date)}`]] as Array<[string, string]>) : []),
           ]}
         />
       </div>
@@ -145,12 +161,29 @@ export function FicheElevePage() {
             <span className="cell-person">
               <Paperclip size={16} aria-hidden /> {p}
             </span>
-            <Bouton variante="fantome">Ouvrir</Bouton>
+            <Bouton variante="fantome" onClick={() => ouvrirPiece(p)}>
+              Ouvrir
+            </Bouton>
           </li>
         ))}
         <li>
-          <span className="muted">Ajouter une pièce (PDF, JPG)</span>
-          <Bouton icone={Upload}>Téléverser</Bouton>
+          <span className="muted">
+            {eleve.pieces.length >= MAX_PIECES ? `Limite de ${MAX_PIECES} pièces atteinte` : `Ajouter une pièce (PDF, JPG, PNG · 5 Mo au plus)`}
+          </span>
+          {eleve.pieces.length < MAX_PIECES && (
+            <BoutonFichier
+              icone={Upload}
+              accepte=".pdf,.jpg,.jpeg,.png"
+              onFichier={async (f) => {
+                if (f.size > 5 * 1024 * 1024) return notifier('Fichier trop lourd : 5 Mo au plus.', 'critique');
+                if (!/\.(pdf|jpe?g|png)$/i.test(f.name)) return notifier('Format accepté : PDF, JPG ou PNG.', 'critique');
+                actionsScolarite.ajouterPiece(eleve.id, f.name, await lireFichier(f));
+                notifier(`« ${f.name} » ajouté au dossier.`);
+              }}
+            >
+              Téléverser
+            </BoutonFichier>
+          )}
         </li>
       </ul>
     ),
@@ -187,9 +220,14 @@ export function FicheElevePage() {
         sousTitre={`${classe?.nom ?? 'Non affecté'} · ${eleve.matricule}`}
         retour="/eleves"
         actions={
-          <Bouton icone={ArrowRightLeft} onClick={() => naviguer(`/transferts/nouveau?eleve=${eleve.id}`)}>
-            Demander un transfert
-          </Bouton>
+          <>
+            <Bouton icone={Pencil} onClick={() => naviguer(`/eleves/${eleve.id}/modifier`)}>
+              Modifier le dossier
+            </Bouton>
+            <Bouton icone={ArrowRightLeft} onClick={() => naviguer(`/transferts/nouveau?eleve=${eleve.id}`)}>
+              Demander un transfert
+            </Bouton>
+          </>
         }
       />
       {eleve.arriveParTransfert && (
@@ -213,22 +251,30 @@ export function FicheElevePage() {
         <div className="tab-body">{contenu[onglet]}</div>
       </Card>
       {tuteur && <RattacherTuteur eleve={eleve} fermer={fermerTuteur} />}
+      {piece && <ApercuPiece eleve={eleve} nom={piece} fermer={fermerPiece} />}
     </>
   );
 }
 
-// 41. Créer un élève, avec détection des doublons
+// 41. Créer un élève, avec détection des doublons (165 : élève déjà connu de la plateforme)
 export function CreerElevePage() {
   const naviguer = useNavigate();
-  const [f, setF] = useState({ nom: '', prenoms: '', naissance: '', lieu: '', sexe: 'F' as 'F' | 'M', tuteur: '', lien: 'Père' as Tuteur['lien'], telephone: '+229 01 ' });
+  const [f, setF] = useState({ nom: '', prenoms: '', naissance: '', lieu: '', sexe: 'F' as 'F' | 'M', identifiant: '', tuteur: '', lien: 'Père' as Tuteur['lien'], telephone: '+229 01 ' });
+  const [repris, setRepris] = useState<EleveConnu | null>(null);
+  const [photo, setPhoto] = useState<string | undefined>();
   const maj = (k: keyof typeof f) => (v: string) => setF({ ...f, [k]: v });
   const similaires = useMemo(() => elevesSimilaires(f.nom, f.prenoms, f.naissance), [f.nom, f.prenoms, f.naissance]);
+  const connus = useMemo(() => (repris ? [] : elevesConnusPlateforme(f.nom, f.prenoms, f.naissance, f.identifiant)), [f.nom, f.prenoms, f.naissance, f.identifiant, repris]);
   const etat = useStore(scolarite);
-  const valide = f.nom.trim() && f.prenoms.trim() && f.naissance && f.lieu.trim();
+  const valide = !erreurEtatCivil(f);
+  const reprendre = (x: EleveConnu) => {
+    setRepris(x);
+    setF({ ...f, nom: x.nom, prenoms: x.prenoms, naissance: x.naissance, lieu: x.lieu, sexe: x.sexe, identifiant: x.identifiant });
+  };
   return (
     <>
       <PageHeader titre="Créer un élève" retour="/eleves" />
-      {similaires.length > 0 && (
+      {similaires.length > 0 && !repris && (
         <div className="callout callout-attention">
           <strong>{similaires.length} élève(s) similaire(s) existe(nt) déjà.</strong> Vérifiez avant de créer un doublon :
           <ul>
@@ -240,28 +286,73 @@ export function CreerElevePage() {
           </ul>
         </div>
       )}
+      {connus.length > 0 && (
+        <div className="callout callout-info">
+          <strong>Élève déjà connu de la plateforme.</strong> Reprenez son identité pour garder son identifiant et son parcours, plutôt que d’en créer un nouveau.
+          <ul className="list mt">
+            {connus.map((x) => (
+              <li key={x.identifiant}>
+                <span>
+                  <strong>
+                    {x.prenoms} {x.nom}
+                  </strong>{' '}
+                  <span className="muted small">
+                    · né(e) le {dateCourte(x.naissance)} à {x.lieu} · {x.classe}, {x.ecole} ({x.annee}) · <code>{x.identifiant}</code>
+                  </span>
+                </span>
+                <Bouton variante="primaire" icone={UserCheck} onClick={() => reprendre(x)}>
+                  Reprendre son identité
+                </Bouton>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {repris && (
+        <div className="callout callout-bon">
+          Identité reprise : <code>{repris.identifiant}</code>, parcours à {repris.ecole} ({repris.classe}, {repris.annee}) importé. Les notes, paiements et sanctions de l’autre école ne sont pas repris.{' '}
+          <Bouton variante="fantome" icone={Undo2} onClick={() => setRepris(null)}>
+            Annuler la reprise
+          </Bouton>
+        </div>
+      )}
       <div className="grid grid-main">
         <Card titre="État civil">
-          <Formulaire>
-            <Champ libelle="Nom">
-              <Texte valeur={f.nom} onChange={maj('nom')} placeholder="Agbo" />
-            </Champ>
-            <Champ libelle="Prénoms">
-              <Texte valeur={f.prenoms} onChange={maj('prenoms')} placeholder="Sèna" />
-            </Champ>
-            <Champ libelle="Date de naissance">
-              <Texte type="date" valeur={f.naissance} onChange={maj('naissance')} />
-            </Champ>
-            <Champ libelle="Lieu de naissance">
-              <Texte valeur={f.lieu} onChange={maj('lieu')} placeholder="Cotonou" />
-            </Champ>
-            <Champ libelle="Sexe">
-              <Choix valeur={f.sexe} onChange={maj('sexe')} options={[{ valeur: 'F', libelle: 'Féminin' }, { valeur: 'M', libelle: 'Masculin' }]} />
-            </Champ>
-          </Formulaire>
+          {repris ? (
+            <Infos
+              lignes={[
+                ['Nom', repris.nom],
+                ['Prénoms', repris.prenoms],
+                ['Né(e) le', `${dateCourte(repris.naissance)} à ${repris.lieu}`],
+                ['Sexe', repris.sexe === 'F' ? 'Féminin' : 'Masculin'],
+                ['Identifiant plateforme', <code key="i">{repris.identifiant}</code>],
+              ]}
+            />
+          ) : (
+            <Formulaire>
+              <Champ libelle="Nom">
+                <Texte valeur={f.nom} onChange={maj('nom')} placeholder="Agbo" />
+              </Champ>
+              <Champ libelle="Prénoms">
+                <Texte valeur={f.prenoms} onChange={maj('prenoms')} placeholder="Sèna" />
+              </Champ>
+              <Champ libelle="Date de naissance">
+                <Texte type="date" valeur={f.naissance} onChange={maj('naissance')} />
+              </Champ>
+              <Champ libelle="Lieu de naissance">
+                <Texte valeur={f.lieu} onChange={maj('lieu')} placeholder="Cotonou" />
+              </Champ>
+              <Champ libelle="Sexe">
+                <Choix valeur={f.sexe} onChange={maj('sexe')} options={[{ valeur: 'F', libelle: 'Féminin' }, { valeur: 'M', libelle: 'Masculin' }]} />
+              </Champ>
+              <Champ libelle="Identifiant plateforme (facultatif)" aide="Si l’élève vient d’une école de la plateforme">
+                <Texte valeur={f.identifiant} onChange={maj('identifiant')} placeholder="EL-XXXX-XXXX" />
+              </Champ>
+            </Formulaire>
+          )}
         </Card>
         <Card titre="Photo">
-          <Depot fichier={null} onChange={() => notifier('Photo ajoutée.', 'info')} accepte="image/*" texte="Photo d’identité" />
+          <ChoixPhoto photo={photo} onChange={setPhoto} />
         </Card>
       </div>
       <Card titre="Tuteur principal">
@@ -282,7 +373,7 @@ export function CreerElevePage() {
             variante="primaire"
             desactive={!valide}
             onClick={() => {
-              const id = actionsScolarite.creerEleve({
+              const dossier = {
                 nom: f.nom.trim(),
                 prenoms: f.prenoms.trim(),
                 naissance: f.naissance,
@@ -292,8 +383,27 @@ export function CreerElevePage() {
                 tuteurs: f.tuteur.trim() ? [{ id: 'nouveau', nom: f.tuteur.trim(), lien: f.lien, telephone: f.telephone, urgence: true }] : [],
                 pieces: [],
                 parcours: [],
-              });
-              notifier(`${f.prenoms} ${f.nom} créé(e).`);
+              };
+              if (!MODE_DEMO) {
+                void executer(() => scolariteHttp.creerEleve(dossier), `${f.prenoms} ${f.nom} créé(e).`).then((nouveau) => nouveau && naviguer(`/eleves/${nouveau}`));
+                return;
+              }
+              const id = actionsScolarite.creerEleve(
+                {
+                  nom: f.nom.trim(),
+                  prenoms: f.prenoms.trim(),
+                  naissance: f.naissance,
+                  lieu: f.lieu.trim(),
+                  sexe: f.sexe,
+                  classeId: null,
+                  tuteurs: f.tuteur.trim() ? [{ id: 'nouveau', nom: f.tuteur.trim(), lien: f.lien, telephone: f.telephone, urgence: true }] : [],
+                  pieces: [],
+                  parcours: repris ? [{ annee: repris.annee, ecole: repris.ecole, classe: repris.classe }] : [],
+                  photo,
+                },
+                repris?.identifiant,
+              );
+              notifier(repris ? `${f.prenoms} ${f.nom} ajouté(e) avec son identifiant ${repris.identifiant}.` : `${f.prenoms} ${f.nom} créé(e).`);
               naviguer(`/eleves/${id}`);
             }}
           >
@@ -301,6 +411,193 @@ export function CreerElevePage() {
           </Bouton>
         </div>
       </Card>
+    </>
+  );
+}
+
+/** Photo d'identité : JPG ou PNG, 2 Mo au plus. */
+function ChoixPhoto({ photo, onChange }: { photo: string | undefined; onChange: (v: string | undefined) => void }) {
+  return (
+    <div className="photo-edition">
+      {photo ? <img className="avatar avatar-xl photo" src={photo} alt="Photo d’identité" /> : <span className="avatar avatar-xl" aria-hidden />}
+      <div className="stack">
+        <BoutonFichier
+          icone={ImageUp}
+          accepte=".jpg,.jpeg,.png"
+          onFichier={async (f) => {
+            if (f.size > 2 * 1024 * 1024) return notifier('Photo trop lourde : 2 Mo au plus.', 'critique');
+            if (!/\.(jpe?g|png)$/i.test(f.name)) return notifier('Format accepté : JPG ou PNG.', 'critique');
+            onChange(await lireFichier(f));
+          }}
+        >
+          {photo ? 'Remplacer la photo' : 'Choisir une photo'}
+        </BoutonFichier>
+        {photo && (
+          <Bouton variante="fantome" icone={Trash2} onClick={() => onChange(undefined)}>
+            Retirer la photo
+          </Bouton>
+        )}
+        <span className="small muted">JPG ou PNG, 2 Mo au plus.</span>
+      </div>
+    </div>
+  );
+}
+
+// 164. Modifier le dossier d'un élève
+export function ModifierElevePage() {
+  const { id } = useParams();
+  const etat = useStore(scolarite);
+  const naviguer = useNavigate();
+  const eleve = etat.eleves.find((e) => e.id === id);
+  const [ec, setEc] = useState(() => (eleve ? { nom: eleve.nom, prenoms: eleve.prenoms, sexe: eleve.sexe, naissance: eleve.naissance, lieu: eleve.lieu } : null));
+  const [tuteurs, setTuteurs] = useState(() => eleve?.tuteurs.map((t) => ({ id: t.id, telephone: t.telephone, urgence: t.urgence })) ?? []);
+  const [detacher, ouvrirDetacher, fermerDetacher] = useOuverture<Tuteur>();
+  const [retrait, ouvrirRetrait, fermerRetrait] = useOuverture<string>();
+  const [tente, setTente] = useState(false);
+  if (!eleve || !ec) return <Vide icone={SearchX} titre="Élève introuvable" />;
+  const erreurEc = erreurEtatCivil(ec);
+  const actifs = tuteurs.filter((t) => eleve.tuteurs.some((x) => x.id === t.id));
+  const erreurTuteurs = actifs.some((t) => !telephoneBeninValide(t.telephone))
+    ? 'Téléphone d’un tuteur invalide : 01 suivi de 8 chiffres.'
+    : actifs.length && !actifs.some((t) => t.urgence)
+      ? 'Gardez au moins un contact d’urgence.'
+      : null;
+  const majTuteur = (tid: string, v: Partial<{ telephone: string; urgence: boolean }>) => setTuteurs(tuteurs.map((t) => (t.id === tid ? { ...t, ...v } : t)));
+  return (
+    <>
+      <PageHeader titre={`Modifier le dossier de ${nomComplet(eleve)}`} sousTitre={`Matricule ${eleve.matricule} · identifiant ${eleve.identifiant}`} retour={`/eleves/${eleve.id}`} />
+      <div className="grid grid-main">
+        <Card titre="État civil">
+          <Formulaire>
+            <Champ libelle="Nom">
+              <Texte valeur={ec.nom} onChange={(nom) => setEc({ ...ec, nom })} />
+            </Champ>
+            <Champ libelle="Prénoms">
+              <Texte valeur={ec.prenoms} onChange={(prenoms) => setEc({ ...ec, prenoms })} />
+            </Champ>
+            <Champ libelle="Date de naissance">
+              <Texte type="date" valeur={ec.naissance} onChange={(naissance) => setEc({ ...ec, naissance })} />
+            </Champ>
+            <Champ libelle="Lieu de naissance">
+              <Texte valeur={ec.lieu} onChange={(lieu) => setEc({ ...ec, lieu })} />
+            </Champ>
+            <Champ libelle="Sexe">
+              <Choix valeur={ec.sexe} onChange={(sexe) => setEc({ ...ec, sexe })} options={[{ valeur: 'F', libelle: 'Féminin' }, { valeur: 'M', libelle: 'Masculin' }]} />
+            </Champ>
+          </Formulaire>
+          <p className="small muted">Le matricule et l’identifiant plateforme ne changent pas.</p>
+        </Card>
+        <Card titre="Photo" sousTitre="Enregistrée dès qu’elle est choisie">
+          <ChoixPhoto
+            photo={eleve.photo}
+            onChange={(photo) => {
+              actionsScolarite.definirPhoto(eleve.id, photo);
+              notifier(photo ? 'Photo enregistrée.' : 'Photo retirée.');
+            }}
+          />
+        </Card>
+      </div>
+      <Card titre="Tuteurs" className="mt">
+        <Tableau
+          lignes={eleve.tuteurs}
+          vide="Aucun tuteur rattaché."
+          colonnes={[
+            { cle: 'n', libelle: 'Nom', rendu: (t) => <strong>{t.nom}</strong> },
+            { cle: 'l', libelle: 'Lien', rendu: (t) => t.lien },
+            {
+              cle: 't',
+              libelle: 'Téléphone',
+              rendu: (t) => (
+                <label>
+                  <span className="sr-only">Téléphone de {t.nom}</span>
+                  <Texte type="tel" valeur={tuteurs.find((x) => x.id === t.id)?.telephone ?? t.telephone} onChange={(telephone) => majTuteur(t.id, { telephone })} />
+                </label>
+              ),
+            },
+            {
+              cle: 'u',
+              libelle: 'Urgence',
+              rendu: (t) => (
+                <Case coche={tuteurs.find((x) => x.id === t.id)?.urgence ?? t.urgence} onChange={(urgence) => majTuteur(t.id, { urgence })}>
+                  <span className="sr-only">Contact d’urgence : {t.nom}</span>
+                </Case>
+              ),
+            },
+            {
+              cle: 'a',
+              libelle: '',
+              align: 'droite',
+              rendu: (t) => (
+                <Bouton variante="fantome" icone={Unlink} desactive={eleve.tuteurs.length < 2} titre={eleve.tuteurs.length < 2 ? 'Un élève garde au moins un tuteur' : undefined} onClick={() => ouvrirDetacher(t)}>
+                  Détacher
+                </Bouton>
+              ),
+            },
+          ]}
+        />
+      </Card>
+      <Card titre="Pièces jointes" sousTitre="Retrait immédiat" className="mt">
+        <ul className="list">
+          {eleve.pieces.map((p) => (
+            <li key={p}>
+              <span className="cell-person">
+                <Paperclip size={16} aria-hidden /> {p}
+              </span>
+              <Bouton variante="fantome" icone={Trash2} onClick={() => ouvrirRetrait(p)}>
+                Retirer
+              </Bouton>
+            </li>
+          ))}
+          {eleve.pieces.length === 0 && <li className="muted">Aucune pièce. Les pièces s’ajoutent depuis la fiche de l’élève.</li>}
+        </ul>
+      </Card>
+      {tente && (erreurEc || erreurTuteurs) && <p className="callout callout-critique mt">{erreurEc ?? erreurTuteurs}</p>}
+      <div className="wizard-actions">
+        <Bouton onClick={() => naviguer(`/eleves/${eleve.id}`)}>Annuler</Bouton>
+        <Bouton
+          variante="primaire"
+          onClick={() => {
+            setTente(true);
+            if (erreurEc || erreurTuteurs) return;
+            actionsScolarite.modifierEtatCivil(eleve.id, ec);
+            if (actifs.length) actionsScolarite.modifierTuteurs(eleve.id, actifs);
+            notifier('Dossier mis à jour.');
+            naviguer(`/eleves/${eleve.id}`);
+          }}
+        >
+          Enregistrer les modifications
+        </Bouton>
+      </div>
+      {detacher && (
+        <Confirmation
+          titre={`Détacher ${detacher.nom} ?`}
+          message="Ce tuteur ne recevra plus les notifications et ne verra plus l’élève dans son application."
+          consequences={detacher.urgence && eleve.tuteurs.filter((t) => t.urgence).length === 1 ? ['Le contact d’urgence passera au premier tuteur restant.'] : undefined}
+          libelleAction="Détacher"
+          danger
+          fermer={fermerDetacher}
+          confirmer={() => {
+            if (!actionsScolarite.detacherTuteur(eleve.id, detacher.id)) return;
+            // Le contact d'urgence a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
+            const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
+            setTuteurs(restants.map((t) => ({ id: t.id, telephone: tuteurs.find((x) => x.id === t.id)?.telephone ?? t.telephone, urgence: t.urgence })));
+            notifier(`${detacher.nom} détaché(e) du dossier.`);
+          }}
+        />
+      )}
+      {retrait && (
+        <Confirmation
+          titre="Retirer cette pièce ?"
+          message={`« ${retrait} » sera retirée du dossier de l’élève.`}
+          libelleAction="Retirer"
+          danger
+          fermer={fermerRetrait}
+          confirmer={() => {
+            actionsScolarite.retirerPiece(eleve.id, retrait);
+            notifier('Pièce retirée.');
+          }}
+        />
+      )}
     </>
   );
 }
@@ -313,6 +610,30 @@ const ERREURS_IMPORT = [
   { ligne: 121, message: 'Doublon dans le fichier (ligne 119)' },
   { ligne: 160, message: 'Sexe attendu : M ou F' },
 ];
+
+function ApercuPiece({ eleve, nom, fermer }: { eleve: Eleve; nom: string; fermer: () => void }) {
+  const contenu = FICHIERS_PIECES.get(`${eleve.id}/${nom}`);
+  return (
+    <Dialogue titre={nom} fermer={fermer} large actions={<Bouton onClick={fermer}>Fermer</Bouton>}>
+      {!contenu ? (
+        <Vide icone={Paperclip} titre="Aperçu indisponible" texte="Pièce enregistrée avant cette session : son fichier n’est pas inclus dans les données de démonstration." />
+      ) : contenu.startsWith('data:application/pdf') ? (
+        <Vide
+          icone={Paperclip}
+          titre="Document PDF"
+          texte="Ouvrez-le avec votre lecteur PDF."
+          action={
+            <Bouton icone={Download} onClick={() => telecharger(nom, blobDepuisDataUrl(contenu))}>
+              Télécharger
+            </Bouton>
+          }
+        />
+      ) : (
+        <img className="apercu-piece" src={contenu} alt={nom} />
+      )}
+    </Dialogue>
+  );
+}
 
 // 42. Importer des élèves depuis Excel
 export function ImportElevesPage() {
@@ -327,7 +648,17 @@ export function ImportElevesPage() {
           <>
             <Depot fichier={fichier} onChange={setFichier} accepte=".xlsx,.xls,.csv" texte="Déposez le fichier Excel des élèves" />
             <div className="wizard-actions">
-              <Bouton icone={Download}>Télécharger le modèle</Bouton>
+              <Bouton
+                icone={Download}
+                onClick={() =>
+                  telechargerCsv('modele-import-eleves.csv', [
+                    ['Nom', 'Prénoms', 'Date de naissance (JJ/MM/AAAA)', 'Lieu de naissance', 'Sexe (M ou F)', 'Classe', 'Nom du tuteur', 'Lien (père, mère, tuteur)', 'Téléphone du tuteur'],
+                    ['HOUÉNOU', 'Koffi', '12/03/2014', 'Cotonou', 'M', '6e A', 'Afiavi Houénou', 'mère', '+229 01 97 12 34 56'],
+                  ])
+                }
+              >
+                Télécharger le modèle
+              </Bouton>
               <Bouton
                 variante="primaire"
                 icone={FileSpreadsheet}
@@ -355,7 +686,12 @@ export function ImportElevesPage() {
               ]}
             />
             <div className="wizard-actions">
-              <Bouton icone={Download}>Télécharger les lignes en erreur</Bouton>
+              <Bouton
+                icone={Download}
+                onClick={() => telechargerCsv('import-eleves-lignes-en-erreur.csv', [['Ligne', 'Message'], ...ERREURS_IMPORT.map((e) => [e.ligne, e.message])])}
+              >
+                Télécharger les lignes en erreur
+              </Bouton>
               <Link className="btn btn-primaire" to="/eleves">
                 Voir les élèves
               </Link>
@@ -385,7 +721,12 @@ function RattacherTuteur({ eleve, fermer }: { eleve: Eleve; fermer: () => void }
             variante="primaire"
             desactive={!trouve && nom.trim().length < 3}
             onClick={() => {
-              actionsScolarite.ajouterTuteur(eleve.id, trouve ? { ...trouve.tuteur, lien } : { nom: nom.trim(), lien, telephone: tel, urgence: false });
+              const tuteur = trouve ? { ...trouve.tuteur, lien } : { nom: nom.trim(), lien, telephone: tel, urgence: false };
+              if (!MODE_DEMO) {
+                void executer(() => scolariteHttp.ajouterTuteur(eleve.id, tuteur), 'Tuteur rattaché.').then(fermer);
+                return;
+              }
+              actionsScolarite.ajouterTuteur(eleve.id, tuteur);
               notifier('Tuteur rattaché.');
               fermer();
             }}

@@ -39,7 +39,7 @@ internal sealed class LecteurIdentite(IdentiteDbContext db) : ILecteurIdentite
             SELECT u.id, u.nom, u.telephone, u.email, u.statut, a.id AS attribution_id, a.role, a.etat, a.classe_id
             FROM utilisateurs u JOIN attributions_roles a ON a.utilisateur_id = u.id
             WHERE a.ecole_id = @ecole AND a.etat <> 'Retiree'
-              AND (CAST(@recherche AS text) IS NULL OR u.nom ILIKE '%' || @recherche || '%' OR u.telephone LIKE '%' || @recherche || '%' OR u.email ILIKE '%' || @recherche || '%')
+              AND (@recherche IS NULL OR u.nom LIKE N'%' + @recherche + N'%' OR u.telephone LIKE N'%' + @recherche + N'%' OR u.email LIKE N'%' + @recherche + N'%')
             ORDER BY u.nom, u.id
             """,
             new { ecole, recherche = string.IsNullOrWhiteSpace(recherche) ? null : recherche.Trim() },

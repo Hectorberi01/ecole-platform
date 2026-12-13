@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BellRing, FileUp, Plus, SearchX } from 'lucide-react';
 import { Dialogue, useOuverture } from '../../components/dialogue';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte } from '../../components/formulaire';
@@ -8,9 +8,10 @@ import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide } from '../../components/ui';
 import { AUJOURDHUI, dateCourte, entier, fcfa } from '../../domain/format';
-import { actionsFinance, CATEGORIES_DEPENSES, finance, impayesParClasse, soldeEleve } from '../../demo/finance';
+import { actionsFinance, budgetsParCategorie, CATEGORIES_DEPENSES, finance, impayesParClasse, soldeEleve } from '../../demo/finance';
 import { nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
+import { BudgetsVue, NouveauFournisseur } from './comptes';
 import { EcheancierEleve } from './echeancier';
 import { GrillesVue } from './grilles';
 import { JournalVue } from './caisse';
@@ -128,7 +129,8 @@ export function EcheancierPage({ retour }: { retour: string }) {
 // 69-70. Dépenses
 export function DepensesVue() {
   const fin = useStore(finance);
-  const [saisie, ouvrirSaisie, fermerSaisie] = useOuverture();
+  const [params] = useSearchParams();
+  const [saisie, ouvrirSaisie, fermerSaisie] = useOuverture(params.get('action') === 'nouvelle' ? true : null);
   const mois = fin.depenses.filter((d) => d.date.startsWith('2026-12'));
   return (
     <>
@@ -152,6 +154,7 @@ export function DepensesVue() {
             { cle: 'd', libelle: 'Date', rendu: (d) => dateCourte(d.date) },
             { cle: 'c', libelle: 'Catégorie', rendu: (d) => d.categorie },
             { cle: 'l', libelle: 'Libellé', rendu: (d) => <strong>{d.libelle}</strong> },
+            { cle: 'f', libelle: 'Fournisseur', rendu: (d) => fin.fournisseurs.find((f) => f.id === d.fournisseurId)?.nom ?? <span className="muted">—</span> },
             { cle: 'a', libelle: 'Auteur', rendu: (d) => d.auteur },
             { cle: 'o', libelle: 'Origine', rendu: (d) => (d.origine ? <Badge ton="info">Paie</Badge> : d.justificatif ? <span className="small muted">{d.justificatif}</span> : <Badge ton="attention">Sans justificatif</Badge>) },
             { cle: 'm', libelle: 'Montant', align: 'droite', rendu: (d) => fcfa(d.montant) },
@@ -173,8 +176,13 @@ export function DepensesPage() {
 }
 
 function SaisirDepense({ fermer }: { fermer: () => void }) {
-  const [f, setF] = useState({ categorie: 'Fournitures', libelle: '', montant: '' as number | '', date: AUJOURDHUI, justificatif: null as string | null });
+  const fin = useStore(finance);
+  const [f, setF] = useState({ categorie: 'Fournitures', libelle: '', montant: '' as number | '', date: AUJOURDHUI, justificatif: null as string | null, fournisseurId: '' });
+  const [creation, ouvrirCreation, fermerCreation] = useOuverture();
   const valide = f.libelle.trim() && typeof f.montant === 'number' && f.montant > 0;
+  const budget = budgetsParCategorie(fin).find((b) => b.categorie === f.categorie);
+  const apres = (budget?.consomme ?? 0) + (typeof f.montant === 'number' ? f.montant : 0);
+  const fournisseurs = [...fin.fournisseurs].sort((a, b) => Number(b.categorie === f.categorie) - Number(a.categorie === f.categorie) || a.nom.localeCompare(b.nom));
   return (
     <Dialogue
       titre="Enregistrer une dépense"
@@ -186,7 +194,15 @@ function SaisirDepense({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={!valide}
             onClick={() => {
-              actionsFinance.enregistrerDepense({ date: f.date, categorie: f.categorie, libelle: f.libelle, montant: f.montant as number, auteur: 'Comptable', justificatif: f.justificatif ?? undefined });
+              actionsFinance.enregistrerDepense({
+                date: f.date,
+                categorie: f.categorie,
+                libelle: f.libelle,
+                montant: f.montant as number,
+                auteur: 'Comptable',
+                justificatif: f.justificatif ?? undefined,
+                fournisseurId: f.fournisseurId || undefined,
+              });
               notifier('Dépense enregistrée.');
               fermer();
             }}
@@ -206,11 +222,23 @@ function SaisirDepense({ fermer }: { fermer: () => void }) {
         <Champ libelle="Libellé" large>
           <Texte valeur={f.libelle} onChange={(libelle) => setF({ ...f, libelle })} placeholder="Achat de craies" />
         </Champ>
+        <Champ libelle="Fournisseur">
+          <Choix valeur={f.fournisseurId} onChange={(fournisseurId) => setF({ ...f, fournisseurId })} vide="Aucun" options={fournisseurs.map((x) => ({ valeur: x.id, libelle: `${x.nom} (${x.categorie})` }))} />
+        </Champ>
         <Champ libelle="Montant (FCFA)">
           <Nombre valeur={f.montant} onChange={(montant) => setF({ ...f, montant })} min={0} etape={500} />
         </Champ>
       </Formulaire>
+      <Bouton variante="fantome" icone={Plus} onClick={() => ouvrirCreation(true)}>
+        Nouveau fournisseur
+      </Bouton>
+      {budget && budget.plafond > 0 && apres > budget.plafond && (
+        <p className="callout callout-attention">
+          Budget « {f.categorie} » dépassé : {fcfa(apres)} pour un plafond de {fcfa(budget.plafond)}.
+        </p>
+      )}
       <Depot fichier={f.justificatif} onChange={(justificatif) => setF({ ...f, justificatif })} accepte="image/*,.pdf" texte="Justificatif (facture, reçu)" />
+      {creation && <NouveauFournisseur fermer={fermerCreation} surCree={(fournisseurId) => setF((x) => ({ ...x, fournisseurId }))} />}
     </Dialogue>
   );
 }
@@ -282,7 +310,7 @@ export function RapprochementPage() {
 
 // Finance (fondateur, directeur) : vue d'ensemble en onglets
 export function FinancePage() {
-  const [onglet, setOnglet] = useState<'impayes' | 'depenses' | 'grilles' | 'journal'>('impayes');
+  const [onglet, setOnglet] = useState<'impayes' | 'depenses' | 'budgets' | 'grilles' | 'journal'>('impayes');
   return (
     <>
       <PageHeader titre="Finance" sousTitre="Année 2026-2027" />
@@ -292,12 +320,14 @@ export function FinancePage() {
         onglets={[
           { valeur: 'impayes', libelle: 'Impayés' },
           { valeur: 'depenses', libelle: 'Dépenses' },
+          { valeur: 'budgets', libelle: 'Budgets' },
           { valeur: 'grilles', libelle: 'Grilles tarifaires' },
           { valeur: 'journal', libelle: 'Journal de caisse' },
         ]}
       />
       {onglet === 'impayes' && <ImpayesVue base="/finance/impayes" />}
       {onglet === 'depenses' && <DepensesVue />}
+      {onglet === 'budgets' && <BudgetsVue />}
       {onglet === 'grilles' && <GrillesVue base="/finance/grilles" />}
       {onglet === 'journal' && <JournalVue base="/finance/recu" />}
     </>

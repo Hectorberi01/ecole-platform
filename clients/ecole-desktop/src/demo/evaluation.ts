@@ -1,6 +1,7 @@
+import { AUJOURDHUI } from '../domain/format';
 import { generateur } from './alea';
 import { MOI_ENSEIGNANT, rh } from './rh';
-import { scolarite, type Niveau } from './scolarite';
+import { ANNUAIRE_ECOLES, ENFANTS_DEMO, scolarite, type Niveau } from './scolarite';
 import { creerStore, nouvelId } from './store';
 
 export type TypeEval = 'interrogation' | 'devoir' | 'composition';
@@ -118,6 +119,79 @@ evaluations.push({
 const premier = evaluations.find((e) => e.classeId === 'c15' && e.matiere === 'Mathématiques' && e.statut === 'publiee')!;
 const elevesC15 = Object.keys(premier.notes);
 
+export const PERIODES_BULLETIN = ['1er trimestre', '2e trimestre', '3e trimestre', '1er semestre', '2e semestre', 'Annuel'] as const;
+export type PeriodeBulletin = (typeof PERIODES_BULLETIN)[number];
+export const ANNEES_ANTERIEURES = ['2025-2026', '2024-2025', '2023-2024', '2022-2023', '2021-2022'];
+
+/** Bulletin d'une autre école : reçu avec un transfert, ou saisi d'après le bulletin papier. */
+export interface BulletinExterne {
+  id: string;
+  eleveId: string;
+  annee: string;
+  periode: PeriodeBulletin;
+  ecole: string;
+  classe: string;
+  moyenne: number;
+  rang?: number;
+  effectif?: number;
+  appreciation?: string;
+  source: 'transfert' | 'saisie';
+  fichier?: string;
+  saisiLe: string;
+  saisiPar: string;
+}
+
+/** Scans téléversés pendant la session (data URL), par identifiant de bulletin. */
+export const SCANS_BULLETINS = new Map<string, string>();
+
+const entrant = sco.eleves.find((e) => e.arriveParTransfert === 'CEG Godomey');
+const bulletinsExternes: BulletinExterne[] = [
+  ...(
+    [
+      ['1er trimestre', 12.45, 9, 'Bon début d’année, doit participer davantage.'],
+      ['2e trimestre', 13.1, 7, 'Progrès réguliers. Continuez ainsi.'],
+      ['3e trimestre', 13.62, 6, 'Admis en classe supérieure. Félicitations.'],
+    ] as const
+  ).map(([periode, moyenne, rang, appreciation], i) => ({
+    id: `be${i + 1}`,
+    eleveId: ENFANTS_DEMO[0],
+    annee: '2025-2026',
+    periode,
+    ecole: 'Collège privé Les Cocotiers',
+    classe: '4e B',
+    moyenne,
+    rang,
+    effectif: 42,
+    appreciation,
+    source: 'saisie' as const,
+    fichier: `cocotiers-4eB-T${i + 1}.pdf`,
+    saisiLe: '2026-09-10',
+    saisiPar: 'Secrétariat',
+  })),
+  ...(entrant
+    ? (
+        [
+          ['1er trimestre', 10.8, 21],
+          ['2e trimestre', 11.35, 18],
+          ['3e trimestre', 11.9, 15],
+        ] as const
+      ).map(([periode, moyenne, rang], i) => ({
+        id: `be${i + 4}`,
+        eleveId: entrant.id,
+        annee: '2025-2026',
+        periode,
+        ecole: 'CEG Godomey',
+        classe: '5e B',
+        moyenne,
+        rang,
+        effectif: 58,
+        source: 'transfert' as const,
+        saisiLe: '2026-12-09',
+        saisiPar: 'CEG Godomey (transfert)',
+      }))
+    : []),
+];
+
 export const evaluation = creerStore({
   plans,
   evaluations,
@@ -128,7 +202,17 @@ export const evaluation = creerStore({
   bulletins: Object.fromEntries(classesSecondaires.map((c, i) => [c.id, (i < 2 ? 'publie' : i < 4 ? 'valide' : i < 6 ? 'genere' : 'non-genere') as StatutBulletins])) as Record<string, StatutBulletins>,
   decisions: {} as Record<string, Decision>,
   conseilsClos: [] as string[],
+  /** Appréciations saisies, par élève ; à défaut, celle proposée d'après la moyenne. */
+  appreciations: {} as Record<string, Appreciations>,
+  bulletinsExternes,
 });
+
+export interface Appreciations {
+  generale?: string;
+  matieres: Record<string, string>;
+}
+
+export const LONGUEUR_APPRECIATION = { matiere: 120, generale: 300 };
 
 export type EtatEvaluation = ReturnType<typeof evaluation.lire>;
 
@@ -187,6 +271,11 @@ export function decisionProposee(moyenne: number | null): Decision {
   return 'redoublement';
 }
 
+export const appreciationMatiere = (eleveId: string, matiere: string, moyenne: number | null, etat: EtatEvaluation = evaluation.lire()) =>
+  etat.appreciations[eleveId]?.matieres[matiere] || appreciation(moyenne);
+export const appreciationGenerale = (eleveId: string, moyenne: number | null, etat: EtatEvaluation = evaluation.lire()) =>
+  etat.appreciations[eleveId]?.generale || appreciation(moyenne);
+
 export function appreciation(m: number | null) {
   if (m === null) return '—';
   if (m >= 16) return 'Excellent travail';
@@ -206,7 +295,40 @@ export function tauxSaisie(classeId: string, matiere: string, etat: EtatEvaluati
   return { taux: attendues ? Math.round((saisies / attendues) * 100) : 100, enRetard };
 }
 
+export const bulletinPublie = (classeId: string | null, etat: EtatEvaluation = evaluation.lire()) => !!classeId && etat.bulletins[classeId] === 'publie';
+
+/** Contrôle d'un bulletin reçu d'une école qui n'utilise pas la plateforme. */
+export function erreurBulletinExterne(b: Omit<BulletinExterne, 'id' | 'source' | 'saisiLe' | 'saisiPar'>, existants: BulletinExterne[]) {
+  const ecole = b.ecole.trim();
+  if (ecole.length < 3) return 'Indiquez l’école d’origine.';
+  if (ANNUAIRE_ECOLES.some((x) => x.toLowerCase() === ecole.toLowerCase())) return 'Cette école utilise la plateforme : ses bulletins arrivent avec le transfert du dossier.';
+  if (!b.classe.trim()) return 'Indiquez la classe.';
+  if (!(b.moyenne >= 0 && b.moyenne <= 20)) return 'La moyenne est comprise entre 0 et 20.';
+  if (Math.round(b.moyenne * 100) !== b.moyenne * 100) return 'Deux décimales au plus pour la moyenne.';
+  if ((b.rang === undefined) !== (b.effectif === undefined)) return 'Renseignez le rang et l’effectif ensemble, ou aucun des deux.';
+  if (b.rang !== undefined && b.effectif !== undefined && (b.rang < 1 || b.effectif < 1 || b.rang > b.effectif)) return 'Le rang doit être compris entre 1 et l’effectif.';
+  if ((b.appreciation ?? '').length > 300) return 'Appréciation : 300 caractères au plus.';
+  if (!b.fichier) return 'Joignez le scan du bulletin (PDF, JPG ou PNG).';
+  if (existants.some((x) => x.eleveId === b.eleveId && x.annee === b.annee && x.periode === b.periode)) return `Un bulletin du ${b.periode} ${b.annee} est déjà enregistré pour cet élève.`;
+  return null;
+}
+
 export const actionsEvaluation = {
+  enregistrerBulletinExterne(b: Omit<BulletinExterne, 'id' | 'source' | 'saisiLe' | 'saisiPar'>, scan?: string) {
+    if (erreurBulletinExterne(b, evaluation.lire().bulletinsExternes)) return null;
+    const id = nouvelId('be');
+    if (scan) SCANS_BULLETINS.set(id, scan);
+    const propre = { ...b, ecole: b.ecole.trim(), classe: b.classe.trim(), appreciation: b.appreciation?.trim() || undefined };
+    evaluation.modifier((s) => ({ ...s, bulletinsExternes: [...s.bulletinsExternes, { ...propre, id, source: 'saisie', saisiLe: AUJOURDHUI, saisiPar: 'Secrétariat' }] }));
+    return id;
+  },
+  /** Seuls les bulletins saisis par l'école se retirent ; ceux reçus par transfert restent. */
+  retirerBulletinExterne(id: string) {
+    const b = evaluation.lire().bulletinsExternes.find((x) => x.id === id);
+    if (!b || b.source !== 'saisie') return false;
+    evaluation.modifier((s) => ({ ...s, bulletinsExternes: s.bulletinsExternes.filter((x) => x.id !== id) }));
+    return true;
+  },
   enregistrerPlan(p: PlanEvaluation) {
     evaluation.modifier((s) => ({ ...s, plans: s.plans.map((x) => (x.niveau === p.niveau ? p : x)) }));
   },
@@ -235,6 +357,14 @@ export const actionsEvaluation = {
           statut === 'approuvee' ? s.evaluations.map((e) => (e.id === d.evaluationId ? { ...e, notes: { ...e.notes, [d.eleveId]: d.nouvelle } } : e)) : s.evaluations,
       };
     });
+  },
+  /** Modifiables tant que les bulletins de la classe sont générés mais pas validés. */
+  ecrireAppreciations(classeId: string, eleveId: string, a: Appreciations) {
+    if (evaluation.lire().bulletins[classeId] !== 'genere') return false;
+    const nettoyer = (t: string | undefined, max: number) => t?.trim().slice(0, max) || undefined;
+    const matieres = Object.fromEntries(Object.entries(a.matieres).flatMap(([m, t]) => (nettoyer(t, LONGUEUR_APPRECIATION.matiere) ? [[m, nettoyer(t, LONGUEUR_APPRECIATION.matiere)!]] : [])));
+    evaluation.modifier((s) => ({ ...s, appreciations: { ...s.appreciations, [eleveId]: { generale: nettoyer(a.generale, LONGUEUR_APPRECIATION.generale), matieres } } }));
+    return true;
   },
   changerBulletins(classeId: string, statut: StatutBulletins) {
     evaluation.modifier((s) => ({ ...s, bulletins: { ...s.bulletins, [classeId]: statut } }));

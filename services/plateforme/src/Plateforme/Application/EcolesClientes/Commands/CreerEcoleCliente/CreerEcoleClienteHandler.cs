@@ -21,6 +21,11 @@ internal sealed class CreerEcoleClienteHandler(IEcoleClienteRepository ecoles, T
             return Task.FromResult(Result.Failure<Guid>(ecole.Error));
         }
 
+        if (request.GroupeScolaireId is { } groupe)
+        {
+            ecole.Value.RattacherAuGroupe(groupe);
+        }
+
         ecoles.Add(ecole.Value);
         return Task.FromResult(Result.Success(ecole.Value.Id.Value));
     }

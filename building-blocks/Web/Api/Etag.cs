@@ -4,9 +4,9 @@ namespace BuildingBlocks.Web.Api;
 
 public static class Etag
 {
-    public static string Ecrire(uint version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
+    public static string Ecrire(ulong version) => string.Create(CultureInfo.InvariantCulture, $"\"{version}\"");
 
-    public static bool TryLire(string valeur, out uint version)
+    public static bool TryLire(string valeur, out ulong version)
     {
         ArgumentNullException.ThrowIfNull(valeur);
         var brut = valeur.Trim();
@@ -15,6 +15,6 @@ public static class Etag
             brut = brut[2..];
         }
 
-        return uint.TryParse(brut.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out version);
+        return ulong.TryParse(brut.Trim('"'), NumberStyles.None, CultureInfo.InvariantCulture, out version);
     }
 }

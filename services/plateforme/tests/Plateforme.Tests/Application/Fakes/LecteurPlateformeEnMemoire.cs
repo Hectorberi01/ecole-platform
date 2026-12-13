@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Lecture;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Testing;
+using Plateforme.Application.Abonnements.Queries.ListerOffres;
 using Plateforme.Application.Abstractions;
 using Plateforme.Application.EcolesClientes.Queries.ListerEcolesClientes;
 using Plateforme.Application.FacturationSaas.Queries.ObtenirConsommation;
@@ -48,4 +49,10 @@ public sealed class LecteurPlateformeEnMemoire(
             smsDuMois,
             factures.Tous.Where(f => f.Ecole == id).Sum(f => f.ResteDu.Amount)));
     }
+
+    public Task<IReadOnlyList<OffreDto>> OffresAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<OffreDto>>(offres.Tous
+            .OrderBy(o => o.Nom, StringComparer.Ordinal)
+            .Select(o => new OffreDto(o.Id.Value, o.Nom, o.Prix.Montant.Amount, o.Prix.Montant.Currency, o.QuotaSms.ParMois, o.EstProposee))
+            .ToList());
 }

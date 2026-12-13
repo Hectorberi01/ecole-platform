@@ -7,14 +7,14 @@ using VieScolaire.Application.Presences.Queries.AbsentsDuJour;
 
 namespace VieScolaire.Infrastructure.Persistence.ReadModels;
 
-/// <summary>Emploi du temps (avec sa version xmin pour l'ETag), absents du jour et devoirs à faire (SQL, école courante).</summary>
+/// <summary>Emploi du temps (avec sa version de ligne pour l'ETag), absents du jour et devoirs à faire (SQL, école courante).</summary>
 internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext tenant) : ILecteurVieScolaire
 {
     public async Task<EmploiDuTempsDto?> EmploiDuTempsAsync(Guid classe, CancellationToken cancellationToken)
     {
         var parametres = new { tenant = tenant.RequireTenantId(), classe };
         var edt = await db.PremierAsync<LigneEdt>(
-            "SELECT id, classe_id, xmin::text::bigint AS version FROM emplois_du_temps WHERE tenant_id = @tenant AND classe_id = @classe ORDER BY id DESC LIMIT 1",
+            "SELECT TOP (1) id, classe_id, CAST(version_ligne AS bigint) AS version FROM emplois_du_temps WHERE tenant_id = @tenant AND classe_id = @classe ORDER BY id DESC",
             parametres,
             cancellationToken);
         if (edt is null)
@@ -26,11 +26,11 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             """
             SELECT jour, debut, fin, matiere, enseignant_id AS enseignant, salle
             FROM creneaux WHERE emploi_du_temps_id = @id
-            ORDER BY array_position(ARRAY['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi']::text[], jour::text), debut
+            ORDER BY CASE jour WHEN 'Lundi' THEN 1 WHEN 'Mardi' THEN 2 WHEN 'Mercredi' THEN 3 WHEN 'Jeudi' THEN 4 WHEN 'Vendredi' THEN 5 WHEN 'Samedi' THEN 6 ELSE 7 END, debut
             """,
             new { id = edt.Id },
             cancellationToken);
-        return new EmploiDuTempsDto(edt.Id, edt.ClasseId, creneaux.ToList(), (uint)edt.Version);
+        return new EmploiDuTempsDto(edt.Id, edt.ClasseId, creneaux.ToList(), (ulong)edt.Version);
     }
 
     public async Task<IReadOnlyList<AbsentDto>> AbsentsAsync(DateOnly jour, CancellationToken cancellationToken) =>

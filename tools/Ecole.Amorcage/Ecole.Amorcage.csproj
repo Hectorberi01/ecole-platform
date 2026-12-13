@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Remplit les bases avec le jeu « Les Lauriers » en appelant la gateway (règles métier et événements respectés). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ecole.Amorcage</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Donnees\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

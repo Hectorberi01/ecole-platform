@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace BuildingBlocks.Web.Api;
 
-/// <summary>If-Match ("3" ou W/"3", valeur de xmin) sur une modification : version exigée pour la ressource {id}. Renvoie l'ETag obtenu.</summary>
+/// <summary>If-Match ("3" ou W/"3", valeur de la rowversion) sur une modification : version exigée pour la ressource {id}. Renvoie l'ETag obtenu.</summary>
 internal sealed class ConcurrenceFilter : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)

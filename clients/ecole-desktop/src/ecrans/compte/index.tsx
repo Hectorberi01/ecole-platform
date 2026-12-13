@@ -10,12 +10,14 @@ import { dateCourte, fcfa } from '../../domain/format';
 import { ROLES } from '../../domain/roles';
 import { actionsComptes, compteParEmail, compteParTelephone, comptesStore, PLATEFORME_ID, type Compte } from '../../demo/comptes';
 import { plateforme } from '../../demo/plateforme';
-import { administratif } from '../../demo/administratif';
+import { administratif, verifierCarte } from '../../demo/administratif';
 import { finance, LIBELLE_MODE } from '../../demo/finance';
 import { actionsIdentite, identite, type ActionHorsLigne, type Notification } from '../../demo/identite';
-import { nomComplet, scolarite } from '../../demo/scolarite';
+import { classeDe, nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
+import { MODE_DEMO } from '../../api/client';
+import { ConnexionHttp } from './connexionHttp';
 import type { Route } from '../registre';
 
 const TYPES_NOTIF: Record<Notification['type'], string> = {
@@ -249,11 +251,12 @@ export function VerifierPage() {
   const adm = useStore(administratif);
   const sco = useStore(scolarite);
   const [numero, setNumero] = useState('');
-  const [resultat, setResultat] = useState<null | { etat: 'authentique' | 'annule' | 'inconnu'; lignes: Array<[string, string]> }>(null);
+  const [resultat, setResultat] = useState<null | { etat: 'authentique' | 'annule' | 'inconnu'; lignes: Array<[string, string]>; titre?: string }>(null);
   const verifier = () => {
     const n = numero.trim().toUpperCase();
     const recu = fin.recus.find((r) => r.numero === n);
     const doc = adm.registre.find((d) => d.numero === n);
+    const carte = verifierCarte(n, adm);
     const nom = (id: string) => nomComplet(sco.eleves.find((e) => e.id === id)!);
     if (recu)
       setResultat({
@@ -276,6 +279,18 @@ export function VerifierPage() {
           ['Élève', nom(doc.eleveId)],
         ],
       });
+    else if (carte)
+      setResultat({
+        etat: carte.statut === 'valide' ? 'authentique' : 'annule',
+        titre: carte.statut === 'valide' ? 'Carte valide' : carte.statut === 'remplacee' ? 'Carte remplacée' : 'Carte révoquée',
+        lignes: [
+          ['Carte', n],
+          ['Élève', nomComplet(carte.eleve)],
+          ['Classe', classeDe(sco, carte.eleve.classeId)?.nom ?? '—'],
+          ...(carte.statut === 'remplacee' ? ([['Remplacée par', carte.carte.numero]] as Array<[string, string]>) : []),
+          ...(carte.statut === 'revoquee' ? ([['Motif', carte.carte.historique.find((h) => h.action === 'revocation')?.motif ?? '—']] as Array<[string, string]>) : []),
+        ],
+      });
     else setResultat({ etat: 'inconnu', lignes: [['Numéro', n]] });
   };
   const ICONES = { authentique: ShieldCheck, annule: Ban, inconnu: CircleHelp };
@@ -287,7 +302,7 @@ export function VerifierPage() {
         <div className="toolbar">
           <div className="search">
             <ScanLine size={16} aria-hidden />
-            <input value={numero} onChange={(e) => setNumero(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && verifier()} placeholder="REC-P01-2026-004201 ou DOC-2026-000153" aria-label="Numéro" />
+            <input value={numero} onChange={(e) => setNumero(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && verifier()} placeholder="REC-P01-2026-004201, DOC-2026-000153 ou CARTE-2026-…" aria-label="Numéro" />
           </div>
           <Bouton variante="primaire" desactive={!numero.trim()} onClick={verifier}>
             Vérifier
@@ -305,7 +320,7 @@ export function VerifierPage() {
             <Card className={`verify verify-${resultat.etat} mt`}>
               <div className="verify-head">
                 <Icone size={30} aria-hidden />
-                <strong>{TEXTES[resultat.etat]}</strong>
+                <strong>{resultat.titre ?? TEXTES[resultat.etat]}</strong>
               </div>
               {resultat.etat === 'inconnu' ? <p>Ce numéro n’existe pas dans les registres de l’école. Le document est peut-être falsifié.</p> : <Infos lignes={resultat.lignes} />}
             </Card>
@@ -331,7 +346,7 @@ const DEMO: Array<[string, string, string]> = [
   ['c-suspendue', 'École suspendue', 'direction@petitsgenies.bj'],
 ];
 
-export function ConnexionPage() {
+function ConnexionDemo() {
   const naviguer = useNavigate();
   const { connecter, choisir } = useSession();
   const { comptes } = useStore(comptesStore);
@@ -610,6 +625,8 @@ export function ConnexionPage() {
     </div>
   );
 }
+
+export const ConnexionPage = MODE_DEMO ? ConnexionDemo : ConnexionHttp;
 
 // 23. Accès refusé — école suspendue
 export function SuspenduPage() {

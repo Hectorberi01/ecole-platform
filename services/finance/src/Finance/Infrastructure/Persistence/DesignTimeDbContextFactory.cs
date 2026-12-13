@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<F
     public FinanceDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<FinanceDbContext>()
-            .UseNpgsql("Host=localhost;Database=finance_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=finance_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         return new FinanceDbContext(options, new NoTenant());
     }

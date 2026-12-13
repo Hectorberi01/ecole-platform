@@ -19,15 +19,13 @@ internal sealed class ReconstructionsSql(ReportingDbContext db, TimeProvider tem
     public async Task<ReconstructionReservee?> ReserverAsync(CancellationToken cancellationToken)
     {
         const string sql = """
-            UPDATE reconstructions SET statut = 'EnCours', debut_le = @maintenant, battement = @maintenant, lus = 0, traites = 0, echecs = 0, erreur = NULL
-            WHERE id = (
-                SELECT id FROM reconstructions
-                WHERE statut = 'Demandee' OR (statut = 'EnCours' AND battement < @expire)
-                ORDER BY demandee_le
-                LIMIT 1
-                FOR UPDATE SKIP LOCKED)
-            AND NOT EXISTS (SELECT 1 FROM reconstructions WHERE statut = 'EnCours' AND battement >= @expire)
-            RETURNING id AS Id, ecole_id AS EcoleId
+            WITH cible AS (
+                SELECT TOP (1) * FROM reconstructions WITH (UPDLOCK, READPAST, ROWLOCK)
+                WHERE (statut = 'Demandee' OR (statut = 'EnCours' AND battement < @expire))
+                  AND NOT EXISTS (SELECT 1 FROM reconstructions r WHERE r.statut = 'EnCours' AND r.battement >= @expire)
+                ORDER BY demandee_le)
+            UPDATE cible SET statut = 'EnCours', debut_le = @maintenant, battement = @maintenant, lus = 0, traites = 0, echecs = 0, erreur = NULL
+            OUTPUT inserted.id AS Id, inserted.ecole_id AS EcoleId;
             """;
         var maintenant = temps.GetUtcNow();
         await db.Database.OpenConnectionAsync(cancellationToken);

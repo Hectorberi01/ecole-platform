@@ -170,6 +170,10 @@ export const actionsComptes = {
       rattachements: c.rattachements.map((x) => (x.ecoleId === ecoleId ? { ...x, roles: x.roles.filter((y) => y !== role) } : x)).filter((x) => x.roles.length > 0),
     }));
   },
+  /** Retire tous les rôles du compte dans une école ; ses autres écoles restent. */
+  retirerEcole(id: string, ecoleId: string) {
+    majCompte(id, (c) => ({ ...c, rattachements: c.rattachements.filter((x) => x.ecoleId !== ecoleId) }));
+  },
   debloquer(id: string) {
     majCompte(id, (c) => ({ ...c, statut: 'actif' }));
   },

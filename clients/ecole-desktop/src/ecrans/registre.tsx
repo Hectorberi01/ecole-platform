@@ -7,7 +7,19 @@ import { ROUTES_COMPTE } from './compte';
 import { ROUTES_COMPTES } from './comptes';
 import { ROUTES_PAIEMENTS } from './paiements';
 import { ROUTES_EVALUATION } from './evaluation';
-import { AbsencesFamillePage, DevoirsPage, DocumentsFamillePage, NotesFamillePage, PaiementsPage } from './famille';
+import {
+  AbsencesFamillePage,
+  BulletinFamillePage,
+  BulletinsFamillePage,
+  DemanderTransfertParentPage,
+  DevoirsPage,
+  DocumentsFamillePage,
+  EnfantsPage,
+  FicheEnfantPage,
+  NotesFamillePage,
+  PaiementsPage,
+  TransfertsFamillePage,
+} from './famille';
 import { ROUTES_FINANCE } from './finance';
 import { ROUTES_PLATEFORME } from './plateforme';
 import { ROUTES_RH } from './rh';
@@ -46,6 +58,12 @@ const toutes: Route[] = [
   ...ROUTES_PAIEMENTS,
   { chemin: 'paiements', element: <PaiementsPage /> },
   { chemin: 'devoirs', element: <DevoirsPage /> },
+  { chemin: 'transfert', element: <TransfertsFamillePage /> },
+  { chemin: 'transfert/nouveau', element: <DemanderTransfertParentPage /> },
+  { chemin: 'bulletins', element: <BulletinsFamillePage /> },
+  { chemin: 'bulletins/:eleveId', element: <BulletinFamillePage /> },
+  { chemin: 'enfants', element: <EnfantsPage /> },
+  { chemin: 'enfants/:id', element: <FicheEnfantPage /> },
 ];
 
 /** Tous les écrans de la coque, hors tableau de bord (racine). */

@@ -3,12 +3,14 @@ import { TABLEAUX_DE_BORD } from './dashboards';
 import { Garde } from './ecrans/acces';
 import { ConnexionPage, SuspenduPage } from './ecrans/compte';
 import { ROUTES } from './ecrans/registre';
-import { EcranAVenir } from './pages/EcranAVenir';
+import { PageIntrouvable } from './pages/PageIntrouvable';
 import { SessionProvider, useSession } from './session/SessionContext';
 import { ThemeProvider } from './session/Theme';
 import { Shell } from './shell/Shell';
 import { Chargement } from './components/ui';
 import { Toasts } from './components/toast';
+import { MODE_DEMO } from './api/client';
+import { Synchronisation } from './api/http/synchro/Synchronisation';
 
 function TableauDeBord() {
   const { role, ecole } = useSession();
@@ -23,7 +25,12 @@ function Protege() {
   const { utilisateur, ecoleBloquee, role } = useSession();
   if (!utilisateur) return <Navigate to="/connexion" replace />;
   if (ecoleBloquee && role !== 'admin-plateforme') return <Navigate to="/suspendu" replace />;
-  return <Shell />;
+  return (
+    <>
+      {!MODE_DEMO && <Synchronisation />}
+      <Shell />
+    </>
+  );
 }
 
 function Routage() {
@@ -34,11 +41,10 @@ function Routage() {
         {ROUTES.map((r) => (
           <Route key={r.chemin} path={r.chemin} element={<Garde>{r.element}</Garde>} />
         ))}
-        <Route path=":ecran" element={<EcranAVenir />} />
+        <Route path="*" element={<PageIntrouvable />} />
       </Route>
       <Route path="connexion" element={<ConnexionPage />} />
       <Route path="suspendu" element={<SuspenduPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

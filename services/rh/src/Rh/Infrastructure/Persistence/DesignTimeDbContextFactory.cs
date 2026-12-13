@@ -10,7 +10,7 @@ internal sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<R
     public RhDbContext CreateDbContext(string[] args)
     {
         var options = new DbContextOptionsBuilder<RhDbContext>()
-            .UseNpgsql("Host=localhost;Database=rh_db", npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"))
+            .UseSqlServer("Server=localhost;Database=rh_db;TrustServerCertificate=True", sql => sql.MigrationsHistoryTable("__ef_migrations_history"))
             .Options;
         // Clé factice : seul le modèle sert, aucune donnée n'est lue.
         return new RhDbContext(options, new NoTenant(), new Securite.ChiffrementMontants(new byte[32]));

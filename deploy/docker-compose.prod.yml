@@ -1,0 +1,421 @@
+# Simulation locale de la production : images Release, environnement Production, jobs de migration
+# (utilisateur {service}_proprietaire) puis services (utilisateur {service}_app, soumis à la RLS),
+# jetons signés par Identité (OpenIddict), seule la gateway est exposée.
+#
+#   cp deploy/.env.prod.example deploy/.env.prod     # puis choisir les secrets (fichier non versionné)
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+#
+# Gateway http://localhost:8080 ; traces et logs http://localhost:18888 ; e-mails http://localhost:18025 ;
+# console MinIO http://localhost:19001 (ports modifiables dans deploy/.env.prod).
+name: ecole-prod
+
+x-image-dotnet: &dotnet
+  restart: unless-stopped
+  networks: [ ecole ]
+
+x-env-commun: &env-commun
+  ASPNETCORE_ENVIRONMENT: Production
+  ConnectionStrings__kafka: kafka:29092
+  ConnectionStrings__redis: redis:6379
+  Auth__Authority: http://identite:8080
+  Stockage__Url: http://minio:9000
+  Stockage__CleAcces: ecole
+  Stockage__CleSecrete: ${MINIO_ROOT_PASSWORD:?à définir dans deploy/.env.prod}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+  OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+
+services:
+  # --- Infrastructure -------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64   # pas d'image arm64 : émulation (Rosetta) sur Mac Apple Silicon
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?à définir dans deploy/.env.prod}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+    volumes: [ "sqlserver-data:/var/opt/mssql" ]
+    networks: [ ecole ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null" ]
+      interval: 5s
+      retries: 30
+
+  # Une base par service, avec ses utilisateurs {service}_proprietaire et {service}_app.
+  sqlserver-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    entrypoint: [ "/bin/bash", "/init/init.sh" ]
+    environment:
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      ECOLE_PROPRIETAIRE_PASSWORD: ${ECOLE_PROPRIETAIRE_PASSWORD:?à définir dans deploy/.env.prod}
+      ECOLE_APP_PASSWORD: ${ECOLE_APP_PASSWORD:?à définir dans deploy/.env.prod}
+    volumes: [ "./sqlserver:/init:ro" ]
+    networks: [ ecole ]
+    depends_on:
+      sqlserver: { condition: service_healthy }
+    restart: "no"
+
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes: [ "kafka-data:/var/lib/kafka/data" ]
+    networks: [ ecole ]
+    healthcheck:
+      test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:29092 > /dev/null 2>&1" ]
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    networks: [ ecole ]
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      retries: 20
+
+  # Silo : fork maintenu de MinIO, même API S3 (les images minio/minio ne sont plus publiées).
+  minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-10-26T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ecole
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports: [ "${MINIO_CONSOLE_PORT:-19001}:9001" ]
+    volumes: [ "minio-data:/data" ]
+    networks: [ ecole ]
+
+  # Serveur SMTP de test : les e-mails envoyés par Communication s'affichent sur http://localhost:18025.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: [ "${MAILPIT_PORT:-18025}:8025" ]
+    networks: [ ecole ]
+
+  # Traces, métriques et logs OpenTelemetry des services.
+  aspire-dashboard:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:latest
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+    ports: [ "${DASHBOARD_PORT:-18888}:18888" ]
+    networks: [ ecole ]
+
+  # --- Jobs de migration (utilisateur propriétaire), puis services (utilisateur applicatif) ---
+  identite-migration:
+    <<: *dotnet
+    image: ecole/identite:local
+    build: { context: .., dockerfile: services/identite/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
+      Identite__AdministrateurInitial__Nom: Administrateur plateforme
+      Identite__AdministrateurInitial__Email: ${ADMIN_EMAIL:?à définir dans deploy/.env.prod}
+      Identite__AdministrateurInitial__MotDePasse: ${ADMIN_MOT_DE_PASSE:?à définir dans deploy/.env.prod}
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  identite:
+    <<: *dotnet
+    image: ecole/identite:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
+    depends_on:
+      identite-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  plateforme-migration:
+    <<: *dotnet
+    image: ecole/plateforme:local
+    build: { context: .., dockerfile: services/plateforme/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__plateforme-db: Server=sqlserver,1433;Database=plateforme_db;User Id=plateforme_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  plateforme:
+    <<: *dotnet
+    image: ecole/plateforme:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__plateforme-db: Server=sqlserver,1433;Database=plateforme_db;User Id=plateforme_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      plateforme-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  scolarite-migration:
+    <<: *dotnet
+    image: ecole/scolarite:local
+    build: { context: .., dockerfile: services/scolarite/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__scolarite-db: Server=sqlserver,1433;Database=scolarite_db;User Id=scolarite_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      Services__Identite: http://identite:8080
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  scolarite:
+    <<: *dotnet
+    image: ecole/scolarite:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__scolarite-db: Server=sqlserver,1433;Database=scolarite_db;User Id=scolarite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      Services__Identite: http://identite:8080
+    depends_on:
+      scolarite-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  evaluation-migration:
+    <<: *dotnet
+    image: ecole/evaluation:local
+    build: { context: .., dockerfile: services/evaluation/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__evaluation-db: Server=sqlserver,1433;Database=evaluation_db;User Id=evaluation_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  evaluation:
+    <<: *dotnet
+    image: ecole/evaluation:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__evaluation-db: Server=sqlserver,1433;Database=evaluation_db;User Id=evaluation_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      evaluation-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  vie-scolaire-migration:
+    <<: *dotnet
+    image: ecole/vie-scolaire:local
+    build: { context: .., dockerfile: services/vie-scolaire/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__vie-scolaire-db: Server=sqlserver,1433;Database=vie_scolaire_db;User Id=vie_scolaire_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  vie-scolaire:
+    <<: *dotnet
+    image: ecole/vie-scolaire:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__vie-scolaire-db: Server=sqlserver,1433;Database=vie_scolaire_db;User Id=vie_scolaire_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      vie-scolaire-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  finance-migration:
+    <<: *dotnet
+    image: ecole/finance:local
+    build: { context: .., dockerfile: services/finance/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  finance:
+    <<: *dotnet
+    image: ecole/finance:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
+    depends_on:
+      finance-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  rh-migration:
+    <<: *dotnet
+    image: ecole/rh:local
+    build: { context: .., dockerfile: services/rh/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__rh-db: Server=sqlserver,1433;Database=rh_db;User Id=rh_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      Rh__CleChiffrementMontants: ${RH_CLE_CHIFFREMENT_MONTANTS:?à définir dans deploy/.env.prod}
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  rh:
+    <<: *dotnet
+    image: ecole/rh:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__rh-db: Server=sqlserver,1433;Database=rh_db;User Id=rh_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      Rh__CleChiffrementMontants: ${RH_CLE_CHIFFREMENT_MONTANTS:?à définir dans deploy/.env.prod}
+    depends_on:
+      rh-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  communication-migration:
+    <<: *dotnet
+    image: ecole/communication:local
+    build: { context: .., dockerfile: services/communication/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      Communication__Fournisseurs__Email: Smtp
+      Communication__Email__Hote: mailpit
+      Communication__Email__Port: "1025"
+      Communication__Fournisseurs__Sms: Simulateur
+      Communication__Fournisseurs__WhatsApp: Simulateur
+      Communication__Fournisseurs__Push: Simulateur
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  communication:
+    <<: *dotnet
+    image: ecole/communication:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      Communication__Fournisseurs__Email: Smtp
+      Communication__Email__Hote: mailpit
+      Communication__Email__Port: "1025"
+      Communication__Fournisseurs__Sms: Simulateur
+      Communication__Fournisseurs__WhatsApp: Simulateur
+      Communication__Fournisseurs__Push: Simulateur
+    depends_on:
+      communication-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  reporting-migration:
+    <<: *dotnet
+    image: ecole/reporting:local
+    build: { context: .., dockerfile: services/reporting/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__reporting-db: Server=sqlserver,1433;Database=reporting_db;User Id=reporting_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  reporting:
+    <<: *dotnet
+    image: ecole/reporting:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__reporting-db: Server=sqlserver,1433;Database=reporting_db;User Id=reporting_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      reporting-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  administratif-migration:
+    <<: *dotnet
+    image: ecole/administratif:local
+    build: { context: .., dockerfile: services/administratif/Dockerfile }
+    command: [ "--migrer" ]
+    restart: "no"
+    environment:
+      <<: *env-commun
+      ConnectionStrings__administratif-db: Server=sqlserver,1433;Database=administratif_db;User Id=administratif_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
+      Administratif__UrlPublique: http://localhost:${GATEWAY_PORT:-8080}
+    depends_on:
+      sqlserver-init: { condition: service_completed_successfully }
+
+  administratif:
+    <<: *dotnet
+    image: ecole/administratif:local
+    environment:
+      <<: *env-commun
+      ConnectionStrings__administratif-db: Server=sqlserver,1433;Database=administratif_db;User Id=administratif_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
+      Administratif__UrlPublique: http://localhost:${GATEWAY_PORT:-8080}
+    depends_on:
+      administratif-migration: { condition: service_completed_successfully }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  # --- Point d'entrée unique ---------------------------------------------------
+  gateway:
+    <<: *dotnet
+    image: ecole/gateway:local
+    build: { context: .., dockerfile: gateway/Dockerfile }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__redis: redis:6379
+      Auth__Authority: http://identite:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+      Gateway__Destinations__identite: http://identite:8080
+      Gateway__Destinations__plateforme: http://plateforme:8080
+      Gateway__Destinations__scolarite: http://scolarite:8080
+      Gateway__Destinations__evaluation: http://evaluation:8080
+      Gateway__Destinations__vie-scolaire: http://vie-scolaire:8080
+      Gateway__Destinations__finance: http://finance:8080
+      Gateway__Destinations__rh: http://rh:8080
+      Gateway__Destinations__communication: http://communication:8080
+      Gateway__Destinations__reporting: http://reporting:8080
+      Gateway__Destinations__administratif: http://administratif:8080
+    ports: [ "${GATEWAY_PORT:-8080}:8080" ]
+    depends_on:
+      identite: { condition: service_started }
+      plateforme: { condition: service_started }
+      scolarite: { condition: service_started }
+      evaluation: { condition: service_started }
+      vie-scolaire: { condition: service_started }
+      finance: { condition: service_started }
+      rh: { condition: service_started }
+      communication: { condition: service_started }
+      reporting: { condition: service_started }
+      administratif: { condition: service_started }
+
+networks:
+  ecole:
+
+volumes:
+  sqlserver-data:
+  kafka-data:
+  minio-data:

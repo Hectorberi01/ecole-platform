@@ -3,7 +3,7 @@ import { AUJOURDHUI, dateCourte } from '../domain/format';
 import { administratif } from '../demo/administratif';
 import { classement, evaluation, moyenneGenerale, moyenneMatiere, planDe, tauxSaisie } from '../demo/evaluation';
 import { CATEGORIES_DEPENSES, echeancier, finance, impayesParClasse, soldeEleve } from '../demo/finance';
-import { plateforme } from '../demo/plateforme';
+import { montantFacture, plateforme, resteDu, statutFacture } from '../demo/plateforme';
 import { employeParId, heuresParSemaine, masse, MATIERES_SECONDAIRE, MOI_ENSEIGNANT, rh } from '../demo/rh';
 import { ENFANTS_DEMO, nomComplet, scolarite, type Niveau } from '../demo/scolarite';
 import { DEVOIRS_DEMO, vieScolaire } from '../demo/vieScolaire';
@@ -276,7 +276,7 @@ export class DemoApi implements EcoleApi {
       }),
       sanctionsAValider: vs.sanctions
         .filter((x) => x.statut === 'proposee')
-        .map((x) => ({ eleve: nomEleve(x.eleveId).nom, classe: nomEleve(x.eleveId).classe, motif: x.motif, proposePar: x.proposePar, date: dateCourte(x.date).slice(0, 5) })),
+        .map((x) => ({ id: x.id, eleve: nomEleve(x.eleveId).nom, classe: nomEleve(x.eleveId).classe, motif: x.motif, proposePar: x.proposePar, date: dateCourte(x.date).slice(0, 5) })),
       conseilsAVenir: secondaire
         .filter((c) => !ev.conseilsClos.includes(c.id))
         .slice(0, 4)
@@ -301,7 +301,7 @@ export class DemoApi implements EcoleApi {
         .map((i) => ({ eleve: nomComplet(eleve(i.eleveId)), classe: sco.classes.find((c) => c.id === i.classeId)?.nom ?? '', date: dateCourte(i.date).slice(0, 5), piecesManquantes: PIECES.filter((p) => !eleve(i.eleveId).pieces.includes(p)) })),
       demandesDocuments: adm.demandes
         .filter((d) => d.statut === 'demandee')
-        .map((d) => ({ type: d.type, eleve: nomComplet(eleve(d.eleveId)), demandeur: d.demandeur, date: dateCourte(d.date).slice(0, 5) })),
+        .map((d) => ({ id: d.id, type: d.type, eleve: nomComplet(eleve(d.eleveId)), demandeur: d.demandeur, date: dateCourte(d.date).slice(0, 5) })),
       transfertsEntrants: sco.transferts
         .filter((t) => t.sens === 'entrant' && t.etape < 6 && !t.annule)
         .map((t) => ({ eleve: t.eleveNom, ecoleOrigine: t.ecoleAutre, classe: t.classeSouhaitee, date: dateCourte(t.date).slice(0, 5), statut: t.etape >= 4 ? 'dossier-recu' : 'demande' })),
@@ -370,10 +370,10 @@ export class DemoApi implements EcoleApi {
     const groupees: AccueilEnseignant['seancesDuJour'] = [];
     for (const s of seances) {
       const prec = groupees.at(-1);
-      if (prec && prec.classe === classe(s.classeId) && prec.fin === s.debut) {
+      if (prec && !s.annulation && !prec.annulee && prec.classe === classe(s.classeId) && prec.fin === s.debut) {
         prec.fin = s.fin;
         prec.appelFait = prec.appelFait && s.appel === 'fait';
-      } else groupees.push({ debut: s.debut, fin: s.fin, classe: classe(s.classeId), matiere: s.matiere, salle: s.salle, appelFait: s.appel === 'fait' });
+      } else groupees.push({ seanceId: s.id, debut: s.debut, fin: s.fin, classe: classe(s.classeId), matiere: s.matiere, salle: s.salle, appelFait: s.appel === 'fait', annulee: !!s.annulation });
     }
     const aCompleter = ['se-4b-0912', 'se-tld-0812', ...seances.filter((s) => s.appel === 'fait').map((s) => s.id)].filter((id) => !vs.cahier.some((c) => c.seanceId === id));
     return attendre({
@@ -389,10 +389,10 @@ export class DemoApi implements EcoleApi {
         .map((id) => {
         const s = seances.find((x) => x.id === id);
         return s
-          ? { classe: classe(s.classeId), date: dateCourte(s.date).slice(0, 5), matiere: s.matiere }
+          ? { seanceId: id, classe: classe(s.classeId), date: dateCourte(s.date).slice(0, 5), matiere: s.matiere }
           : id === 'se-4b-0912'
-            ? { classe: '4e B', date: '09/12', matiere: 'Mathématiques' }
-            : { classe: 'Tle D', date: '08/12', matiere: 'Mathématiques' };
+            ? { seanceId: id, classe: '4e B', date: '09/12', matiere: 'Mathématiques' }
+            : { seanceId: id, classe: 'Tle D', date: '08/12', matiere: 'Mathématiques' };
         })
         .filter((c, i, l) => l.findIndex((x) => x.classe === c.classe && x.date === c.date) === i),
       heuresMois: heuresParSemaine(MOI_ENSEIGNANT)
@@ -415,10 +415,10 @@ export class DemoApi implements EcoleApi {
     return attendre({
       absentsDuJour: vs.absences
         .filter((a) => a.date === AUJOURDHUI)
-        .map((a) => ({ eleve: nomComplet(eleve(a.eleveId)), classe: classe(a.eleveId), depuis: dateCourte(a.date).slice(0, 5), parentPrevenu: a.parentPrevenu })),
+        .map((a) => ({ absenceId: a.id, eleve: nomComplet(eleve(a.eleveId)), classe: classe(a.eleveId), depuis: dateCourte(a.date).slice(0, 5), parentPrevenu: a.parentPrevenu })),
       justificatifsATraiter: vs.absences
         .filter((a) => a.justification === 'justificatif')
-        .map((a) => ({ eleve: nomComplet(eleve(a.eleveId)), classe: classe(a.eleveId), date: dateCourte(a.date).slice(0, 5), motif: a.motif ?? '' })),
+        .map((a) => ({ absenceId: a.id, eleve: nomComplet(eleve(a.eleveId)), classe: classe(a.eleveId), date: dateCourte(a.date).slice(0, 5), motif: a.motif ?? '' })),
       incidents: vs.incidents
         .filter((i) => i.date >= '2026-12-07')
         .map((i) => ({ date: dateCourte(i.date).slice(0, 5), eleve: i.eleves.map((id) => nomComplet(eleve(id))).join(', '), classe: classe(i.eleves[0]), nature: i.description, gravite: i.gravite })),
@@ -435,6 +435,7 @@ export class DemoApi implements EcoleApi {
       const e = sco.eleves.find((x) => x.id === id)!;
       const prochaine = echeancier(id, fin).find((t) => t.statut !== 'payee');
       return {
+        eleveId: id,
         nom: nomComplet(e),
         classe: sco.classes.find((c) => c.id === e.classeId)?.nom ?? '',
         ecole: 'CS Les Lauriers Calavi',
@@ -488,24 +489,25 @@ export class DemoApi implements EcoleApi {
   vueAdminPlateforme(): Promise<VueAdminPlateforme> {
     const pf = plateforme.lire();
     const statuts = ['prospect', 'essai', 'active', 'suspendue', 'resiliee'] as const;
-    const montant = (f: { effectif: number; prix: number }) => f.effectif * f.prix;
-    const enRetard = pf.factures.filter((f) => f.statut === 'en-retard');
+    const emises = pf.factures.filter((f) => f.etat === 'emise');
+    const montant = montantFacture;
+    const enRetard = emises.filter((f) => statutFacture(f) === 'en-retard');
     const nom = (id: string) => pf.ecoles.find((e) => e.id === id)?.nom ?? id;
     return attendre({
       ecolesParStatut: statuts.map((statut) => ({ statut, nombre: pf.ecoles.filter((e) => e.statut === statut).length })),
       elevesFactures: pf.ecoles.filter((e) => e.statut === 'active').reduce((s, e) => s + e.eleves, 0),
-      factureMois: pf.factures.filter((f) => f.periode === 'Décembre 2026').reduce((s, f) => s + montant(f), 0),
-      facturesEnRetard: { nombre: enRetard.length, montant: enRetard.reduce((s, f) => s + montant(f), 0) },
+      factureMois: emises.filter((f) => f.periode === 'Décembre 2026').reduce((s, f) => s + montant(f), 0),
+      facturesEnRetard: { nombre: enRetard.length, montant: enRetard.reduce((s, f) => s + resteDu(f), 0) },
       ticketsOuverts: pf.tickets
-        .filter((t) => t.statut !== 'resolu')
-        .map((t) => ({ numero: t.numero, ecole: nom(t.ecoleId), sujet: t.sujet, priorite: t.priorite, depuis: t.ouvertLe === AUJOURDHUI ? 'aujourd’hui' : `${Math.round((Date.parse(AUJOURDHUI) - Date.parse(t.ouvertLe)) / 86_400_000)} j` })),
-      essaisFinissant: pf.ecoles.filter((e) => e.statut === 'essai').map((e) => ({ ecole: e.nom, ville: e.ville, finLe: e.finAbonnement ? dateCourte(e.finAbonnement).slice(0, 5) : '—' })),
+        .filter((t) => t.statut === 'ouvert' || t.statut === 'pris-en-charge')
+        .map((t) => ({ id: t.id, numero: t.numero, ecole: nom(t.ecoleId), sujet: t.sujet, priorite: t.priorite, depuis: t.ouvertLe === AUJOURDHUI ? 'aujourd’hui' : `${Math.round((Date.parse(AUJOURDHUI) - Date.parse(t.ouvertLe)) / 86_400_000)} j` })),
+      essaisFinissant: pf.ecoles.filter((e) => e.statut === 'essai').map((e) => ({ ecoleId: e.id, ecole: e.nom, ville: e.ville, finLe: e.finAbonnement ? dateCourte(e.finAbonnement).slice(0, 5) : '—' })),
       factureParMois: [
         { mois: 'Juil.', montant: 1_215_000 },
         { mois: 'Août', montant: 1_215_000 },
         { mois: 'Sept.', montant: 1_780_000 },
         { mois: 'Oct.', montant: 1_810_000 },
-        ...(['Novembre 2026', 'Décembre 2026'] as const).map((periode, i) => ({ mois: ['Nov.', 'Déc.'][i], montant: pf.factures.filter((f) => f.periode === periode).reduce((s, f) => s + montant(f), 0) })),
+        ...(['Novembre 2026', 'Décembre 2026'] as const).map((periode, i) => ({ mois: ['Nov.', 'Déc.'][i], montant: emises.filter((f) => f.periode === periode).reduce((s, f) => s + montant(f), 0) })),
       ],
     });
   }

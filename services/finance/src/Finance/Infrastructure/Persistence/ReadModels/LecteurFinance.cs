@@ -5,7 +5,6 @@ using Finance.Application.Caisse.Queries.JournalDeCaisse;
 using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
-using Microsoft.EntityFrameworkCore;
 
 namespace Finance.Infrastructure.Persistence.ReadModels;
 
@@ -58,41 +57,43 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
         await db.ListeAsync<ImpayeDto>(
             """
             SELECT cl.classe_id, cl.nom AS classe, ec.eleve_id, COALESCE(ce.nom_complet, ce.matricule, '') AS eleve,
-                   sum(e.montant - e.montant_paye)::bigint AS en_retard, min(e.date_limite) AS plus_ancienne_echeance
+                   CAST(SUM(e.montant - e.montant_paye) AS bigint) AS en_retard, MIN(e.date_limite) AS plus_ancienne_echeance
             FROM echeances e
             JOIN echeanciers ec ON ec.id = e.echeancier_id
             JOIN inscriptions_connues i ON i.inscription_id = ec.inscription_id
             JOIN classes_connues cl ON cl.classe_id = i.classe_id
             LEFT JOIN comptes_eleves ce ON ce.eleve_id = ec.eleve_id AND ce.tenant_id = ec.tenant_id
             WHERE ec.tenant_id = @tenant AND e.statut IN ('AVenir', 'EnRetard') AND e.date_limite < @aujourdhui
-              AND (@classe::uuid IS NULL OR cl.classe_id = @classe)
+              AND (@classe IS NULL OR cl.classe_id = @classe)
             GROUP BY cl.classe_id, cl.nom, ec.eleve_id, ce.nom_complet, ce.matricule
-            HAVING sum(e.montant - e.montant_paye) > 0
+            HAVING SUM(e.montant - e.montant_paye) > 0
             ORDER BY cl.nom, eleve
             """,
             new { tenant = tenant.RequireTenantId(), classe, aujourdhui },
             cancellationToken);
 
-    // Sans école : app.verification_recu ne rend visible que le reçu de ce jeton (et son paiement).
+    // Sans école : SESSION_CONTEXT(N'verification_recu') ne rend visible que le reçu de ce jeton (et son paiement).
     public async Task<RecuVerifieDto?> RecuAsync(string jeton, CancellationToken cancellationToken)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        await db.PremierAsync<string>("SELECT set_config('app.verification_recu', @jeton, true)", new { jeton }, cancellationToken);
-        var ligne = await db.PremierAsync<LigneRecu>(
-            """
-            SELECT r.numero, COALESCE(ec.nom, '') AS ecole, p.montant, p.montant_devise AS devise, r.emis_le, r.annule_le IS NOT NULL AS annule
-            FROM recus r
-            JOIN paiements p ON p.id = r.paiement_id
-            LEFT JOIN ecoles_connues ec ON ec.ecole_id = p.tenant_id
-            WHERE r.jeton_verification = @jeton
-            """,
-            new { jeton },
+        var ligne = await db.AvecContexteAsync(
+            FinanceDbContext.CleVerificationRecu,
+            jeton,
+            () => db.PremierAsync<LigneRecu>(
+                """
+                SELECT r.numero, COALESCE(ec.nom, N'') AS ecole, p.montant, p.montant_devise AS devise, r.emis_le,
+                       CAST(CASE WHEN r.annule_le IS NOT NULL THEN 1 ELSE 0 END AS bit) AS annule
+                FROM recus r
+                JOIN paiements p ON p.id = r.paiement_id
+                LEFT JOIN ecoles_connues ec ON ec.ecole_id = p.tenant_id
+                WHERE r.jeton_verification = @jeton
+                """,
+                new { jeton },
+                cancellationToken),
             cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return ligne is null ? null : new RecuVerifieDto(ligne.Numero, ligne.Ecole, ligne.Montant, ligne.Devise.Trim(), new DateTimeOffset(DateTime.SpecifyKind(ligne.EmisLe, DateTimeKind.Utc)), ligne.Annule);
+        return ligne is null ? null : new RecuVerifieDto(ligne.Numero, ligne.Ecole, ligne.Montant, ligne.Devise.Trim(), ligne.EmisLe, ligne.Annule);
     }
 
     private sealed record LigneSession(Guid Id, string Poste, string Statut, long FondInitial, long? MontantCompte, long? Ecart);
 
-    private sealed record LigneRecu(string Numero, string Ecole, long Montant, string Devise, DateTime EmisLe, bool Annule);
+    private sealed record LigneRecu(string Numero, string Ecole, long Montant, string Devise, DateTimeOffset EmisLe, bool Annule);
 }

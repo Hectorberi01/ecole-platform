@@ -29,7 +29,14 @@ npm run package:win  # installateur Windows (release/Ecole-Setup-x.y.z.exe), san
 Copier `.env.example` en `.env` :
 
 - `VITE_API_MODE=demo` : données fictives embarquées (groupe « Les Lauriers », 3 écoles).
-- `VITE_API_MODE=http` + `VITE_API_BASE_URL` : appels à la passerelle.
+- `VITE_API_MODE=http` : la passerelle de la plateforme. En développement, `VITE_API_BASE_URL` reste vide et Vite relaie `/api` vers `VITE_PROXY_PASSERELLE` (par défaut la prod locale, `deploy/docker-compose.prod.yml`, remplie par `tools/Ecole.Amorcage`). Application packagée : `VITE_API_BASE_URL` = adresse publique de la passerelle, dont `Gateway:OriginesAutorisees` doit contenir l'origine du client.
+
+### Mode http
+
+- Connexion réelle : e-mail et mot de passe (personnel) ou téléphone et code SMS (familles ; en local, le code est dans les logs de Communication, tableau de bord http://localhost:18888). Comptes de l'amorçage : `fondateur@leslauriers.bj`, `directeur@…`, `censeur@…`, `secretariat@…`, `caisse@…`, `comptabilite@…`, mot de passe `COMPTES_MOT_DE_PASSE` de `deploy/.env.prod`.
+- Le jeton porte l'école choisie : il est renouvelé au changement d'école (`src/api/http/authentification.ts`).
+- Les données de démo sont vidées au démarrage ; chaque module branché remplit son store depuis la passerelle (`src/api/http/synchro`). Branché : Scolarité (années, classes, élèves, fiche et tuteurs, création de classe, d'élève et de tuteur). Les autres écrans restent vides en attendant leur branchement.
+- Tableaux de bord : calculés sur les mêmes stores tant que les routes « accueil » n'existent pas côté services.
 
 Les tableaux de bord sont calculés sur les mêmes données que les écrans : un encaissement, un appel ou une note publiée se retrouvent sur l’accueil. Les écoles de Cotonou et Porto-Novo, sans écrans détaillés, gardent des chiffres fixes pour la vue groupe.
 
@@ -68,6 +75,46 @@ Chaque rôle n’accède qu’aux chemins de son menu (sinon « Accès refusé �
 - Un parent est rattaché à au moins un enfant, un élève à sa fiche.
 - Fiche d’un compte : débloquer, réinitialiser le mot de passe, désactiver, ajouter ou retirer un rôle.
 
+## Transferts, documents, abonnements, factures
+
+- Transfert côté parent (`/transfert`) :
+  - le parent consent avec le code reçu par SMS (démo : `123456`), après avoir vu ce qui suit l'enfant et ce qui reste à l'école ;
+  - il peut aussi demander lui-même un transfert, ce qui vaut consentement, et l'annuler tant que l'élève n'est pas libéré.
+- Le motif de report d'un transfert ne doit contenir AUCUN chiffre (5 à 300 caractères), car il est montré au parent.
+- Le secrétariat peut refuser une demande de document (motif obligatoire, affiché au parent).
+- Admin plateforme, fiche d'une école : Renouveler (un an, prix inchangé) et Résilier (définitif, motif obligatoire, brouillons supprimés, impayés toujours dus), avec un historique.
+- Factures SaaS : brouillons préparés puis émis (numéro définitif à l'émission, plus modifiables ensuite). Paiements partiels et avoirs, jamais au-delà du reste dû. Détail et impression de la facture (`/factures-saas/:numero`).
+- Imprimer n'imprime que le document, sans le reste de l'app.
+- Sanctions : Proposée → Prononcée (validée) → Exécutée ou Annulée (motif, parents prévenus). Détail en panneau latéral (Vie scolaire, onglet Sanctions).
+- Appréciations du bulletin : par matière et générale, modifiables tant que les bulletins sont générés (brouillon) ; à défaut, appréciation proposée d'après la moyenne.
+- Sortie d'un employé (fiche employé) : fin de TOUS les contrats en cours, affectations libérées, rôles de l'école retirés du compte lié ; tout est listé avant confirmation. Un employé peut avoir un contrat mensuel et un contrat vacataire en même temps.
+- Feuille d'heures du vacataire (Mes heures) : brouillon, soumission, correction après rejet avec le motif affiché.
+- Tickets : Ouvert → Pris en charge → Résolu → Fermé. L'école ferme un ticket résolu ou le rouvre en répondant ; un ticket fermé ne reçoit plus de réponse.
+
+## Finance et paie
+
+- Frais facultatifs (tenue, cantine) : choisis à l'inscription, modifiables depuis l'échéancier de l'élève (bouton « Frais facultatifs »).
+- Réductions (fratrie, enfant du personnel, bourse) : NON cumulables, seule la plus forte s'applique, sur les tranches de scolarité.
+- Fournisseurs (`/fournisseurs`) : nom, téléphone béninois (01 suivi de 8 chiffres), catégorie, IFU facultatif. Une dépense peut être rattachée à un fournisseur.
+- Budgets (`/budgets`, onglet Budgets de la page Finance) : un plafond annuel par catégorie, jauge de consommation, alerte « Budget dépassé », y compris pendant la saisie d'une dépense.
+- Grand livre (`/grand-livre`) : écritures SYSCOHADA générées depuis les reçus (journaux CA et MM) et les dépenses (BQ), plus les écritures saisies (OD). Filtres compte et période, export CSV.
+- Saisir une écriture (`/grand-livre/nouvelle`) : au moins deux lignes, une ligne porte soit un débit soit un crédit, total débit = total crédit.
+- Contre-passation : une écriture saisie se contre-passe une seule fois, à une date égale ou postérieure. Une écriture générée s'annule depuis sa pièce (reçu ou dépense).
+- Primes et retenues (bulletin d'une paie préparée) : net = brut + primes − avances − retenues. La paie ne se valide pas tant qu'un net est négatif. Marquer la paie payée enregistre la dépense « Paie » et solde les avances.
+
+## Familles, dossier élève, traçabilité
+
+- Parent : « Mes enfants » (`/enfants`) et fiche de l'enfant (`/enfants/:id`) avec moyenne, absences à justifier, reste à payer, transfert et accès rapides. Bouton « Fiche » sur les cartes enfant de l'accueil.
+- Bulletins (`/bulletins`, parent et élève) : le bulletin de l'année apparaît une fois PUBLIÉ par l'école ; les bulletins d'écoles précédentes sont toujours visibles.
+- Bulletin reçu hors plateforme (fiche élève, onglet Bulletins) : saisi d'après le papier, scan obligatoire (PDF, JPG, PNG, 5 Mo). Refusé pour une école qui utilise la plateforme (ses bulletins arrivent avec le transfert). Un bulletin reçu par transfert ne se retire pas.
+- Modifier le dossier (`/eleves/:id/modifier`) : état civil, photo, téléphones des tuteurs (01 suivi de 8 chiffres), contact d'urgence, détacher un tuteur (jamais le dernier), retirer une pièce. Chaque modification est notée sur la fiche.
+- Créer un élève : s'il est déjà connu d'une autre école de la plateforme (même identifiant, ou même nom, date de naissance et prénoms proches), « Reprendre son identité » garde son identifiant et importe son parcours. Notes, paiements et sanctions de l'autre école ne suivent pas.
+- Cartes (onglet « Cartes des élèves ») : réimprimer crée un nouveau numéro (`…-V2`) et l'ancien ne passe plus à la vérification ; révoquer bloque la carte. La page Vérifier reconnaît les cartes : valide, remplacée ou révoquée.
+- Annuler une séance (surveillant, page Appel) : motif obligatoire, familles de la classe prévenues par SMS, plus d'appel possible.
+- Journal des notifications (`/journal-notifications`, direction) : canal, tentatives, statut Envoyée / Échouée / Abandonnée. Une relance qui échoue à la 3e tentative abandonne l'envoi. Export CSV.
+- Offres SaaS (`/offres`, admin plateforme) : prix par élève (100 à 5 000 FCFA, pas de 25), SMS inclus, modules. Le prix est FIGÉ à la souscription : changer le prix d'une offre ne touche pas les écoles déjà abonnées. « Changer d'offre » sur la fiche d'une école applique le prix actuel dès la prochaine facture. Une offre archivée n'est plus proposée.
+- Adresse inconnue : page « Page introuvable » avec retour à l'accueil.
+
 ## Moyens de paiement
 
 - Plateforme (`/paiements-plateforme`, admin plateforme) : catalogue des opérateurs (MTN MoMo, Moov Money, Celtiis Cash en direct ; FedaPay, KkiaPay en agrégateurs).
@@ -88,6 +135,7 @@ Les données sont générées au démarrage (graine fixe) et les actions les mod
 
 - Connexion : code SMS `123456`, mot de passe `demo`. La page de connexion liste les comptes de démonstration (bouton « Utiliser »). « Tous les rôles » (+229 01 90 00 00 00, demo@ecole.bj) ouvre tous les rôles des trois écoles Les Lauriers et l’admin plateforme.
 - Les comptes créés existent jusqu’au rechargement de la fenêtre ; la session reste ouverte au redémarrage.
+- Pièces jointes téléversées et logo : gardés en mémoire pour la session. Les exports (tableau de bord, modèle d’import, lignes en erreur) sont des CSV en « ; » lisibles par Excel.
 - Rôles parent et élève : famille Tossou (Ulrich en 3e A, Grâce en CM2 B).
 - Enseignant connecté : Rodrigue Hounkpatin (mathématiques).
 

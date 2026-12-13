@@ -41,7 +41,7 @@ public static class TachesExtensions
             });
             q.UsePersistentStore(store =>
             {
-                store.UsePostgres(source => source.ConnectionString = connexion);
+                store.UseSqlServer(source => source.ConnectionString = connexion);
                 store.UseSystemTextJsonSerializer();
                 store.UseClustering();
                 store.ConfigureStore(o =>

@@ -13,11 +13,12 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant) : ILecteu
     {
         var lignes = await db.ListeAsync<LigneEmploye>(
             """
-            SELECT e.id, e.nom, e.prenoms, e.date_embauche, e.statut = 'Actif' AS actif,
-                   (SELECT string_agg(p.type, ',' ORDER BY p.debut) FROM postes p WHERE p.employe_id = e.id AND (p.fin IS NULL OR p.fin >= current_date)) AS postes,
-                   (SELECT c.type FROM contrats c WHERE c.employe_id = e.id AND c.statut = 'EnCours' LIMIT 1) AS contrat
+            SELECT e.id, e.nom, e.prenoms, e.date_embauche, CAST(CASE WHEN e.statut = 'Actif' THEN 1 ELSE 0 END AS bit) AS actif,
+                   (SELECT STRING_AGG(p.type, ',') WITHIN GROUP (ORDER BY p.debut) FROM postes p
+                    WHERE p.employe_id = e.id AND (p.fin IS NULL OR p.fin >= CAST(SYSDATETIME() AS date))) AS postes,
+                   (SELECT TOP (1) c.type FROM contrats c WHERE c.employe_id = e.id AND c.statut = 'EnCours') AS contrat
             FROM employes e
-            WHERE e.tenant_id = @tenant AND (NOT @actifsSeulement OR e.statut = 'Actif')
+            WHERE e.tenant_id = @tenant AND (@actifsSeulement = 0 OR e.statut = 'Actif')
             ORDER BY e.nom, e.prenoms
             """,
             new { tenant = tenant.RequireTenantId(), actifsSeulement },

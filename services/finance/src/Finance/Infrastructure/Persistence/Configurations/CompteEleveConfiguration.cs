@@ -14,7 +14,7 @@ internal sealed class CompteEleveConfiguration : IEntityTypeConfiguration<Compte
         builder.Property(c => c.Matricule).HasMaxLength(20);
         builder.Property(c => c.NomComplet).HasMaxLength(250);
         builder.Property<long>("SoldeMontant").HasColumnName("solde");
-        builder.Property<string>("SoldeDevise").HasColumnName("solde_devise").HasColumnType("character(3)");
+        builder.Property<string>("SoldeDevise").HasColumnName("solde_devise").HasColumnType("nchar(3)");
         builder.Ignore(c => c.Solde);
         builder.HasIndex(c => new { c.TenantId, c.EleveId }).IsUnique();
     }

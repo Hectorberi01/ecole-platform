@@ -4,25 +4,31 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Administratif.Infrastructure.Persistence;
 
-/// <summary>Base administratif_db : documents (contenu figé jsonb + empreinte), cartes, examens, archives, outbox et inbox.</summary>
+/// <summary>Base administratif_db : documents (contenu figé en JSON + empreinte), cartes, examens, archives, outbox et inbox.</summary>
 public sealed class AdministratifDbContext(DbContextOptions<AdministratifDbContext> options, ITenantContext tenantContext)
     : EcoleDbContext(options, tenantContext)
 {
+    /// <summary>Clé de SESSION_CONTEXT : jeton du QR d'un document vérifié sans école courante.</summary>
+    public const string CleVerificationDocument = "verification_document";
+
     public override IEnumerable<string> SqlApresMigration =>
     [
-        // Numérotation des documents : une série par école, type et année, incrémentée sous verrou de ligne.
+        // Numérotation des documents : une série par école, type et année, incrémentée sous verrou.
         """
-        CREATE TABLE IF NOT EXISTS sequences_documents (
-            tenant_id uuid NOT NULL,
-            type character varying(60) NOT NULL,
-            annee integer NOT NULL,
-            dernier integer NOT NULL,
-            PRIMARY KEY (tenant_id, type, annee))
+        IF OBJECT_ID(N'dbo.sequences_documents', N'U') IS NULL
+            CREATE TABLE dbo.sequences_documents (
+                tenant_id uniqueidentifier NOT NULL,
+                type nvarchar(60) NOT NULL,
+                annee int NOT NULL,
+                dernier int NOT NULL,
+                CONSTRAINT pk_sequences_documents PRIMARY KEY (tenant_id, type, annee))
         """,
         RowLevelSecurity.EnableSql("sequences_documents"),
 
         // Vérification publique d'un document par le jeton de son QR, sans école courante.
-        "DROP POLICY IF EXISTS verification_document ON documents",
-        "CREATE POLICY verification_document ON documents FOR SELECT USING (jeton_verification = NULLIF(current_setting('app.verification_document', true), ''))",
+        RowLevelSecurity.EnableAvecLectureSql(
+            "documents",
+            [("jeton_verification", "nvarchar(64)")],
+            $"@jeton_verification = CAST(SESSION_CONTEXT(N'{CleVerificationDocument}') AS nvarchar(64))"),
     ];
 }

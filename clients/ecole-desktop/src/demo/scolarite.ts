@@ -53,6 +53,10 @@ export interface Eleve {
   pieces: string[];
   parcours: Array<{ annee: string; ecole: string; classe: string }>;
   arriveParTransfert?: string;
+  /** Photo d'identité (data URL). */
+  photo?: string;
+  /** Journal des modifications du dossier. */
+  modifications?: Array<{ date: string; quoi: string }>;
 }
 
 export type StatutInscription = 'demandee' | 'validee' | 'annulee' | 'transferee';
@@ -83,7 +87,26 @@ export interface Transfert {
   differe?: string;
   annule?: string;
   memeGroupe: boolean;
+  /** Le parent qui demande consent du même coup. */
+  demandePar?: 'ecole' | 'parent';
 }
+
+export const ANNUAIRE_ECOLES = ['CS Les Lauriers Cotonou', 'CS Les Lauriers Porto-Novo', 'Collège Saint-Michel', 'CEG Le Nokoué', 'CEG Godomey', 'CS La Rosée', 'EPP Le Phare', 'Complexe La Grâce'];
+export const ECOLES_DU_GROUPE = ['CS Les Lauriers Cotonou', 'CS Les Lauriers Porto-Novo'];
+export const ELEMENTS_TRANSFERABLES = ['État civil', 'Tuteurs', 'Bulletins publiés', 'Décisions du conseil', 'Documents officiels'];
+export const ELEMENTS_NON_TRANSFERABLES = ['Paiements', 'Impayés', 'Sanctions', 'Données médicales'];
+
+/** Motif de report visible du parent : 5 à 300 caractères, AUCUN chiffre (ni montant). */
+export function erreurMotifReport(motif: string): string | null {
+  const m = motif.trim();
+  if (m.length < 5) return '5 caractères au moins.';
+  if (m.length > 300) return '300 caractères au plus.';
+  if (/\d/.test(m)) return 'Le motif ne doit contenir aucun chiffre ni montant.';
+  return null;
+}
+
+/** Transfert en cours : ni annulé ni terminé. */
+export const transfertEnCours = (t: Transfert) => !t.annule && t.etape < 6;
 
 export interface Proposition {
   eleveId: string;
@@ -195,6 +218,8 @@ for (const [classeId, prenoms, sexe] of [['c15', 'Ulrich', 'M'], ['c9', 'Grâce'
   Object.assign(e, { nom: 'Tossou', prenoms, sexe, tuteurs: [tuteurTossou] });
   ENFANTS_DEMO.push(e.id);
 }
+// Ulrich vient d'un collège qui n'utilise pas la plateforme : bulletins saisis d'après le papier.
+eleves.find((x) => x.id === ENFANTS_DEMO[0])!.parcours = [{ annee: '2025-2026', ecole: 'Collège privé Les Cocotiers', classe: '4e B' }];
 
 const eleveEntrant = `e${num}`;
 eleves.push({
@@ -222,7 +247,8 @@ const transferts: Transfert[] = [
   { id: 'tr1', eleveId: eleveEntrant, eleveNom: 'Christelle Djossou', sens: 'entrant', ecoleAutre: 'CEG Godomey', classeSouhaitee: '4e', date: '2026-12-02', etape: 6, memeGroupe: false },
   { id: 'tr2', eleveId: null, eleveNom: 'Moïse Yessoufou', sens: 'entrant', ecoleAutre: 'CS La Rosée', classeSouhaitee: 'CM1', date: '2026-12-06', etape: 1, memeGroupe: false },
   { id: 'tr3', eleveId: 'e45', eleveNom: '', sens: 'sortant', ecoleAutre: 'CS Les Lauriers Cotonou', classeSouhaitee: 'CE2', date: '2026-12-04', etape: 2, memeGroupe: true },
-  { id: 'tr4', eleveId: 'e212', eleveNom: '', sens: 'sortant', ecoleAutre: 'Collège Saint-Michel', classeSouhaitee: '5e', date: '2026-11-28', etape: 2, differe: 'Frais du 1er trimestre non soldés : 45 000 FCFA restants.', memeGroupe: false },
+  { id: 'tr4', eleveId: 'e212', eleveNom: '', sens: 'sortant', ecoleAutre: 'Collège Saint-Michel', classeSouhaitee: '5e', date: '2026-11-28', etape: 2, differe: 'Frais du premier trimestre non soldés.', memeGroupe: false },
+  { id: 'tr6', eleveId: ENFANTS_DEMO[1], eleveNom: '', sens: 'sortant', ecoleAutre: 'Complexe La Grâce', classeSouhaitee: 'CM2', date: '2026-12-09', etape: 0, memeGroupe: false, demandePar: 'ecole' },
   { id: 'tr5', eleveId: 'e301', eleveNom: '', sens: 'sortant', ecoleAutre: 'CEG Le Nokoué', classeSouhaitee: '4e', date: '2026-11-15', etape: 6, memeGroupe: false },
 ];
 for (const t of transferts) {
@@ -292,6 +318,57 @@ export function tuteurParTelephone(tel: string) {
   return null;
 }
 
+/** Élèves connus d'autres écoles de la plateforme (démo) : leur identité peut être reprise. */
+export interface EleveConnu {
+  identifiant: string;
+  nom: string;
+  prenoms: string;
+  sexe: 'M' | 'F';
+  naissance: string;
+  lieu: string;
+  ecole: string;
+  classe: string;
+  annee: string;
+}
+
+export const ANNUAIRE_ELEVES_PLATEFORME: EleveConnu[] = [
+  { identifiant: 'EL-4F8T-2KD7', nom: 'Hounkpè', prenoms: 'Sèdjro Arnaud', sexe: 'M', naissance: '2013-05-12', lieu: 'Cotonou', ecole: 'Collège Saint-Michel', classe: '5e C', annee: '2025-2026' },
+  { identifiant: 'EL-9B2C-7PL4', nom: 'Agossa', prenoms: 'Merveille', sexe: 'F', naissance: '2016-09-03', lieu: 'Porto-Novo', ecole: 'CS Les Lauriers Porto-Novo', classe: 'CE2 A', annee: '2025-2026' },
+  { identifiant: 'EL-3H6R-5WN8', nom: 'Dossou-Yovo', prenoms: 'Brice', sexe: 'M', naissance: '2010-01-27', lieu: 'Abomey', ecole: 'CEG Le Nokoué', classe: '2nde C', annee: '2025-2026' },
+];
+
+const sansAccents = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/** Même identifiant, ou même nom, même date de naissance et prénoms proches. Jamais un élève déjà dans l'école. */
+export function elevesConnusPlateforme(nom: string, prenoms: string, naissance: string, identifiant = '') {
+  const dejaIci = new Set(scolarite.lire().eleves.map((e) => e.identifiant));
+  const id = identifiant.trim().toUpperCase();
+  return ANNUAIRE_ELEVES_PLATEFORME.filter(
+    (x) =>
+      !dejaIci.has(x.identifiant) &&
+      ((id.length >= 6 && x.identifiant === id) ||
+        (sansAccents(nom) === sansAccents(x.nom) && !!naissance && naissance === x.naissance && sansAccents(x.prenoms).startsWith(sansAccents(prenoms).slice(0, 3)) && prenoms.trim().length >= 2)),
+  );
+}
+
+export const telephoneBeninValide = (t: string) => /^(\+229)?01\d{8}$/.test(t.replace(/[\s.-]/g, ''));
+
+export function erreurEtatCivil(e: { nom: string; prenoms: string; naissance: string; lieu: string }) {
+  if (e.nom.trim().length < 2) return 'Le nom est obligatoire.';
+  if (e.prenoms.trim().length < 2) return 'Les prénoms sont obligatoires.';
+  if (!e.naissance) return 'La date de naissance est obligatoire.';
+  if (e.naissance < '1995-01-01' || e.naissance > '2024-12-31') return 'Date de naissance improbable pour un élève.';
+  if (e.lieu.trim().length < 2) return 'Le lieu de naissance est obligatoire.';
+  return null;
+}
+
+const noter = (e: Eleve, quoi: string): Eleve => ({ ...e, modifications: [{ date: AUJOURDHUI, quoi }, ...(e.modifications ?? [])] });
+const majEleve = (id: string, f: (e: Eleve) => Eleve) => scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === id ? f(e) : e)) }));
+
+/** Contenu des pièces téléversées pendant la session (data URL), par « élève/nom ». */
+export const FICHIERS_PIECES = new Map<string, string>();
+export const MAX_PIECES = 20;
+
 export const actionsScolarite = {
   ouvrirAnnee(a: Omit<AnneeScolaire, 'id' | 'statut'>) {
     scolarite.modifier((s) => ({ ...s, annees: [...s.annees, { ...a, id: nouvelId('a'), statut: 'preparation' }] }));
@@ -311,14 +388,46 @@ export const actionsScolarite = {
   fermerClasse(id: string) {
     scolarite.modifier((s) => ({ ...s, classes: s.classes.map((c) => (c.id === id ? { ...c, statut: 'fermee' } : c)) }));
   },
-  creerEleve(e: Omit<Eleve, 'id' | 'matricule' | 'identifiant'>): string {
+  /** Avec identifiantRepris : l'élève garde l'identifiant qu'il a déjà sur la plateforme. */
+  creerEleve(e: Omit<Eleve, 'id' | 'matricule' | 'identifiant'>, identifiantRepris?: string): string {
     const id = nouvelId('e');
     const n = scolarite.lire().eleves.length + 1;
+    const identifiant = identifiantRepris ?? `EL-${id.toUpperCase().replace('-', '')}-NEW`;
     scolarite.modifier((s) => ({
       ...s,
-      eleves: [...s.eleves, { ...e, id, matricule: `2026-${String(n).padStart(4, '0')}`, identifiant: `EL-${id.toUpperCase().replace('-', '')}-NEW` }],
+      eleves: [...s.eleves, { ...e, id, matricule: `2026-${String(n).padStart(4, '0')}`, identifiant }],
     }));
     return id;
+  },
+  modifierEtatCivil(id: string, ec: Pick<Eleve, 'nom' | 'prenoms' | 'sexe' | 'naissance' | 'lieu'>) {
+    if (erreurEtatCivil(ec)) return false;
+    majEleve(id, (e) => noter({ ...e, nom: ec.nom.trim(), prenoms: ec.prenoms.trim(), sexe: ec.sexe, naissance: ec.naissance, lieu: ec.lieu.trim() }, 'État civil modifié'));
+    return true;
+  },
+  definirPhoto(id: string, photo: string | undefined) {
+    majEleve(id, (e) => noter({ ...e, photo }, photo ? 'Photo remplacée' : 'Photo retirée'));
+  },
+  /** Téléphone et contact d'urgence ; il reste toujours au moins un contact d'urgence. */
+  modifierTuteurs(id: string, maj: Array<Pick<Tuteur, 'id' | 'telephone' | 'urgence'>>) {
+    if (maj.some((t) => !telephoneBeninValide(t.telephone)) || !maj.some((t) => t.urgence)) return false;
+    majEleve(id, (e) => noter({ ...e, tuteurs: e.tuteurs.map((t) => ({ ...t, ...maj.find((x) => x.id === t.id) })) }, 'Tuteurs mis à jour'));
+    return true;
+  },
+  /** Refusé pour le dernier tuteur ; si le contact d'urgence part, le premier restant le devient. */
+  detacherTuteur(id: string, tuteurId: string) {
+    const e = scolarite.lire().eleves.find((x) => x.id === id);
+    const t = e?.tuteurs.find((x) => x.id === tuteurId);
+    if (!e || !t || e.tuteurs.length < 2) return false;
+    majEleve(id, (x) => {
+      const restants = x.tuteurs.filter((y) => y.id !== tuteurId);
+      const tuteurs = restants.some((y) => y.urgence) ? restants : restants.map((y, i) => ({ ...y, urgence: i === 0 }));
+      return noter({ ...x, tuteurs }, `${t.nom} détaché(e) du dossier`);
+    });
+    return true;
+  },
+  retirerPiece(id: string, nom: string) {
+    FICHIERS_PIECES.delete(`${id}/${nom}`);
+    majEleve(id, (e) => noter({ ...e, pieces: e.pieces.filter((p) => p !== nom) }, `Pièce « ${nom} » retirée`));
   },
   importer(nombre: number) {
     const r2 = generateur(nombre);
@@ -340,6 +449,11 @@ export const actionsScolarite = {
       } satisfies Eleve;
     });
     scolarite.modifier((s) => ({ ...s, eleves: [...s.eleves, ...nouveaux] }));
+  },
+  /** Pièce jointe au dossier ; le contenu reste en mémoire (démo). */
+  ajouterPiece(eleveId: string, nom: string, contenu: string) {
+    FICHIERS_PIECES.set(`${eleveId}/${nom}`, contenu);
+    scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId && !e.pieces.includes(nom) ? { ...e, pieces: [...e.pieces, nom] } : e)) }));
   },
   ajouterTuteur(eleveId: string, t: Omit<Tuteur, 'id'>) {
     scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs: [...e.tuteurs, { ...t, id: nouvelId('t') }] } : e)) }));
@@ -376,15 +490,17 @@ export const actionsScolarite = {
   confirmerPropositions(ids: string[]) {
     scolarite.modifier((s) => ({ ...s, propositions: s.propositions.map((p) => (ids.includes(p.eleveId) ? { ...p, confirmee: true } : p)) }));
   },
-  demanderTransfert(eleveId: string, ecole: string, classe: string, memeGroupe: boolean) {
+  demanderTransfert(eleveId: string, ecole: string, classe: string, memeGroupe: boolean, demandePar: 'ecole' | 'parent' = 'ecole') {
     const e = eleveParId(eleveId)!;
+    const id = nouvelId('tr');
     scolarite.modifier((s) => ({
       ...s,
       transferts: [
-        { id: nouvelId('tr'), eleveId, eleveNom: nomComplet(e), sens: 'sortant', ecoleAutre: ecole, classeSouhaitee: classe, date: AUJOURDHUI, etape: memeGroupe ? 1 : 0, memeGroupe },
+        { id, eleveId, eleveNom: nomComplet(e), sens: 'sortant', ecoleAutre: ecole, classeSouhaitee: classe, date: AUJOURDHUI, etape: memeGroupe || demandePar === 'parent' ? 1 : 0, memeGroupe, demandePar },
         ...s.transferts,
       ],
     }));
+    return id;
   },
   avancerTransfert(id: string, etape: number) {
     scolarite.modifier((s) => ({ ...s, transferts: s.transferts.map((t) => (t.id === id ? { ...t, etape, differe: undefined } : t)) }));

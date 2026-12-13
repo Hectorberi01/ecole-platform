@@ -14,7 +14,7 @@ using BuildingBlocks.Domain;
 
 namespace Identite.Tests.Infrastructure;
 
-/// <summary>Dépôts, lecteur et hacheur sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Dépôts, lecteur et hacheur sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -54,7 +54,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
     }
 
     [Fact]
-    public async Task Une_ecriture_concurrente_est_refusee_par_xmin()
+    public async Task Une_ecriture_concurrente_est_refusee_par_la_version_de_ligne()
     {
         var utilisateur = Utilisateur.CreerAvecTelephone(NomAffiche.Depuis("Concurrent").Value, Telephone.Depuis(NouveauTelephone()).Value, Horloge);
         await EnregistrerAsync(s => s.GetRequiredService<IUtilisateurRepository>().Add(utilisateur));

@@ -19,5 +19,8 @@ public sealed class GatewayOptions
     /// <summary>Accepte l'en-tête X-Tenant-Id du client (développement uniquement).</summary>
     public bool AcceptTenantHeader { get; init; }
 
+    /// <summary>Origines des clients web (ex. https://app.ecole.bj) ; vide : pas de CORS.</summary>
+    public IList<string> OriginesAutorisees { get; init; } = [];
+
     public RateLimitOptions RateLimit { get; init; } = new();
 }

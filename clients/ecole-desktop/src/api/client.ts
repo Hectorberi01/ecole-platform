@@ -14,6 +14,7 @@ import type {
   VueAdminPlateforme,
 } from './types';
 import { DemoApi } from './demo';
+import { passerelle } from './http/passerelle';
 
 export interface EcoleApi {
   moi(): Promise<Utilisateur>;
@@ -44,20 +45,10 @@ export class ApiError extends Error {
  * les routes "accueil" sont à créer côté services (une requête par rôle).
  */
 export class HttpApi implements EcoleApi {
-  constructor(
-    private readonly baseUrl: string,
-    private readonly jeton: () => string | null,
-  ) {}
-
-  private async get<T>(chemin: string, ecoleId?: string): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' };
-    const jeton = this.jeton();
-    if (jeton) headers.Authorization = `Bearer ${jeton}`;
-    if (ecoleId) headers['X-Ecole-Id'] = ecoleId;
-
-    const reponse = await fetch(`${this.baseUrl}${chemin}`, { headers });
-    if (!reponse.ok) throw new ApiError(reponse.status, `${reponse.status} sur ${chemin}`);
-    return (await reponse.json()) as T;
+  /** L'école vient du jeton (choisie à la connexion) : ecoleId sert seulement aux vues multi-écoles. */
+  private get<T>(chemin: string, ecoleId?: string): Promise<T> {
+    void ecoleId;
+    return passerelle.get<T>(chemin);
   }
 
   moi() {
@@ -102,7 +93,10 @@ export class HttpApi implements EcoleApi {
 
 export const MODE_DEMO = (import.meta.env.VITE_API_MODE ?? 'demo') === 'demo';
 
-export function creerApi(jeton: () => string | null): EcoleApi {
-  if (MODE_DEMO) return new DemoApi();
-  return new HttpApi(import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080', jeton);
+/**
+ * Tableaux de bord : calculés sur les stores, remplis par la démo ou, en mode http, par la synchronisation.
+ * HttpApi prendra le relais quand les routes "accueil" existeront côté services.
+ */
+export function creerApi(): EcoleApi {
+  return new DemoApi();
 }

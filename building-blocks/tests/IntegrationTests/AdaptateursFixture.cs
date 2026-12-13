@@ -7,20 +7,21 @@ using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Persistence;
 using BuildingBlocks.Persistence.Socle;
 using BuildingBlocks.Tenancy;
+using BuildingBlocks.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using DotNet.Testcontainers.Builders;
 using DotNet.Testcontainers.Containers;
-using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
 using Testcontainers.Redis;
 
 namespace BuildingBlocks.IntegrationTests;
 
-/// <summary>PostgreSQL, Redis et MinIO réels ; Quartz en cluster sur PostgreSQL.</summary>
+/// <summary>SQL Server, Redis et MinIO réels ; Quartz en cluster sur SQL Server.</summary>
 public sealed class AdaptateursFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly MsSqlContainer _sqlServer = SqlServerDeTest.Creer();
     private readonly RedisContainer _redis = new RedisBuilder("redis:7-alpine").Build();
     private const string CleMinio = "ecole-test";
     private const string SecretMinio = "secret-de-test-minio";
@@ -38,13 +39,15 @@ public sealed class AdaptateursFixture : IAsyncLifetime
 
     public IHost Host { get; private set; } = null!;
 
+    private string ChaineConnexion => SqlServerDeTest.ChaineConnexion(_sqlServer, "adaptateurs_db");
+
     public async ValueTask InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _redis.StartAsync(), _minio.StartAsync());
+        await Task.WhenAll(_sqlServer.StartAsync(), _redis.StartAsync(), _minio.StartAsync());
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder();
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
         {
-            ["ConnectionStrings:test"] = _postgres.GetConnectionString(),
+            ["ConnectionStrings:test"] = ChaineConnexion,
             ["ConnectionStrings:redis"] = _redis.GetConnectionString(),
             ["Stockage:Url"] = $"http://{_minio.Hostname}:{_minio.GetMappedPublicPort(9000)}",
             ["Stockage:CleAcces"] = CleMinio,
@@ -71,8 +74,8 @@ public sealed class AdaptateursFixture : IAsyncLifetime
             await db.Database.EnsureCreatedAsync();
             foreach (var etape in scope.ServiceProvider.GetServices<IEtapeMigration>())
             {
-                await etape.ExecuterAsync(_postgres.GetConnectionString(), CancellationToken.None);
-                await etape.ExecuterAsync(_postgres.GetConnectionString(), CancellationToken.None);
+                await etape.ExecuterAsync(ChaineConnexion, CancellationToken.None);
+                await etape.ExecuterAsync(ChaineConnexion, CancellationToken.None);
             }
         }
 
@@ -83,7 +86,7 @@ public sealed class AdaptateursFixture : IAsyncLifetime
     {
         await Host.StopAsync();
         Host.Dispose();
-        await Task.WhenAll(_postgres.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask(), _minio.DisposeAsync().AsTask());
+        await Task.WhenAll(_sqlServer.DisposeAsync().AsTask(), _redis.DisposeAsync().AsTask(), _minio.DisposeAsync().AsTask());
     }
 
     public AsyncServiceScope Scope(Guid? ecole = null)

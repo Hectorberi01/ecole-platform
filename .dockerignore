@@ -1,0 +1,14 @@
+# Contexte de build des images .NET (racine du dépôt) : sources seulement.
+**/bin/
+**/obj/
+**/node_modules/
+**/*.user
+.agent/
+.git/
+.github/
+.idea/
+.vscode/
+clients/
+deploy/
+docs/
+scripts/

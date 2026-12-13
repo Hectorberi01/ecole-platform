@@ -28,6 +28,16 @@ public sealed class EvenementsEntrantsTests : IDisposable
     }
 
     [Fact]
+    public async Task Une_ecole_provisionnee_dans_un_groupe_garde_son_groupe()
+    {
+        var groupe = Guid.CreateVersion7();
+
+        await Recevoir(new EcoleProvisionnee(Ecoles.LesEtoiles.Value, "Les Étoiles", "Cotonou", "BJ", IdentiteDeTest.Maintenant, groupe));
+
+        _app.Service<EcolesEnMemoire>().Tous.ShouldHaveSingleItem().Groupe!.Value.Value.ShouldBe(groupe);
+    }
+
+    [Fact]
     public async Task Un_tuteur_rattache_recoit_un_compte_parent_une_seule_fois()
     {
         await Recevoir(Tuteur(Guid.CreateVersion7()));

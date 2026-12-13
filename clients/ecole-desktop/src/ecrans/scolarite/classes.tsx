@@ -11,6 +11,9 @@ import { actionsScolarite, effectif, NIVEAUX, nomComplet, scolarite, SECOND_CYCL
 import { useStore } from '../../demo/store';
 import { Initiales } from './commun';
 import { SearchX } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { executer } from '../../api/http/executer';
+import { scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 36. Classes
 export function ClassesPage() {
@@ -80,7 +83,12 @@ function CreerClasse({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={!valide}
             onClick={() => {
-              actionsScolarite.creerClasse({ nom: nom.trim(), niveau, serie: secondCycle ? serie : undefined, capacite: capacite as number });
+              const classe = { nom: nom.trim(), niveau, serie: secondCycle ? serie : undefined, capacite: capacite as number };
+              if (!MODE_DEMO) {
+                void executer(() => scolariteHttp.creerClasse(classe), `Classe ${nom} créée.`).then(fermer);
+                return;
+              }
+              actionsScolarite.creerClasse(classe);
               notifier(`Classe ${nom} créée.`);
               fermer();
             }}

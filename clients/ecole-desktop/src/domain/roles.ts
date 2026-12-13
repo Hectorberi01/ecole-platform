@@ -31,6 +31,13 @@ import {
   Columns3,
   KeyRound,
   Smartphone,
+  ArrowRightLeft,
+  BellRing,
+  BookText,
+  Package,
+  PiggyBank,
+  ScrollText,
+  Truck,
 } from 'lucide-react';
 
 /** Même code que le claim "role" des jetons émis par Identite. */
@@ -73,6 +80,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
     menu: [
       { label: 'Vue d’ensemble', path: '', icon: LayoutDashboard },
       { label: 'Écoles clientes', path: 'ecoles-clientes', icon: Building2 },
+      { label: 'Offres', path: 'offres', icon: Package },
       { label: 'Factures SaaS', path: 'factures-saas', icon: Receipt },
       { label: 'Tickets support', path: 'tickets', icon: LifeBuoy },
       { label: 'Comptes', path: 'comptes', icon: KeyRound },
@@ -93,6 +101,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Rapports', path: 'rapports', icon: BarChart3 },
       messages,
       { label: 'Annonces', path: 'annonces', icon: Megaphone },
+      { label: 'Journal des notifications', path: 'journal-notifications', icon: BellRing },
       { label: 'Paramètres de l’école', path: 'parametres', icon: Settings },
       { label: 'Abonnement', path: 'abonnement', icon: CreditCard },
     ],
@@ -112,6 +121,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Personnel', path: 'personnel', icon: Users },
       { label: 'Documents', path: 'documents', icon: FileText },
       { label: 'Rapports', path: 'rapports', icon: BarChart3 },
+      { label: 'Journal des notifications', path: 'journal-notifications', icon: BellRing },
       messages,
       { label: 'Paramètres', path: 'parametres', icon: Settings },
     ],
@@ -163,6 +173,9 @@ export const ROLES: Record<Role, RoleDefinition> = {
     menu: [
       { label: 'Accueil', path: '', icon: Home },
       { label: 'Dépenses', path: 'depenses', icon: Receipt },
+      { label: 'Fournisseurs', path: 'fournisseurs', icon: Truck },
+      { label: 'Budgets', path: 'budgets', icon: PiggyBank },
+      { label: 'Grand livre', path: 'grand-livre', icon: BookText },
       { label: 'Rapprochement Mobile Money', path: 'rapprochement', icon: Scaling },
       { label: 'Moyens de paiement', path: 'moyens-paiement', icon: Smartphone },
       { label: 'Paie', path: 'paie', icon: Wallet },
@@ -203,13 +216,16 @@ export const ROLES: Record<Role, RoleDefinition> = {
     supports: ['telephone'],
     menu: [
       { label: 'Accueil', path: '', icon: Home },
+      { label: 'Mes enfants', path: 'enfants', icon: Users },
       { label: 'Notes', path: 'notes', icon: ClipboardList },
+      { label: 'Bulletins', path: 'bulletins', icon: ScrollText },
       { label: 'Paiements', path: 'paiements', icon: Wallet },
       messages,
       { label: 'Emploi du temps', path: 'emploi-du-temps', icon: CalendarDays },
       { label: 'Devoirs', path: 'devoirs', icon: BookOpen },
       { label: 'Absences', path: 'absences', icon: ClipboardCheck },
       { label: 'Documents', path: 'documents', icon: FileText },
+      { label: 'Transfert', path: 'transfert', icon: ArrowRightLeft },
     ],
   },
   eleve: {
@@ -221,6 +237,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Emploi du temps', path: 'emploi-du-temps', icon: CalendarDays },
       { label: 'Devoirs', path: 'devoirs', icon: BookOpen },
       { label: 'Notes', path: 'notes', icon: ClipboardList },
+      { label: 'Bulletins', path: 'bulletins', icon: ScrollText },
       messages,
     ],
   },

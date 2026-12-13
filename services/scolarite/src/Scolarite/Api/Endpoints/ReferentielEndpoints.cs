@@ -3,6 +3,7 @@ using BuildingBlocks.Web.Api;
 using Scolarite.Application.Referentiel.Commands.CloturerAnneeScolaire;
 using Scolarite.Application.Referentiel.Commands.CreerClasse;
 using Scolarite.Application.Referentiel.Commands.OuvrirAnneeScolaire;
+using Scolarite.Application.Referentiel.Queries.ListerAnneesScolaires;
 using Scolarite.Application.Referentiel.Queries.ListerClasses;
 
 namespace Scolarite.Api.Endpoints;
@@ -16,6 +17,9 @@ internal static class ReferentielEndpoints
         referentiel.MapPost("/annees-scolaires", (OuvrirAnneeScolaireCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/scolarite/v1/annees-scolaires/{id}"))
             .Pour<OuvrirAnneeScolaireCommand>();
+
+        referentiel.MapGet("/annees-scolaires", (ISender sender, CancellationToken ct) => sender.Send(new ListerAnneesScolairesQuery(), ct).Ok())
+            .Pour<ListerAnneesScolairesQuery>();
 
         referentiel.MapPost("/annees-scolaires/{id:guid}/cloture", (Guid id, ISender sender, CancellationToken ct) =>
                 sender.Send(new CloturerAnneeScolaireCommand(id), ct).SansContenu())

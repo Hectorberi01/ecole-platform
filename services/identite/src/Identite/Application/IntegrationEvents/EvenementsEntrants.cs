@@ -30,7 +30,7 @@ internal sealed class EvenementsEntrants(ISender sender) :
     public async Task HandleAsync(EcoleProvisionnee data, IntegrationEventContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
-        (await sender.Send(new CreerEcoleCommand(data.EcoleId, data.Nom), cancellationToken)).LeverSiEchec(nameof(EcoleProvisionnee));
+        (await sender.Send(new CreerEcoleCommand(data.EcoleId, data.Nom, data.GroupeScolaireId), cancellationToken)).LeverSiEchec(nameof(EcoleProvisionnee));
     }
 
     public async Task HandleAsync(TuteurRattache data, IntegrationEventContext context, CancellationToken cancellationToken)

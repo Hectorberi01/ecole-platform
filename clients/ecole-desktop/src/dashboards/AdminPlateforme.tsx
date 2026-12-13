@@ -1,6 +1,10 @@
 import { Building2, LifeBuoy, Receipt, Users } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import type { StatutEcoleCliente, VueAdminPlateforme } from '../api/types';
 import { Barres, Colonnes } from '../components/charts';
+import { Confirmation, useOuverture } from '../components/dialogue';
+import { notifier } from '../components/toast';
+import { actionsPlateforme } from '../demo/plateforme';
 import { Badge, Bouton, Card, Grille, Liste, PageHeader, StatTile, Tableau, type Ton } from '../components/ui';
 import { axeCompact, entier, fcfa, montantCompact } from '../domain/format';
 import { useSession } from '../session/SessionContext';
@@ -18,11 +22,21 @@ const PRIORITE: Record<string, Ton> = { haute: 'critique', normale: 'attention',
 
 export function AccueilAdminPlateforme() {
   const { api } = useSession();
+  const naviguer = useNavigate();
+  const [activation, ouvrirActivation, fermerActivation] = useOuverture<{ ecoleId: string; ecole: string }>();
   return (
     <>
-      <PageHeader titre="Vue d’ensemble" sousTitre="Plateforme École · toutes les écoles clientes" actions={<Bouton variante="primaire" icone={Building2}>Nouvelle école</Bouton>} />
+      <PageHeader
+        titre="Vue d’ensemble"
+        sousTitre="Plateforme École · toutes les écoles clientes"
+        actions={
+          <Bouton variante="primaire" icone={Building2} onClick={() => naviguer('/ecoles-clientes?action=nouvelle')}>
+            Nouvelle école
+          </Bouton>
+        }
+      />
       <Charge cle="admin" charger={() => api.vueAdminPlateforme()}>
-        {(d: VueAdminPlateforme) => (
+        {(d: VueAdminPlateforme, recharger) => (
           <>
             <Grille colonnes={4}>
               <StatTile libelle="Écoles actives" icone={Building2} valeur={entier(d.ecolesParStatut.find((s) => s.statut === 'active')?.nombre ?? 0)} detail={`${d.ecolesParStatut.find((s) => s.statut === 'essai')?.nombre ?? 0} en essai`} />
@@ -45,7 +59,14 @@ export function AccueilAdminPlateforme() {
               </Card>
             </div>
             <div className="grid grid-main">
-              <Card titre="Tickets ouverts" action={<Bouton variante="fantome" icone={LifeBuoy}>Tous les tickets</Bouton>}>
+              <Card
+                titre="Tickets ouverts"
+                action={
+                  <Bouton variante="fantome" icone={LifeBuoy} onClick={() => naviguer('/tickets')}>
+                    Tous les tickets
+                  </Bouton>
+                }
+              >
                 <Tableau
                   lignes={d.ticketsOuverts}
                   colonnes={[
@@ -67,12 +88,26 @@ export function AccueilAdminPlateforme() {
                           {e.ville} · fin le {e.finLe}
                         </div>
                       </div>
-                      <Bouton>Activer</Bouton>
+                      <Bouton onClick={() => ouvrirActivation({ ecoleId: e.ecoleId, ecole: e.ecole })}>Activer</Bouton>
                     </li>
                   ))}
                 </Liste>
               </Card>
             </div>
+            {activation && (
+              <Confirmation
+                titre={`Activer l’abonnement de ${activation.ecole} ?`}
+                message="L’essai prend fin : l’école passe en abonnement payant jusqu’au 31/08/2027."
+                consequences={['L’école sera incluse dans la prochaine émission des factures SaaS.']}
+                libelleAction="Activer l’abonnement"
+                fermer={fermerActivation}
+                confirmer={() => {
+                  actionsPlateforme.changerStatut(activation.ecoleId, 'active', '2027-08-31');
+                  notifier(`Abonnement de ${activation.ecole} activé.`);
+                  recharger();
+                }}
+              />
+            )}
           </>
         )}
       </Charge>

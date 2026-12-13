@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Finance.Infrastructure.Persistence.Configurations;
 
-/// <summary>Plafonds et consommation par catégorie en jsonb ({"Fournitures": 150000}, montants XOF).</summary>
+/// <summary>Plafonds et consommation par catégorie en JSON ({"Fournitures": 150000}, montants XOF).</summary>
 internal sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
 {
     public void Configure(EntityTypeBuilder<Budget> builder)
@@ -20,13 +20,15 @@ internal sealed class BudgetConfiguration : IEntityTypeConfiguration<Budget>
         builder.HasIndex(b => new { b.TenantId, b.AnneeScolaire }).IsUnique();
         builder.Ignore(b => b.Plafonds);
         builder.Ignore(b => b.Consomme);
-        builder.Property<Dictionary<CategorieDepense, Money>>("_plafonds").HasColumnName("plafonds").HasColumnType("jsonb")
+        builder.Property<Dictionary<CategorieDepense, Money>>("_plafonds").HasColumnName("plafonds").HasColumnType("nvarchar(max)")
             .HasConversion(MontantsJson.Convertisseur, MontantsJson.Comparateur);
-        builder.Property<Dictionary<CategorieDepense, Money>>("_consomme").HasColumnName("consomme").HasColumnType("jsonb")
+        builder.Property<Dictionary<CategorieDepense, Money>>("_consomme").HasColumnName("consomme").HasColumnType("nvarchar(max)")
             .HasConversion(MontantsJson.Convertisseur, MontantsJson.Comparateur);
-        builder.Property<HashSet<DepenseId>>("_depenses").HasColumnName("depenses")
+        builder.Property<HashSet<DepenseId>>("_depenses").HasColumnName("depenses").HasColumnType("nvarchar(max)")
             .HasConversion(
-                new ValueConverter<HashSet<DepenseId>, Guid[]>(d => d.Select(x => x.Value).ToArray(), v => v.Select(x => new DepenseId(x)).ToHashSet()),
+                new ValueConverter<HashSet<DepenseId>, string>(
+                    d => JsonSerializer.Serialize(d.Select(x => x.Value), (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<Guid[]>(v, (JsonSerializerOptions?)null)!.Select(x => new DepenseId(x)).ToHashSet()),
                 new ValueComparer<HashSet<DepenseId>>((a, b) => a!.SetEquals(b!), d => d.Count, d => d.ToHashSet()));
     }
 

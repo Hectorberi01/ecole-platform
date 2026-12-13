@@ -8,6 +8,7 @@ public enum TypePoste
     Secretariat,
     Intendance,
     Comptabilite,
+    Caisse,
     Surveillance,
     Entretien,
     Gardiennage,

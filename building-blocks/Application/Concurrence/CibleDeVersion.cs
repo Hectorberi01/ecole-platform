@@ -19,7 +19,7 @@ public static class CibleDeVersion
     }
 
     /// <summary>Lève ConflitDeVersionException si la version lue diffère de celle attendue.</summary>
-    public static void Verifier(VersionAttendue attendue, uint? version)
+    public static void Verifier(VersionAttendue attendue, ulong? version)
     {
         ArgumentNullException.ThrowIfNull(attendue);
         if (attendue.Attendue is { } exigee && version is { } lue && lue != exigee)
@@ -29,7 +29,7 @@ public static class CibleDeVersion
     }
 
     /// <summary>Au chargement : l'agrégat de la ressource {id} doit être à la version attendue (409 avant toute règle métier).</summary>
-    public static void VerifierAuChargement(VersionAttendue attendue, object agregat, uint version)
+    public static void VerifierAuChargement(VersionAttendue attendue, object agregat, ulong version)
     {
         ArgumentNullException.ThrowIfNull(attendue);
         if (attendue is { Ressource: { } ressource, Attendue: not null } && Identifiant(agregat) == ressource)

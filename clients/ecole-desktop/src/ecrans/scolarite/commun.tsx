@@ -1,7 +1,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Onglets } from '../../components/navigation';
 import type { Ton } from '../../components/ui';
-import type { StatutInscription } from '../../demo/scolarite';
+import { ETAPES_TRANSFERT, type Eleve, type StatutInscription, type Transfert } from '../../demo/scolarite';
 
 /** Onglets qui naviguent entre des routes sœurs. */
 export function OngletsRoutes({ onglets }: { onglets: Array<{ chemin: string; libelle: string }> }) {
@@ -33,4 +33,18 @@ export function Initiales({ nom, grand }: { nom: string; grand?: boolean }) {
       {lettres}
     </span>
   );
+}
+
+export function statutTransfert(t: Transfert): { ton: Ton; libelle: string } {
+  if (t.annule) return { ton: 'critique', libelle: 'Annulé' };
+  if (t.differe) return { ton: 'serieux', libelle: 'Différé' };
+  if (t.etape === 6) return { ton: 'bon', libelle: 'Accueilli' };
+  if (t.etape === 5) return { ton: 'bon', libelle: 'Transféré' };
+  if (t.etape === 0) return { ton: 'attention', libelle: 'Consentement du parent attendu' };
+  return { ton: t.etape >= 2 ? 'info' : 'attention', libelle: ETAPES_TRANSFERT[t.etape] };
+}
+
+/** Photo d'identité de l'élève, ou ses initiales. */
+export function PhotoEleve({ eleve }: { eleve: Eleve }) {
+  return eleve.photo ? <img className="avatar avatar-xl photo" src={eleve.photo} alt={`Photo de ${eleve.prenoms} ${eleve.nom}`} /> : <Initiales nom={`${eleve.prenoms} ${eleve.nom}`} grand />;
 }

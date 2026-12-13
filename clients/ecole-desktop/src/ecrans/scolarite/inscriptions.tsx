@@ -6,12 +6,17 @@ import { Champ, Choix, Formulaire, Texte } from '../../components/formulaire';
 import { Frise, Onglets } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
-import { Badge, Bouton, Card, Infos, PageHeader, Vide, type Ton } from '../../components/ui';
+import { Badge, Bouton, Card, Infos, PageHeader, Vide } from '../../components/ui';
 import { dateCourte } from '../../domain/format';
 import {
   actionsScolarite,
+  ANNUAIRE_ECOLES,
   classeDe,
+  ECOLES_DU_GROUPE,
   effectif,
+  ELEMENTS_NON_TRANSFERABLES,
+  ELEMENTS_TRANSFERABLES,
+  erreurMotifReport,
   ETAPES_TRANSFERT,
   nomComplet,
   scolarite,
@@ -19,7 +24,9 @@ import {
   type Transfert,
 } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { OngletsRoutes, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { FraisInscription } from '../finance/frais';
+import { actionsFinance, finance, grilleDe, type MotifReduction } from '../../demo/finance';
+import { OngletsRoutes, statutTransfert, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
 
 const ONGLETS_INSCRIPTIONS = [
   { chemin: '/inscriptions', libelle: 'Inscriptions' },
@@ -93,6 +100,9 @@ export function DemanderInscriptionPage() {
   const [recherche, setRecherche] = useState('');
   const [eleveId, setEleveId] = useState('');
   const [classeId, setClasseId] = useState('');
+  const [choisis, setChoisis] = useState<string[]>([]);
+  const [motifs, setMotifs] = useState<MotifReduction[]>([]);
+  const fin = useStore(finance);
   const candidats = useMemo(() => {
     const t = recherche.trim().toLowerCase();
     if (t.length < 2) return [];
@@ -103,6 +113,7 @@ export function DemanderInscriptionPage() {
   const type: Inscription['type'] = eleve?.arriveParTransfert ? 'transfert' : anciennes.some((i) => i.statut === 'validee') ? 'reinscription' : 'nouvelle';
   const dejaInscrit = anciennes.some((i) => i.annee === '2026-2027' && (i.statut === 'validee' || i.statut === 'demandee'));
   const ouvertes = etat.classes.filter((c) => c.statut === 'ouverte');
+  const grille = grilleDe(etat.classes.find((c) => c.id === classeId)?.niveau, fin);
   return (
     <>
       <PageHeader titre="Demander une inscription" retour="/inscriptions" />
@@ -155,6 +166,7 @@ export function DemanderInscriptionPage() {
               desactive={!eleve || !classeId || dejaInscrit}
               onClick={() => {
                 actionsScolarite.demanderInscription(eleveId, classeId, type);
+                if (grille) actionsFinance.fixerFraisInscription(eleveId, grille, choisis, motifs);
                 notifier('Inscription demandée : la place est réservée.');
                 naviguer('/inscriptions');
               }}
@@ -164,6 +176,11 @@ export function DemanderInscriptionPage() {
           </div>
         </Card>
       </div>
+      {grille && eleve && (
+        <Card titre="Frais de l’année" className="mt">
+          <FraisInscription grille={grille} choisis={choisis} onChoisis={setChoisis} motifs={motifs} onMotifs={setMotifs} existantes={fin.reductions.filter((r) => r.eleveId === eleveId)} />
+        </Card>
+      )}
     </>
   );
 }
@@ -331,16 +348,6 @@ export function ReinscriptionsPage({ retour }: { retour?: string }) {
 
 // 48-52. Transferts
 
-const ELEMENTS_TRANSFERABLES = ['État civil', 'Bulletins', 'Parcours scolaire'];
-const ELEMENTS_NON_TRANSFERABLES = ['Paiements', 'Impayés', 'Sanctions', 'Données médicales'];
-
-function statutTransfert(t: Transfert): { ton: Ton; libelle: string } {
-  if (t.annule) return { ton: 'critique', libelle: 'Annulé' };
-  if (t.differe) return { ton: 'serieux', libelle: 'Différé' };
-  if (t.etape === 6) return { ton: 'bon', libelle: 'Accueilli' };
-  if (t.etape === 5) return { ton: 'bon', libelle: 'Transféré' };
-  return { ton: t.etape >= 2 ? 'info' : 'attention', libelle: ETAPES_TRANSFERT[t.etape] };
-}
 
 export function TransfertsPage() {
   const etat = useStore(scolarite);
@@ -384,8 +391,8 @@ export function TransfertsPage() {
   );
 }
 
-const ANNUAIRE = ['CS Les Lauriers Cotonou', 'CS Les Lauriers Porto-Novo', 'Collège Saint-Michel', 'CEG Le Nokoué', 'CEG Godomey', 'CS La Rosée', 'EPP Le Phare', 'Complexe La Grâce'];
-const GROUPE = ['CS Les Lauriers Cotonou', 'CS Les Lauriers Porto-Novo'];
+const ANNUAIRE = ANNUAIRE_ECOLES;
+const GROUPE = ECOLES_DU_GROUPE;
 
 // 50. Demander un transfert
 export function DemanderTransfertPage() {
@@ -530,7 +537,7 @@ export function TransfertDetailPage() {
             etapes={ETAPES_TRANSFERT.map((e, i) => ({
               libelle: e,
               date: i === 0 ? dateCourte(t.date) : undefined,
-              note: i === 1 && t.memeGroupe ? 'Automatique (même groupe)' : i === 3 && t.differe ? `Différé : ${t.differe}` : undefined,
+              note: i === 1 && t.memeGroupe ? 'Automatique (même groupe)' : i === 1 && t.demandePar === 'parent' ? 'Demandé par le parent' : i === 3 && t.differe ? `Différé : ${t.differe}` : undefined,
             }))}
           />
           {t.annule && <p className="callout callout-critique">Annulé : {t.annule}</p>}
@@ -576,8 +583,9 @@ export function TransfertDetailPage() {
       {report && (
         <Confirmation
           titre="Différer la libération"
-          message="Le motif est visible du parent dans l’application."
+          message="Le motif est visible du parent dans l’application. Il ne doit contenir aucun chiffre ni montant."
           motif="obligatoire"
+          validerMotif={erreurMotifReport}
           libelleAction="Différer"
           fermer={fermerReport}
           confirmer={(m) => {

@@ -1,3 +1,4 @@
+import { JournalNotificationsPage } from './journal';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarClock, Megaphone, MessageSquarePlus, Paperclip, Pencil, Send, Smartphone } from 'lucide-react';
 import { Dialogue, useOuverture } from '../../components/dialogue';
@@ -565,4 +566,5 @@ export function AnnoncesPage() {
 export const ROUTES_COMMUNICATION: Route[] = [
   { chemin: 'messages', element: <MessagesPage /> },
   { chemin: 'annonces', element: <AnnoncesPage /> },
+  { chemin: 'journal-notifications', element: <JournalNotificationsPage /> },
 ];

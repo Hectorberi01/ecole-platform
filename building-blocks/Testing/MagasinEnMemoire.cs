@@ -7,17 +7,17 @@ namespace BuildingBlocks.Testing;
 public sealed class MagasinEnMemoire
 {
     private readonly ConcurrentDictionary<Type, object> _tables = new();
-    private readonly ConditionalWeakTable<object, StrongBox<uint>> _versions = new();
-    private uint _xmin;
+    private readonly ConditionalWeakTable<object, StrongBox<ulong>> _versions = new();
+    private ulong _derniere;
 
-    /// <summary>Version simulée (xmin) : 0 tant que l'agrégat n'est pas enregistré.</summary>
-    public uint Version(object agregat) => _versions.TryGetValue(agregat, out var v) ? v.Value : 0;
+    /// <summary>Version simulée (rowversion) : 0 tant que l'agrégat n'est pas enregistré.</summary>
+    public ulong Version(object agregat) => _versions.TryGetValue(agregat, out var v) ? v.Value : 0;
 
-    /// <summary>Comme PostgreSQL : chaque écriture de la ligne donne un nouveau xmin.</summary>
-    public uint Ecrire(object agregat)
+    /// <summary>Comme SQL Server : chaque écriture de la ligne donne une nouvelle rowversion.</summary>
+    public ulong Ecrire(object agregat)
     {
-        var suivant = Interlocked.Increment(ref _xmin);
-        _versions.AddOrUpdate(agregat, new StrongBox<uint>(suivant));
+        var suivant = Interlocked.Increment(ref _derniere);
+        _versions.AddOrUpdate(agregat, new StrongBox<ulong>(suivant));
         return suivant;
     }
 

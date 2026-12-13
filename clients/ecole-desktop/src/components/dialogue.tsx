@@ -52,6 +52,7 @@ export function Confirmation({
   message,
   consequences,
   motif,
+  validerMotif,
   libelleAction,
   danger,
   fermer,
@@ -61,13 +62,16 @@ export function Confirmation({
   message?: ReactNode;
   consequences?: string[];
   motif?: 'obligatoire' | 'facultatif';
+  /** Règle métier sur le motif : message d'erreur, ou null s'il est valable. */
+  validerMotif?: (motif: string) => string | null;
   libelleAction: string;
   danger?: boolean;
   fermer: () => void;
   confirmer: (motif: string) => void;
 }) {
   const [texte, setTexte] = useState('');
-  const bloque = motif === 'obligatoire' && texte.trim().length < 3;
+  const erreur = validerMotif && texte.trim() ? validerMotif(texte) : null;
+  const bloque = (motif === 'obligatoire' && texte.trim().length < 3) || !!erreur || (!!validerMotif && motif === 'obligatoire' && !texte.trim());
   return (
     <Dialogue
       titre={titre}
@@ -99,7 +103,7 @@ export function Confirmation({
         </ul>
       )}
       {motif && (
-        <Champ libelle={motif === 'obligatoire' ? 'Motif (obligatoire)' : 'Motif'}>
+        <Champ libelle={motif === 'obligatoire' ? 'Motif (obligatoire)' : 'Motif'} erreur={erreur ?? undefined}>
           <Zone valeur={texte} onChange={setTexte} />
         </Champ>
       )}
@@ -127,7 +131,7 @@ export function PanneauLateral({ titre, fermer, children, actions }: { titre: st
 }
 
 /** Ouvre/ferme un dialogue : const [d, ouvrir, fermer] = useOuverture<T>(). */
-export function useOuverture<T = true>() {
-  const [valeur, setValeur] = useState<T | null>(null);
+export function useOuverture<T = true>(initiale: T | null = null) {
+  const [valeur, setValeur] = useState<T | null>(initiale);
   return [valeur, (v: T) => setValeur(v), () => setValeur(null)] as const;
 }

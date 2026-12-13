@@ -15,7 +15,7 @@ using Plateforme.Tests.Domain.Builders;
 
 namespace Plateforme.Tests.Infrastructure;
 
-/// <summary>Dépôts, lecteur SQL et journal des accès sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Dépôts, lecteur SQL et journal des accès sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -52,6 +52,20 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         ligne.ElevesFactures.ShouldBe(2);
         (await scope.ServiceProvider.GetRequiredService<IAbonnementRepository>().EnCoursAsync(ecole.Id, Ct))!.Id.ShouldBe(abonnement.Id);
         (await scope.ServiceProvider.GetRequiredService<IAbonnementRepository>().AFacturerAsync(new DateOnly(2026, 9, 2), Ct)).ShouldContain(a => a.Id == abonnement.Id);
+    }
+
+    [Fact]
+    public async Task Le_catalogue_relit_les_offres_et_leur_prix()
+    {
+        var offre = Offre.Creer($"Offre {Guid.NewGuid():N}", PrixParEleve.Depuis(Money.FromXof(450)).Value, QuotaSmsInclus.Depuis(300).Value).Value;
+        await EnregistrerAsync(s => s.GetRequiredService<IOffreRepository>().Add(offre));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var catalogue = await scope.ServiceProvider.GetRequiredService<ILecteurPlateforme>().OffresAsync(Ct);
+        var relue = await scope.ServiceProvider.GetRequiredService<IOffreRepository>().ParNomAsync(offre.Nom, Ct);
+
+        catalogue.ShouldContain(o => o.Id == offre.Id.Value && o.PrixParEleve == 450 && o.Devise == "XOF" && o.QuotaSmsMensuel == 300 && o.EstProposee);
+        relue!.Id.ShouldBe(offre.Id);
     }
 
     [Fact]
@@ -113,7 +127,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         await using var autre = factory.Services.CreateAsyncScope();
         var db = autre.ServiceProvider.GetRequiredService<PlateformeDbContext>();
         (await db.Set<AccesAssistance>().AsNoTracking().SingleAsync(a => a.Id == acces.Id, Ct)).Statut.ShouldBe(StatutAcces.Revoque);
-        await Should.ThrowAsync<Npgsql.PostgresException>(() =>
+        await Should.ThrowAsync<Microsoft.Data.SqlClient.SqlException>(() =>
             db.Database.ExecuteSqlAsync($"UPDATE acces_assistance SET motif = 'réécrit' WHERE id = {acces.Id.Value}", Ct));
     }
 

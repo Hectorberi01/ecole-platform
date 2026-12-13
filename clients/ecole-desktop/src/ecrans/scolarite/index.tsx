@@ -1,6 +1,6 @@
 import type { Route } from '../registre';
 import { ClasseDetailPage, ClassesPage } from './classes';
-import { CreerElevePage, ElevesPage, FicheElevePage, ImportElevesPage } from './eleves';
+import { CreerElevePage, ElevesPage, FicheElevePage, ModifierElevePage, ImportElevesPage } from './eleves';
 import {
   DemanderInscriptionPage,
   DemanderTransfertPage,
@@ -22,6 +22,7 @@ export const ROUTES_LOT_2_4: Route[] = [
   { chemin: 'eleves/nouveau', element: <CreerElevePage /> },
   { chemin: 'eleves/import', element: <ImportElevesPage /> },
   { chemin: 'eleves/:id', element: <FicheElevePage /> },
+  { chemin: 'eleves/:id/modifier', element: <ModifierElevePage /> },
   { chemin: 'inscriptions', element: <InscriptionsPage /> },
   { chemin: 'inscriptions/nouvelle', element: <DemanderInscriptionPage /> },
   { chemin: 'inscriptions/reinscriptions', element: <ReinscriptionsPage /> },

@@ -127,6 +127,28 @@ public sealed class GatewayTests(EchoServiceFixture echo) : IClassFixture<EchoSe
         (await autre.GetAsync(new Uri("/api/scolarite/v1/eleves", UriKind.Relative), TestContext.Current.CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task Une_origine_autorisee_recoit_les_en_tetes_cors_et_les_autres_non()
+    {
+        var factory = Gateway().WithWebHostBuilder(b => b.UseSetting("Gateway:OriginesAutorisees:0", "https://app.ecole.test"));
+        using var client = Client(factory);
+
+        async Task<HttpResponseMessage> PreVol(string origine)
+        {
+            using var requete = new HttpRequestMessage(HttpMethod.Options, "/api/scolarite/v1/eleves");
+            requete.Headers.Add("Origin", origine);
+            requete.Headers.Add("Access-Control-Request-Method", "POST");
+            requete.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+            return await client.SendAsync(requete, TestContext.Current.CancellationToken);
+        }
+
+        using var autorisee = await PreVol("https://app.ecole.test");
+        using var inconnue = await PreVol("https://pirate.test");
+
+        autorisee.Headers.GetValues("Access-Control-Allow-Origin").ShouldBe(["https://app.ecole.test"]);
+        inconnue.Headers.Contains("Access-Control-Allow-Origin").ShouldBeFalse();
+    }
+
     private sealed class EcolesSuspenduesDeTest(params Guid[] suspendues) : IEtatEcoles
     {
         public ValueTask<bool> EstSuspendueAsync(Guid ecole, CancellationToken cancellationToken) => ValueTask.FromResult(suspendues.Contains(ecole));

@@ -22,7 +22,7 @@ public sealed class VersionAuChargementInterceptor : IMaterializationInterceptor
             && materializationData.Context is EcoleDbContext { VersionAttendue: { } attendue }
             && materializationData.EntityType.FindProperty(ConcurrenceInterceptor.Colonne) is not null)
         {
-            CibleDeVersion.VerifierAuChargement(attendue, entity, materializationData.GetPropertyValue<uint>(ConcurrenceInterceptor.Colonne));
+            CibleDeVersion.VerifierAuChargement(attendue, entity, materializationData.GetPropertyValue<ulong>(ConcurrenceInterceptor.Colonne));
         }
 
         return entity;

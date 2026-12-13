@@ -6,9 +6,9 @@ using BuildingBlocks.Messaging;
 using BuildingBlocks.Messaging.Inbox;
 using BuildingBlocks.Messaging.Kafka;
 using BuildingBlocks.Messaging.Outbox;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 
 namespace BuildingBlocks.IntegrationTests;
 
@@ -145,38 +145,45 @@ public sealed class MessagingTests(MessagingFixture fixture) : IClassFixture<Mes
     }
 
     [Fact]
-    public async Task La_rls_postgresql_isole_les_tenants_pour_un_role_applicatif()
+    public async Task La_rls_sql_server_isole_les_tenants_pour_un_utilisateur_applicatif()
     {
         var tenantA = Guid.CreateVersion7();
         var tenantB = Guid.CreateVersion7();
         await AddCoursAsync(tenantA, "SVT A");
         await AddCoursAsync(tenantB, "SVT B");
 
-        await using (var admin = new NpgsqlConnection(fixture.PostgresConnectionString))
+        await using (var admin = new SqlConnection(fixture.SqlServerConnectionString))
         {
             await admin.OpenAsync(TestContext.Current.CancellationToken);
-            await using var create = new NpgsqlCommand(
-                "DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ecole_app') THEN CREATE ROLE ecole_app LOGIN PASSWORD 'ecole_app'; END IF; END $$; GRANT SELECT, INSERT ON cours TO ecole_app;",
+            await using var create = new SqlCommand(
+                """
+                IF SUSER_ID(N'ecole_app') IS NULL CREATE LOGIN ecole_app WITH PASSWORD = N'Ecole_app_2026!', CHECK_POLICY = OFF;
+                IF DATABASE_PRINCIPAL_ID(N'ecole_app') IS NULL CREATE USER ecole_app FOR LOGIN ecole_app;
+                GRANT SELECT, INSERT ON dbo.cours TO ecole_app;
+                """,
                 admin);
             await create.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
-        var appConnection = new NpgsqlConnectionStringBuilder(fixture.PostgresConnectionString) { Username = "ecole_app", Password = "ecole_app" }.ConnectionString;
-        await using var connection = new NpgsqlConnection(appConnection);
+        var appConnection = new SqlConnectionStringBuilder(fixture.SqlServerConnectionString) { UserID = "ecole_app", Password = "Ecole_app_2026!" }.ConnectionString;
+        await using var connection = new SqlConnection(appConnection);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
 
-        (await ScalarAsync(connection, "SELECT count(*) FROM cours")).ShouldBe(0L);
+        (await ScalarAsync(connection, "SELECT COUNT_BIG(*) FROM cours")).ShouldBe(0L);
 
-        await using (var set = new NpgsqlCommand($"SELECT set_config('app.tenant_id', '{tenantA}', false)", connection))
+        await using (var set = new SqlCommand("EXEC sp_set_session_context @key = N'tenant_id', @value = @tenant", connection))
         {
+            set.Parameters.AddWithValue("@tenant", tenantA);
             await set.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
         }
 
-        (await ScalarAsync(connection, $"SELECT count(*) FROM cours WHERE tenant_id = '{tenantB}'")).ShouldBe(0L);
-        (await ScalarAsync(connection, $"SELECT count(*) FROM cours WHERE tenant_id = '{tenantA}'")).ShouldBe(1L);
+        (await ScalarAsync(connection, $"SELECT COUNT_BIG(*) FROM cours WHERE tenant_id = '{tenantB}'")).ShouldBe(0L);
+        (await ScalarAsync(connection, $"SELECT COUNT_BIG(*) FROM cours WHERE tenant_id = '{tenantA}'")).ShouldBe(1L);
 
-        await using var insert = new NpgsqlCommand($"INSERT INTO cours (id, tenant_id, nom) VALUES ('{Guid.CreateVersion7()}', '{tenantB}', 'Intrus')", connection);
-        await Should.ThrowAsync<PostgresException>(() => insert.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+#pragma warning disable CA2100 // Identifiants générés par le test.
+        await using var insert = new SqlCommand($"INSERT INTO cours (id, tenant_id, nom) VALUES ('{Guid.CreateVersion7()}', '{tenantB}', N'Intrus')", connection);
+#pragma warning restore CA2100
+        await Should.ThrowAsync<SqlException>(() => insert.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
     }
 
     private async Task AddCoursAsync(Guid tenant, string nom)
@@ -193,9 +200,11 @@ public sealed class MessagingTests(MessagingFixture fixture) : IClassFixture<Mes
         return await scope.ServiceProvider.GetRequiredService<TestDbContext>().Receptions.CountAsync(r => r.CoursId == coursId);
     }
 
-    private static async Task<long> ScalarAsync(NpgsqlConnection connection, string sql)
+    private static async Task<long> ScalarAsync(SqlConnection connection, string sql)
     {
-        await using var command = new NpgsqlCommand(sql, connection);
+#pragma warning disable CA2100 // Requêtes de test, identifiants générés par le test.
+        await using var command = new SqlCommand(sql, connection);
+#pragma warning restore CA2100
         return (long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 

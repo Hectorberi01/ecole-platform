@@ -20,6 +20,7 @@ public static class ConversionsEchanges
             RoleUtilisateurDto.Parent => Role.Parent,
             RoleUtilisateurDto.Eleve => Role.Eleve,
             RoleUtilisateurDto.AdministrateurPlateforme => Role.AdministrateurPlateforme,
+            RoleUtilisateurDto.Caissier => Role.Caissier,
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 
@@ -37,6 +38,7 @@ public static class ConversionsEchanges
             Role.Parent => RoleUtilisateurDto.Parent,
             Role.Eleve => RoleUtilisateurDto.Eleve,
             Role.AdministrateurPlateforme => RoleUtilisateurDto.AdministrateurPlateforme,
+            Role.Caissier => RoleUtilisateurDto.Caissier,
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 

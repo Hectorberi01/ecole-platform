@@ -11,7 +11,7 @@ namespace Microsoft.Extensions.Hosting;
 public static class Extensions
 {
     /// <summary>Sources de traces de la plateforme (spans Kafka publish/process).</summary>
-    private static readonly string[] TraceSources = ["Ecole.Messaging", "Npgsql"];
+    private static readonly string[] TraceSources = ["Ecole.Messaging"];
 
     public static TBuilder AddServiceDefaults<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder

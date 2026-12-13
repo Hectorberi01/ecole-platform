@@ -1,10 +1,12 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
-import { creerApi, type EcoleApi } from '../api/client';
+import { creerApi, MODE_DEMO, type EcoleApi } from '../api/client';
+import { auth } from '../api/http/authentification';
 import type { EcoleResume, Utilisateur } from '../api/types';
 import type { Role } from '../domain/roles';
 import { comptesStore, PLATEFORME_ID, type Compte } from '../demo/comptes';
 import { plateforme } from '../demo/plateforme';
 import { useStore } from '../demo/store';
+import { useSessionHttp } from './sessionHttp';
 
 interface Session {
   api: EcoleApi;
@@ -15,7 +17,8 @@ interface Session {
   ecoleBloquee: boolean;
   role: Role | null;
   rolesDisponibles: Role[];
-  choisir: (ecoleId: string, role: Role) => void;
+  /** Mode http : renouvelle le jeton pour l'école choisie avant de la sélectionner. */
+  choisir: (ecoleId: string, role: Role) => void | Promise<void>;
   connecter: (compteId: string) => void;
   deconnecter: () => void;
 }
@@ -43,9 +46,8 @@ function ecrire(cle: string, valeur: unknown) {
   }
 }
 
-export function SessionProvider({ children }: { children: ReactNode }) {
-  // Le jeton viendra d'Identite quand l'app sera branchée sur la passerelle.
-  const api = useMemo(() => creerApi(() => null), []);
+function SessionProviderDemo({ children }: { children: ReactNode }) {
+  const api = useMemo(() => creerApi(), []);
   const { comptes } = useStore(comptesStore);
   const { ecoles } = useStore(plateforme);
   const [compteId, setCompteId] = useState<string | null>(() => lire<string | null>(CLE_COMPTE, null));
@@ -90,6 +92,51 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     </SessionContext.Provider>
   );
 }
+
+/** Mode http : comptes, écoles et rôles viennent d'Identité ; le jeton suit l'école choisie. */
+function SessionProviderHttp({ children }: { children: ReactNode }) {
+  const api = useMemo(() => creerApi(), []);
+  const http = useSessionHttp();
+  const [selection, setSelection] = useState(() => lire<{ ecoleId?: string; role?: Role }>(CLE_SELECTION, {}));
+
+  const rattachement = http.utilisateur?.rattachements.find((r) => r.ecole.id === selection.ecoleId) ?? http.utilisateur?.rattachements[0];
+  const rolesDisponibles = rattachement?.roles ?? [];
+  const role = selection.role && rolesDisponibles.includes(selection.role) ? selection.role : (rolesDisponibles[0] ?? null);
+
+  const choisir = async (ecoleId: string, nouveauRole: Role) => {
+    await http.entrerDansEcole(ecoleId);
+    const suivant = { ecoleId, role: nouveauRole };
+    setSelection(suivant);
+    ecrire(CLE_SELECTION, suivant);
+  };
+
+  const deconnecter = () => {
+    setSelection({});
+    ecrire(CLE_SELECTION, null);
+    void auth.deconnexion();
+  };
+
+  return (
+    <SessionContext.Provider
+      value={{
+        api,
+        compte: http.compte,
+        utilisateur: http.utilisateur,
+        ecole: rattachement?.ecole ?? null,
+        ecoleBloquee: rattachement ? http.ecolesInactives.has(rattachement.ecole.id) : false,
+        role,
+        rolesDisponibles,
+        choisir,
+        connecter: () => undefined,
+        deconnecter,
+      }}
+    >
+      {children}
+    </SessionContext.Provider>
+  );
+}
+
+export const SessionProvider = MODE_DEMO ? SessionProviderDemo : SessionProviderHttp;
 
 export function useSession(): Session {
   const session = useContext(SessionContext);

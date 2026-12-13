@@ -78,7 +78,7 @@ public static class ConventionsEcole
         ArgumentNullException.ThrowIfNull(entite);
         var argent = entite.ComplexProperty(propriete);
         argent.Property(m => m.Amount).HasColumnName(nom);
-        argent.Property(m => m.Currency).HasColumnName($"{nom}_devise").HasColumnType("character(3)");
+        argent.Property(m => m.Currency).HasColumnName($"{nom}_devise").HasColumnType("nchar(3)");
         return argent;
     }
 
@@ -89,7 +89,7 @@ public static class ConventionsEcole
         ArgumentNullException.ThrowIfNull(entite);
         var argent = entite.ComplexProperty(propriete);
         argent.Property(m => m.Amount).HasColumnName(nom);
-        argent.Property(m => m.Currency).HasColumnName($"{nom}_devise").HasColumnType("character(3)");
+        argent.Property(m => m.Currency).HasColumnName($"{nom}_devise").HasColumnType("nchar(3)");
         return argent;
     }
 

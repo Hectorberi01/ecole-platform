@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="..\..\building-blocks\Testing\BuildingBlocks.Testing.csproj" />
     <ProjectReference Include="..\..\services\scolarite\src\Scolarite\Scolarite.csproj" />
     <ProjectReference Include="..\..\services\finance\src\Finance\Finance.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="Testcontainers.Kafka" />
   </ItemGroup>
 </Project>

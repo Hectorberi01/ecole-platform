@@ -14,4 +14,5 @@ public enum RoleUtilisateurDto
     Parent,
     Eleve,
     AdministrateurPlateforme,
+    Caissier,
 }

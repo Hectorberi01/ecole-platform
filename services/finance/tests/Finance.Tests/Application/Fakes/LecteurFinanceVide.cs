@@ -6,7 +6,7 @@ using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
 
 namespace Finance.Tests.Application.Fakes;
 
-/// <summary>Lectures SQL testées sur PostgreSQL (Infrastructure) ; ici, rien à lire.</summary>
+/// <summary>Lectures SQL testées sur SQL Server (Infrastructure) ; ici, rien à lire.</summary>
 public sealed class LecteurFinanceVide : ILecteurFinance
 {
     public Task<SoldeEleveDto?> SoldeEleveAsync(Guid eleve, CancellationToken cancellationToken) => Task.FromResult<SoldeEleveDto?>(null);

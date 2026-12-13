@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { BadgeCheck, CloudOff, FilePlus2, FileText, Gavel, Pencil, Printer, Save, SearchX, Send, Sparkles } from 'lucide-react';
+import { BadgeCheck, CloudOff, FilePlus2, FileText, Gavel, Pencil, PenLine, Printer, Save, SearchX, Send, Sparkles } from 'lucide-react';
 import { Barres } from '../../components/charts';
-import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
+import { Confirmation, Dialogue, PanneauLateral, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille, QrVerification } from '../../components/document';
 import { Champ, Choix, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
 import { Onglets } from '../../components/navigation';
@@ -12,7 +12,9 @@ import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide, type 
 import { dateCourte } from '../../domain/format';
 import {
   actionsEvaluation,
-  appreciation,
+  appreciationGenerale,
+  appreciationMatiere,
+  LONGUEUR_APPRECIATION,
   classement,
   decisionProposee,
   evaluation,
@@ -29,14 +31,14 @@ import {
   type TypeEval,
 } from '../../demo/evaluation';
 import { employeParId, MOI_ENSEIGNANT, MATIERES_SECONDAIRE, rh } from '../../demo/rh';
-import { classeDe, nomComplet, scolarite, type Eleve } from '../../demo/scolarite';
+import { classeDe, nomComplet, scolarite, type Classe, type Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(2).replace('.', ','));
 const fmtNote = (n: Note) => (n === null ? '—' : n === 'abs' ? 'Abs.' : String(n).replace('.', ','));
-const SECONDAIRE = ['6e', '5e', '4e', '3e', '2nde', '1ère', 'Tle'];
+export const SECONDAIRE = ['6e', '5e', '4e', '3e', '2nde', '1ère', 'Tle'];
 
 // 96. Mes évaluations (enseignant)
 function MesEvaluations() {
@@ -452,7 +454,7 @@ function ModificationsAApprouver() {
   );
 }
 
-const STATUT_BULLETINS: Record<StatutBulletins, { ton: Ton; libelle: string }> = {
+export const STATUT_BULLETINS: Record<StatutBulletins, { ton: Ton; libelle: string }> = {
   'non-genere': { ton: 'neutre', libelle: 'Non générés' },
   genere: { ton: 'attention', libelle: 'Générés' },
   valide: { ton: 'info', libelle: 'Validés' },
@@ -642,7 +644,7 @@ export function BulletinsClassePage() {
               { cle: 'r', libelle: 'Rang', align: 'droite', rendu: (l) => `${l.rang}${l.rang === 1 ? 'er' : 'e'}` },
               { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
               { cle: 'm', libelle: 'Moyenne générale', align: 'droite', rendu: (l) => fmt(l.moyenne) },
-              { cle: 'a', libelle: 'Appréciation', rendu: (l) => appreciation(l.moyenne) },
+              { cle: 'a', libelle: 'Appréciation', rendu: (l) => appreciationGenerale(l.eleve.id, l.moyenne, ev) },
               { cle: 'o', libelle: '', align: 'droite', rendu: (l) => <Link to={`/notes/bulletins/${classe.id}/${l.eleve.id}`}>Aperçu</Link> },
             ]}
           />
@@ -668,11 +670,104 @@ export function BulletinsClassePage() {
   );
 }
 
+/** Bulletin du 1er trimestre, tel qu'imprimé et vu par la famille. */
+export function DocumentBulletin({ classe, eleve }: { classe: Classe; eleve: Eleve }) {
+  const ev = useStore(evaluation);
+  const plan = planDe(classe.niveau, ev);
+  const rangs = classement(classe.id, ev);
+  const moi = rangs.find((r) => r.eleve.id === eleve.id);
+  if (!plan || !moi) return null;
+  const moyennesClasse = rangs.map((r) => r.moyenne).filter((m): m is number => m !== null);
+  return (
+  <Feuille>
+    <EnteteEcole ecole="Complexe scolaire Les Lauriers — Abomey-Calavi" sousTitre="Année scolaire 2026-2027" />
+    <h3>BULLETIN DE NOTES — 1ER TRIMESTRE</h3>
+    <table>
+      <tbody>
+        <tr>
+          <th>Élève</th>
+          <td>{nomComplet(eleve)}</td>
+          <th>Matricule</th>
+          <td>{eleve.matricule}</td>
+        </tr>
+        <tr>
+          <th>Classe</th>
+          <td>{classe.nom}</td>
+          <th>Effectif</th>
+          <td>{rangs.length}</td>
+        </tr>
+      </tbody>
+    </table>
+    <table className="mt">
+      <thead>
+        <tr>
+          <th>Matière</th>
+          <th className="num">Coef.</th>
+          <th className="num">Moyenne</th>
+          <th className="num">Moy. × coef.</th>
+          <th>Appréciation</th>
+        </tr>
+      </thead>
+      <tbody>
+        {plan.matieres.map((m) => {
+          const moy = moyenneMatiere(eleve.id, classe.id, m.matiere, ev);
+          return (
+            <tr key={m.matiere}>
+              <td>{m.matiere}</td>
+              <td className="num">{m.coefficient}</td>
+              <td className="num">{fmt(moy)}</td>
+              <td className="num">{moy === null ? '—' : fmt(moy * m.coefficient)}</td>
+              <td>{appreciationMatiere(eleve.id, m.matiere, moy, ev)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    <table className="mt">
+      <tbody>
+        <tr>
+          <th>Moyenne générale</th>
+          <td>
+            <strong>{fmt(moi.moyenne)} / 20</strong>
+          </td>
+          <th>Rang</th>
+          <td>
+            <strong>
+              {moi.rang}
+              {moi.rang === 1 ? 'er' : 'e'} / {rangs.length}
+            </strong>
+          </td>
+        </tr>
+        <tr>
+          <th>Plus forte moyenne</th>
+          <td>{fmt(Math.max(...moyennesClasse))}</td>
+          <th>Plus faible moyenne</th>
+          <td>{fmt(Math.min(...moyennesClasse))}</td>
+        </tr>
+        <tr>
+          <th>Appréciation du conseil</th>
+          <td colSpan={3}>{appreciationGenerale(eleve.id, moi.moyenne, ev)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div className="paper-foot">
+      <div className="small">
+        Le directeur
+        <br />
+        Signature et cachet
+      </div>
+      <QrVerification valeur={`BUL-2026-T1-${eleve.matricule}`} />
+    </div>
+  </Feuille>
+  );
+}
+
 // 104. Aperçu d'un bulletin
 export function BulletinElevePage() {
   const { classeId, eleveId } = useParams();
   const ev = useStore(evaluation);
   const sco = useStore(scolarite);
+  const [appreciations, ouvrirAppreciations, fermerAppreciations] = useOuverture();
   const classe = classeDe(sco, classeId ?? null);
   const eleve = sco.eleves.find((e) => e.id === eleveId);
   if (!classe || !eleve) return <Vide icone={SearchX} titre="Bulletin introuvable" />;
@@ -680,91 +775,83 @@ export function BulletinElevePage() {
   const rangs = classement(classe.id, ev);
   const moi = rangs.find((r) => r.eleve.id === eleve.id);
   if (!moi) return <Vide icone={SearchX} titre="Cet élève n’est pas dans cette classe" />;
-  const moyennesClasse = rangs.map((r) => r.moyenne).filter((m): m is number => m !== null);
+  const statut = ev.bulletins[classe.id];
   return (
     <>
-      <PageHeader titre={`Bulletin de ${nomComplet(eleve)}`} sousTitre={`${classe.nom} · 1er trimestre`} retour={`/notes/bulletins/${classe.id}`} actions={<Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>Imprimer</Bouton>} />
-      <Feuille>
-        <EnteteEcole ecole="Complexe scolaire Les Lauriers — Abomey-Calavi" sousTitre="Année scolaire 2026-2027" />
-        <h3>BULLETIN DE NOTES — 1ER TRIMESTRE</h3>
-        <table>
-          <tbody>
-            <tr>
-              <th>Élève</th>
-              <td>{nomComplet(eleve)}</td>
-              <th>Matricule</th>
-              <td>{eleve.matricule}</td>
-            </tr>
-            <tr>
-              <th>Classe</th>
-              <td>{classe.nom}</td>
-              <th>Effectif</th>
-              <td>{rangs.length}</td>
-            </tr>
-          </tbody>
-        </table>
-        <table className="mt">
-          <thead>
-            <tr>
-              <th>Matière</th>
-              <th className="num">Coef.</th>
-              <th className="num">Moyenne</th>
-              <th className="num">Moy. × coef.</th>
-              <th>Appréciation</th>
-            </tr>
-          </thead>
-          <tbody>
-            {plan.matieres.map((m) => {
-              const moy = moyenneMatiere(eleve.id, classe.id, m.matiere, ev);
-              return (
-                <tr key={m.matiere}>
-                  <td>{m.matiere}</td>
-                  <td className="num">{m.coefficient}</td>
-                  <td className="num">{fmt(moy)}</td>
-                  <td className="num">{moy === null ? '—' : fmt(moy * m.coefficient)}</td>
-                  <td>{appreciation(moy)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <table className="mt">
-          <tbody>
-            <tr>
-              <th>Moyenne générale</th>
-              <td>
-                <strong>{fmt(moi.moyenne)} / 20</strong>
-              </td>
-              <th>Rang</th>
-              <td>
-                <strong>
-                  {moi.rang}
-                  {moi.rang === 1 ? 'er' : 'e'} / {rangs.length}
-                </strong>
-              </td>
-            </tr>
-            <tr>
-              <th>Plus forte moyenne</th>
-              <td>{fmt(Math.max(...moyennesClasse))}</td>
-              <th>Plus faible moyenne</th>
-              <td>{fmt(Math.min(...moyennesClasse))}</td>
-            </tr>
-            <tr>
-              <th>Appréciation du conseil</th>
-              <td colSpan={3}>{appreciation(moi.moyenne)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div className="paper-foot">
-          <div className="small">
-            Le directeur
-            <br />
-            Signature et cachet
-          </div>
-          <QrVerification valeur={`BUL-2026-T1-${eleve.matricule}`} />
-        </div>
-      </Feuille>
+      <PageHeader
+        titre={`Bulletin de ${nomComplet(eleve)}`}
+        sousTitre={`${classe.nom} · 1er trimestre`}
+        retour={`/notes/bulletins/${classe.id}`}
+        actions={
+          <>
+            {statut === 'genere' && (
+              <Bouton icone={PenLine} onClick={() => ouvrirAppreciations(true)}>
+                Appréciations
+              </Bouton>
+            )}
+            <Bouton variante="primaire" icone={Printer} onClick={() => window.print()}>
+              Imprimer
+            </Bouton>
+          </>
+        }
+      />
+      {statut === 'genere' ? (
+        <p className="callout callout-info">Bulletin en brouillon : les appréciations restent modifiables jusqu’à la validation.</p>
+      ) : statut === 'valide' || statut === 'publie' ? (
+        <p className="callout">Bulletins {statut === 'valide' ? 'validés' : 'publiés'} : appréciations figées.</p>
+      ) : null}
+      <DocumentBulletin classe={classe} eleve={eleve} />
+      {appreciations && <SaisieAppreciations classeId={classe.id} eleve={eleve} moyenne={moi.moyenne} matieres={plan.matieres.map((m) => ({ matiere: m.matiere, moyenne: moyenneMatiere(eleve.id, classe.id, m.matiere, ev) }))} fermer={fermerAppreciations} />}
     </>
+  );
+}
+
+// 173. Appréciations du bulletin
+function SaisieAppreciations({ classeId, eleve, moyenne, matieres, fermer }: { classeId: string; eleve: Eleve; moyenne: number | null; matieres: Array<{ matiere: string; moyenne: number | null }>; fermer: () => void }) {
+  const ev = evaluation.lire();
+  const [generale, setGenerale] = useState(appreciationGenerale(eleve.id, moyenne, ev));
+  const [parMatiere, setParMatiere] = useState<Record<string, string>>(Object.fromEntries(matieres.map((m) => [m.matiere, appreciationMatiere(eleve.id, m.matiere, m.moyenne, ev)])));
+  const trop = generale.length > LONGUEUR_APPRECIATION.generale || Object.values(parMatiere).some((t) => t.length > LONGUEUR_APPRECIATION.matiere);
+  return (
+    <PanneauLateral
+      titre={`Appréciations — ${nomComplet(eleve)}`}
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Annuler</Bouton>
+          <Bouton
+            variante="primaire"
+            icone={Save}
+            desactive={trop}
+            onClick={() => {
+              actionsEvaluation.ecrireAppreciations(classeId, eleve.id, { generale, matieres: parMatiere });
+              notifier('Appréciations enregistrées.');
+              fermer();
+            }}
+          >
+            Enregistrer
+          </Bouton>
+        </>
+      }
+    >
+      <p className="muted small">Proposées d’après la moyenne ; videz un champ pour revenir à la proposition.</p>
+      {matieres.map((m) => (
+        <Champ
+          key={m.matiere}
+          libelle={`${m.matiere} — ${fmt(m.moyenne)}`}
+          erreur={parMatiere[m.matiere].length > LONGUEUR_APPRECIATION.matiere ? `${LONGUEUR_APPRECIATION.matiere} caractères au plus.` : undefined}
+        >
+          <Texte valeur={parMatiere[m.matiere]} onChange={(v) => setParMatiere({ ...parMatiere, [m.matiere]: v })} />
+        </Champ>
+      ))}
+      <Champ
+        libelle={`Appréciation générale (conseil) — ${fmt(moyenne)}`}
+        erreur={generale.length > LONGUEUR_APPRECIATION.generale ? `${LONGUEUR_APPRECIATION.generale} caractères au plus.` : undefined}
+        aide={`${generale.length} / ${LONGUEUR_APPRECIATION.generale}`}
+      >
+        <Zone valeur={generale} onChange={setGenerale} />
+      </Champ>
+    </PanneauLateral>
   );
 }
 

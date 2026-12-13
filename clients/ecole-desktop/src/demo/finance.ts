@@ -55,6 +55,35 @@ export interface Depense {
   auteur: string;
   origine?: 'Paie';
   justificatif?: string;
+  fournisseurId?: string;
+}
+
+export interface Fournisseur {
+  id: string;
+  nom: string;
+  telephone: string;
+  categorie: string;
+  ifu?: string;
+}
+
+export interface LigneEcriture {
+  compte: string;
+  debit: number;
+  credit: number;
+}
+
+export type Journal = 'CA' | 'MM' | 'BQ' | 'OD';
+
+export interface Ecriture {
+  id: string;
+  numero: string;
+  date: string;
+  journal: Journal;
+  libelle: string;
+  lignes: LigneEcriture[];
+  /** Écriture générée depuis un reçu ou une dépense : on annule la pièce d'origine, pas l'écriture. */
+  auto?: boolean;
+  contrePasseDe?: string;
 }
 
 export interface Reduction {
@@ -64,6 +93,45 @@ export interface Reduction {
 }
 
 export const CATEGORIES_DEPENSES = ['Salaires (paie)', 'Fournitures', 'Entretien', 'Électricité et eau', 'Transport', 'Communication', 'Divers'];
+
+export const LIBELLE_JOURNAL: Record<Journal, string> = { CA: 'Caisse', MM: 'Mobile Money', BQ: 'Banque', OD: 'Opérations diverses' };
+
+// Extrait du plan comptable SYSCOHADA révisé utilisé par l'école.
+export const PLAN_COMPTABLE: Array<{ numero: string; libelle: string }> = [
+  { numero: '101', libelle: 'Capital social' },
+  { numero: '2441', libelle: 'Matériel de bureau' },
+  { numero: '2841', libelle: 'Amortissements du matériel' },
+  { numero: '401', libelle: 'Fournisseurs' },
+  { numero: '411', libelle: 'Clients (familles)' },
+  { numero: '421', libelle: 'Personnel, rémunérations dues' },
+  { numero: '4711', libelle: 'Débiteurs et créditeurs divers' },
+  { numero: '521', libelle: 'Banques' },
+  { numero: '5211', libelle: 'Mobile Money (comptes opérateurs)' },
+  { numero: '571', libelle: 'Caisse' },
+  { numero: '6052', libelle: 'Eau et électricité' },
+  { numero: '6055', libelle: 'Fournitures de bureau' },
+  { numero: '618', libelle: 'Autres frais de transport' },
+  { numero: '624', libelle: 'Entretien, réparations' },
+  { numero: '628', libelle: 'Frais de télécommunications' },
+  { numero: '638', libelle: 'Autres charges externes' },
+  { numero: '661', libelle: 'Rémunérations du personnel' },
+  { numero: '681', libelle: 'Dotations aux amortissements' },
+  { numero: '706', libelle: 'Services vendus (scolarité)' },
+  { numero: '7071', libelle: 'Ventes annexes (tenues, cantine)' },
+  { numero: '71', libelle: 'Subventions d’exploitation' },
+];
+
+export const libelleCompte = (numero: string) => PLAN_COMPTABLE.find((c) => c.numero === numero)?.libelle ?? '';
+
+const COMPTE_CATEGORIE: Record<string, string> = {
+  'Salaires (paie)': '661',
+  Fournitures: '6055',
+  Entretien: '624',
+  'Électricité et eau': '6052',
+  Transport: '618',
+  Communication: '628',
+  Divers: '638',
+};
 
 const MATERNELLE: Niveau[] = ['Maternelle'];
 const PRIMAIRE: Niveau[] = ['CI', 'CP', 'CE1', 'CE2', 'CM1', 'CM2'];
@@ -129,6 +197,8 @@ for (let i = 0; i < 26; i++) {
   });
 }
 
+const FOURNISSEUR_DEPENSE: Record<string, string> = { d1: 'fo1', d2: 'fo2', d3: 'fo4', d4: 'fo3', d7: 'fo1', d8: 'fo4' };
+
 export const finance = creerStore({
   grilles,
   payes,
@@ -146,7 +216,36 @@ export const finance = creerStore({
     { id: 'd8', date: '2026-11-14', categorie: 'Entretien', libelle: 'Peinture salles B', montant: 450_000, auteur: 'Intendant' },
     { id: 'd9', date: '2026-11-08', categorie: 'Divers', libelle: 'Réception parents d’élèves', montant: 85_000, auteur: 'Comptable' },
     { id: 'd10', date: '2026-10-31', categorie: 'Salaires (paie)', libelle: 'Paie d’octobre 2026', montant: 14_650_000, auteur: 'Comptable', origine: 'Paie' },
-  ] as Depense[],
+  ].map((d) => ({ ...d, fournisseurId: FOURNISSEUR_DEPENSE[d.id] })) as Depense[],
+  fournisseurs: [
+    { id: 'fo1', nom: 'Librairie Notre-Dame', telephone: '+229 01 97 12 34 56', categorie: 'Fournitures', ifu: '3201912345678' },
+    { id: 'fo2', nom: 'SBEE', telephone: '+229 01 21 31 21 45', categorie: 'Électricité et eau', ifu: '3200000012345' },
+    { id: 'fo3', nom: 'Station Jonquet Calavi', telephone: '+229 01 66 40 22 18', categorie: 'Transport' },
+    { id: 'fo4', nom: 'Ets Houngbo et Fils', telephone: '+229 01 95 08 77 31', categorie: 'Entretien' },
+  ] as Fournisseur[],
+  // Plafonds annuels 2026-2027 par catégorie de dépense.
+  budgets: {
+    'Salaires (paie)': 180_000_000,
+    Fournitures: 1_500_000,
+    Entretien: 500_000,
+    'Électricité et eau': 2_400_000,
+    Transport: 900_000,
+    Communication: 300_000,
+    Divers: 400_000,
+  } as Record<string, number>,
+  // Frais facultatifs choisis par élève (libellés des lignes de sa grille).
+  fraisChoisis: Object.fromEntries(
+    elevesClasses
+      .filter((e) => payes[e.id] === -1)
+      .slice(5, 25)
+      .map((e, i) => [e.id, i % 3 === 0 ? ['Tenue scolaire', 'Cantine (trimestre)'] : i % 3 === 1 ? ['Cantine (trimestre)'] : ['Tenue scolaire']]),
+  ) as Record<string, string[]>,
+  // Écritures saisies à la main (journal OD). Les autres sont générées depuis les reçus et les dépenses.
+  ecritures: [
+    { id: 'ec1', numero: 'OD-2026-0001', date: '2026-09-01', journal: 'OD', libelle: 'Subvention de l’État — 1er versement', lignes: [{ compte: '521', debit: 2_000_000, credit: 0 }, { compte: '71', debit: 0, credit: 2_000_000 }] },
+    { id: 'ec2', numero: 'OD-2026-0002', date: '2026-11-30', journal: 'OD', libelle: 'Dotation aux amortissements — novembre', lignes: [{ compte: '681', debit: 85_000, credit: 0 }, { compte: '2841', debit: 0, credit: 85_000 }] },
+    { id: 'ec3', numero: 'OD-2026-0003', date: '2026-12-06', journal: 'OD', libelle: 'Versement de la caisse en banque', lignes: [{ compte: '521', debit: 500_000, credit: 0 }, { compte: '571', debit: 0, credit: 500_000 }] },
+  ] as Ecriture[],
 });
 
 export type EtatFinance = ReturnType<typeof finance.lire>;
@@ -155,33 +254,54 @@ export function grilleDe(niveau: Niveau | undefined, etat: EtatFinance = finance
   return etat.grilles.find((g) => g.statut === 'publiee' && niveau && g.niveaux.includes(niveau));
 }
 
-/** Échéancier d'un élève : tranches obligatoires de sa grille, paiements imputés dans l'ordre. */
+const estScolarite = (l: LigneFrais) => l.libelle.startsWith('Scolarité');
+
+/** Échéancier d'un élève : tranches obligatoires et frais facultatifs choisis, paiements imputés dans l'ordre des échéances. */
 export function echeancier(eleveId: string, etat: EtatFinance = finance.lire()): Tranche[] {
   const s = scolarite.lire();
   const e = s.eleves.find((x) => x.id === eleveId);
   const niveau = s.classes.find((c) => c.id === e?.classeId)?.niveau;
   const g = grilleDe(niveau, etat);
   if (!g) return [];
-  const lignes = g.lignes.filter((l) => l.obligatoire);
+  const choisis = etat.fraisChoisis[eleveId] ?? [];
+  const lignes = g.lignes.filter((l) => l.obligatoire || choisis.includes(l.libelle)).sort((a, b) => a.echeance.localeCompare(b.echeance));
   const reduction = etat.reductions.filter((x) => x.eleveId === eleveId).reduce((t, x) => t + x.montant, 0);
+  // La réduction s'impute sur les dernières tranches de scolarité.
+  const montants = lignes.map((l) => l.montant);
+  let resteReduction = reduction;
+  for (let i = lignes.length - 1; i >= 0 && resteReduction > 0; i--) {
+    if (!estScolarite(lignes[i])) continue;
+    const r2 = Math.min(resteReduction, montants[i]);
+    montants[i] -= r2;
+    resteReduction -= r2;
+  }
   const encaisse = etat.recus.filter((x) => x.eleveId === eleveId && !x.annule).reduce((t, x) => t + x.montant, 0);
   const base = etat.payes[eleveId];
   const dus = lignes.filter((l) => l.echeance <= AUJOURDHUI).reduce((t, l) => t + l.montant, 0);
   let dispo = (base === -1 || base === undefined ? dus : base) + encaisse;
-  let resteReduction = reduction;
-  return lignes.map((l) => {
-    let montant = l.montant;
-    // La réduction s'applique sur les dernières tranches de scolarité.
-    if (l.libelle.includes('tranche 3') && resteReduction > 0) {
-      const r2 = Math.min(resteReduction, montant);
-      montant -= r2;
-      resteReduction -= r2;
-    }
+  return lignes.map((l, i) => {
+    const montant = montants[i];
     const paye = Math.min(montant, dispo);
     dispo -= paye;
     const statut: Tranche['statut'] = paye >= montant ? 'payee' : l.echeance < AUJOURDHUI ? 'en-retard' : 'a-venir';
     return { libelle: l.libelle, echeance: l.echeance, montant, paye, statut };
   });
+}
+
+export const fraisFacultatifs = (g: Grille) => g.lignes.filter((l) => !l.obligatoire);
+export const scolariteAnnuelle = (g: Grille) => g.lignes.filter(estScolarite).reduce((t, l) => t + l.montant, 0);
+
+export type MotifReduction = keyof Grille['reductions'];
+export const LIBELLE_REDUCTION: Record<MotifReduction, string> = { fratrie: 'Fratrie', personnel: 'Enfant du personnel', bourse: 'Bourse' };
+
+/** Réductions non cumulables : seule la plus forte s'applique, sur la scolarité. */
+export function reductionRetenue(g: Grille, motifs: MotifReduction[]) {
+  const base = scolariteAnnuelle(g);
+  const candidates = motifs
+    .map((motif) => ({ motif, taux: g.reductions[motif], montant: Math.round((base * g.reductions[motif]) / 100 / 500) * 500 }))
+    .filter((c) => c.montant > 0)
+    .sort((a, b) => b.montant - a.montant);
+  return candidates[0] ?? null;
 }
 
 export function soldeEleve(eleveId: string, etat?: EtatFinance) {
@@ -224,9 +344,93 @@ const heure = () => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
+export const DEBUT_ANNEE = '2026-09-01';
+
+/** Consommation de chaque budget sur l'année scolaire en cours. */
+export function budgetsParCategorie(etat: EtatFinance = finance.lire()) {
+  return CATEGORIES_DEPENSES.map((categorie) => {
+    const plafond = etat.budgets[categorie] ?? 0;
+    const consomme = etat.depenses.filter((d) => d.categorie === categorie && d.date >= DEBUT_ANNEE).reduce((t, d) => t + d.montant, 0);
+    return { categorie, plafond, consomme, depasse: plafond > 0 && consomme > plafond };
+  });
+}
+
+export const normaliserTelephone = (t: string) => t.replace(/[\s.-]/g, '');
+
+export function erreurFournisseur(f: { nom: string; telephone: string; categorie: string }, existants: Fournisseur[]) {
+  if (f.nom.trim().length < 2) return 'Le nom est obligatoire.';
+  if (existants.some((x) => x.nom.trim().toLowerCase() === f.nom.trim().toLowerCase())) return 'Ce fournisseur existe déjà.';
+  if (!/^(\+229)?01\d{8}$/.test(normaliserTelephone(f.telephone))) return 'Numéro béninois attendu : 01 suivi de 8 chiffres.';
+  if (!f.categorie) return 'Choisissez une catégorie.';
+  return null;
+}
+
+const totalDebit = (l: LigneEcriture[]) => l.reduce((t, x) => t + x.debit, 0);
+const totalCredit = (l: LigneEcriture[]) => l.reduce((t, x) => t + x.credit, 0);
+export const totauxEcriture = (l: LigneEcriture[]) => ({ debit: totalDebit(l), credit: totalCredit(l) });
+
+/** Contrôle d'une écriture saisie : au moins deux lignes, comptes connus, total débit = total crédit. */
+export function erreurEcriture(e: { date: string; libelle: string; lignes: LigneEcriture[] }) {
+  if (!e.date) return 'La date est obligatoire.';
+  if (e.libelle.trim().length < 3) return 'Le libellé est obligatoire.';
+  const lignes = e.lignes.filter((l) => l.compte || l.debit || l.credit);
+  if (lignes.length < 2) return 'Une écriture compte au moins deux lignes.';
+  for (const l of lignes) {
+    if (!PLAN_COMPTABLE.some((c) => c.numero === l.compte)) return 'Chaque ligne doit avoir un compte du plan.';
+    if (l.debit < 0 || l.credit < 0) return 'Les montants sont positifs.';
+    if ((l.debit > 0) === (l.credit > 0)) return 'Chaque ligne porte soit un débit, soit un crédit.';
+  }
+  const t = totauxEcriture(lignes);
+  if (t.debit !== t.credit) return `Écriture déséquilibrée : débit ${t.debit} ≠ crédit ${t.credit}.`;
+  return null;
+}
+
+/** Toutes les écritures : saisies à la main, et générées depuis les reçus et les dépenses. */
+export function toutesEcritures(etat: EtatFinance = finance.lire()): Ecriture[] {
+  const eleves = scolarite.lire().eleves;
+  const auto: Ecriture[] = [];
+  for (const r of etat.recus) {
+    const tresorerie = r.mode === 'especes' ? '571' : '5211';
+    const matricule = eleves.find((e) => e.id === r.eleveId)?.matricule ?? '';
+    const journal: Journal = r.mode === 'especes' ? 'CA' : 'MM';
+    auto.push({ id: `r-${r.numero}`, numero: r.numero, date: r.date, journal, libelle: `Encaissement scolarité ${matricule}`, auto: true, lignes: [{ compte: tresorerie, debit: r.montant, credit: 0 }, { compte: '706', debit: 0, credit: r.montant }] });
+    if (r.annule) {
+      auto.push({ id: `ra-${r.numero}`, numero: `${r.numero}-A`, date: r.date, journal, libelle: `Annulation du reçu ${r.numero}`, auto: true, contrePasseDe: `r-${r.numero}`, lignes: [{ compte: tresorerie, debit: 0, credit: r.montant }, { compte: '706', debit: r.montant, credit: 0 }] });
+    }
+  }
+  for (const d of etat.depenses) {
+    const fournisseur = etat.fournisseurs.find((f) => f.id === d.fournisseurId)?.nom;
+    auto.push({ id: `d-${d.id}`, numero: `BQ-${d.date.slice(0, 4)}-${d.id.toUpperCase()}`, date: d.date, journal: 'BQ', libelle: fournisseur ? `${d.libelle} — ${fournisseur}` : d.libelle, auto: true, lignes: [{ compte: COMPTE_CATEGORIE[d.categorie] ?? '638', debit: d.montant, credit: 0 }, { compte: '521', debit: 0, credit: d.montant }] });
+  }
+  return [...etat.ecritures, ...auto].sort((a, b) => b.date.localeCompare(a.date) || b.numero.localeCompare(a.numero));
+}
+
+export function contrePasseePar(id: string, etat: EtatFinance = finance.lire()) {
+  return etat.ecritures.find((e) => e.contrePasseDe === id);
+}
+
+/** Une écriture saisie se contre-passe une seule fois ; une écriture générée s'annule depuis sa pièce. */
+export function peutContrePasser(e: Ecriture, etat: EtatFinance = finance.lire()) {
+  return !e.auto && !e.contrePasseDe && !contrePasseePar(e.id, etat);
+}
+
+const prochainNumeroOD = (etat: EtatFinance) => `OD-2026-${String(etat.ecritures.length + 1).padStart(4, '0')}`;
+
 export const actionsFinance = {
   publierGrille(g: Grille) {
     finance.modifier((s) => ({ ...s, grilles: s.grilles.map((x) => (x.id === g.id ? { ...g, statut: 'publiee' } : x)) }));
+  },
+  /** Nouvelle grille en brouillon, avec les frais habituels à 0 FCFA. */
+  creerGrille(libelle: string, niveaux: Niveau[]) {
+    const id = nouvelId('g');
+    const lignes: LigneFrais[] = [
+      { libelle: 'Frais d’inscription', montant: 0, echeance: '2026-09-14', obligatoire: true },
+      { libelle: 'Scolarité — 1re tranche', montant: 0, echeance: '2026-10-15', obligatoire: true },
+      { libelle: 'Scolarité — 2e tranche', montant: 0, echeance: '2027-01-15', obligatoire: true },
+      { libelle: 'Scolarité — 3e tranche', montant: 0, echeance: '2027-04-15', obligatoire: true },
+    ];
+    finance.modifier((s) => ({ ...s, grilles: [...s.grilles, { id, libelle, niveaux, statut: 'brouillon', lignes, reductions: { fratrie: 10, personnel: 50, bourse: 0 } }] }));
+    return id;
   },
   enregistrerGrille(g: Grille) {
     finance.modifier((s) => ({ ...s, grilles: s.grilles.map((x) => (x.id === g.id ? g : x)) }));
@@ -262,6 +466,55 @@ export const actionsFinance = {
   },
   enregistrerDepense(d: Omit<Depense, 'id'>) {
     finance.modifier((s) => ({ ...s, depenses: [{ ...d, id: nouvelId('d') }, ...s.depenses] }));
+  },
+  choisirFrais(eleveId: string, libelles: string[]) {
+    finance.modifier((s) => ({ ...s, fraisChoisis: { ...s.fraisChoisis, [eleveId]: libelles } }));
+  },
+  /** Choix faits à l'inscription : frais facultatifs, et la réduction la plus forte si l'élève n'en a pas déjà. */
+  fixerFraisInscription(eleveId: string, grille: Grille, choisis: string[], motifs: MotifReduction[]) {
+    actionsFinance.choisirFrais(eleveId, choisis);
+    if (finance.lire().reductions.some((r) => r.eleveId === eleveId)) return null;
+    const retenue = reductionRetenue(grille, motifs);
+    if (retenue) actionsFinance.accorderReduction(eleveId, retenue.montant, `${LIBELLE_REDUCTION[retenue.motif]} (${retenue.taux} %)`);
+    return retenue;
+  },
+  ajouterFournisseur(f: Omit<Fournisseur, 'id'>) {
+    const s = finance.lire();
+    if (erreurFournisseur(f, s.fournisseurs)) return null;
+    const id = nouvelId('fo');
+    finance.modifier((x) => ({ ...x, fournisseurs: [...x.fournisseurs, { ...f, id, nom: f.nom.trim() }] }));
+    return id;
+  },
+  fixerBudget(categorie: string, plafond: number) {
+    if (plafond < 0) return;
+    finance.modifier((s) => ({ ...s, budgets: { ...s.budgets, [categorie]: plafond } }));
+  },
+  /** Enregistre une écriture équilibrée ; renvoie son numéro, ou null si elle est invalide. */
+  saisirEcriture(e: { date: string; libelle: string; lignes: LigneEcriture[] }) {
+    if (erreurEcriture(e)) return null;
+    const s = finance.lire();
+    const numero = prochainNumeroOD(s);
+    const lignes = e.lignes.filter((l) => l.compte || l.debit || l.credit);
+    finance.modifier((x) => ({ ...x, ecritures: [...x.ecritures, { id: nouvelId('ec'), numero, date: e.date, journal: 'OD', libelle: e.libelle.trim(), lignes }] }));
+    return numero;
+  },
+  /** Passe l'écriture inverse (débits et crédits échangés) à la date donnée. */
+  contrePasser(id: string, date: string) {
+    const s = finance.lire();
+    const e = s.ecritures.find((x) => x.id === id);
+    if (!e || !peutContrePasser(e, s) || date < e.date) return null;
+    const numero = prochainNumeroOD(s);
+    const inverse: Ecriture = {
+      id: nouvelId('ec'),
+      numero,
+      date,
+      journal: 'OD',
+      libelle: `Contre-passation de ${e.numero}`,
+      contrePasseDe: e.id,
+      lignes: e.lignes.map((l) => ({ compte: l.compte, debit: l.credit, credit: l.debit })),
+    };
+    finance.modifier((x) => ({ ...x, ecritures: [...x.ecritures, inverse] }));
+    return numero;
   },
 };
 

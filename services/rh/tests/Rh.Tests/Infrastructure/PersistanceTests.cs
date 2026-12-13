@@ -13,7 +13,7 @@ using Rh.Tests.Api;
 
 namespace Rh.Tests.Infrastructure;
 
-/// <summary>Dépôts, chiffrement des montants et lectures SQL sur PostgreSQL réel (Testcontainers).</summary>
+/// <summary>Dépôts, chiffrement des montants et lectures SQL sur SQL Server réel (Testcontainers).</summary>
 public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

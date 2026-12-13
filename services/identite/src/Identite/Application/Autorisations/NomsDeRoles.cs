@@ -17,6 +17,7 @@ public static class NomsDeRoles
         Role.Secretaire => Roles.Secretaire,
         Role.Intendant => Roles.Intendant,
         Role.Comptable => Roles.Comptable,
+        Role.Caissier => Roles.Caissier,
         Role.Surveillant => Roles.Surveillant,
         Role.Enseignant => Roles.Enseignant,
         Role.Parent => Roles.Parent,
