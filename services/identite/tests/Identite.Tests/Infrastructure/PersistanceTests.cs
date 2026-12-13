@@ -1,6 +1,8 @@
 using BuildingBlocks.Application.Concurrence;
 using BuildingBlocks.Application.Lecture;
+using BuildingBlocks.Domain;
 using Identite.Application.Abstractions;
+using Identite.Application.Comptes.Queries.ListerInterlocuteurs;
 using Identite.Domain.Autorisations;
 using Identite.Domain.Comptes;
 using Identite.Domain.Sessions;
@@ -10,7 +12,6 @@ using Identite.Tests.Api;
 using Identite.Tests.Domain.Builders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using BuildingBlocks.Domain;
 
 namespace Identite.Tests.Infrastructure;
 
@@ -116,6 +117,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var page = await lecteur.UtilisateursEcoleAsync(ecole.Value, "awa", null, new Pagination(), Ct);
         page.Total.ShouldBe(1);
         page.Elements.Single().Nom.ShouldBe("Awa Directrice");
+        (await lecteur.InterlocuteursAsync(ecole.Value, Ct)).ShouldHaveSingleItem().ShouldBe(new InterlocuteurDto(directrice.Id.Value, "Awa Directrice", "directeur"));
     }
 
     [Fact]

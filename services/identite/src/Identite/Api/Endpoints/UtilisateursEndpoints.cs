@@ -5,6 +5,7 @@ using Identite.Application.Autorisations.Commands.RetirerRole;
 using Identite.Application.Comptes.Commands.CreerCompteEleve;
 using Identite.Application.Comptes.Commands.CreerComptePersonnel;
 using Identite.Application.Comptes.Commands.DebloquerUtilisateur;
+using Identite.Application.Comptes.Queries.ListerInterlocuteurs;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
 
 namespace Identite.Api.Endpoints;
@@ -18,6 +19,9 @@ internal static class UtilisateursEndpoints
         utilisateurs.MapGet(string.Empty, ([AsParameters] PageDemandee page, string? q, string? role, ISender sender, CancellationToken ct) =>
                 sender.Send(new ListerUtilisateursEcoleQuery(page.Pagination, q, role), ct).Pagine())
             .Pour<ListerUtilisateursEcoleQuery>();
+
+        utilisateurs.MapGet("/interlocuteurs", (ISender sender, CancellationToken ct) => sender.Send(new ListerInterlocuteursQuery(), ct).Ok())
+            .Pour<ListerInterlocuteursQuery>();
 
         utilisateurs.MapPost(string.Empty, (CreerComptePersonnelCommand body, ISender sender, CancellationToken ct) =>
                 sender.Send(body, ct).Cree(id => $"/api/identite/v1/utilisateurs/{id}"))

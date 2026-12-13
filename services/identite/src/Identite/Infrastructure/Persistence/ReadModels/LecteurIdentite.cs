@@ -4,6 +4,7 @@ using BuildingBlocks.Persistence.Lecture;
 using Identite.Application.Abstractions;
 using Identite.Application.Autorisations;
 using Identite.Application.Autorisations.Queries.ObtenirMesContextes;
+using Identite.Application.Comptes.Queries.ListerInterlocuteurs;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
 using Identite.Domain.Autorisations;
 using Identite.Domain.Comptes;
@@ -30,6 +31,28 @@ internal sealed class LecteurIdentite(IdentiteDbContext db) : ILecteurIdentite
             .OrderBy(c => c.Ecole, StringComparer.Ordinal)
             .ToList();
     }
+
+    public async Task<IReadOnlyList<InterlocuteurDto>> InterlocuteursAsync(Guid ecole, CancellationToken cancellationToken)
+    {
+        var lignes = await db.ListeAsync<LigneInterlocuteur>(
+            """
+            SELECT u.id, u.nom, a.role
+            FROM utilisateurs u JOIN attributions_roles a ON a.utilisateur_id = u.id
+            WHERE a.ecole_id = @ecole AND a.etat = 'Active' AND u.statut <> 'Bloque'
+              AND a.role IN ('Directeur', 'Censeur', 'Secretaire', 'Surveillant', 'Enseignant')
+            """,
+            new { ecole },
+            cancellationToken);
+        return lignes
+            .GroupBy(l => l.Id)
+            .Select(g => g.OrderBy(l => Array.IndexOf(OrdreInterlocuteurs, l.Role)).First())
+            .OrderBy(l => Array.IndexOf(OrdreInterlocuteurs, l.Role))
+            .ThenBy(l => l.Nom, StringComparer.Ordinal)
+            .Select(l => new InterlocuteurDto(l.Id, l.Nom, NomsDeRoles.Nom(Enum.Parse<Role>(l.Role))))
+            .ToList();
+    }
+
+    private static readonly string[] OrdreInterlocuteurs = ["Directeur", "Censeur", "Secretaire", "Surveillant", "Enseignant"];
 
     public async Task<Page<UtilisateurEcoleDto>> UtilisateursEcoleAsync(Guid ecole, string? recherche, string? role, Pagination pagination, CancellationToken cancellationToken)
     {
@@ -66,4 +89,6 @@ internal sealed class LecteurIdentite(IdentiteDbContext db) : ILecteurIdentite
     private sealed record LigneContexte(Guid EcoleId, string Ecole, string Statut, string Role, string Etat);
 
     private sealed record LigneUtilisateur(Guid Id, string Nom, string? Telephone, string? Email, string Statut, Guid AttributionId, string Role, string Etat, Guid? ClasseId);
+
+    private sealed record LigneInterlocuteur(Guid Id, string Nom, string Role);
 }
