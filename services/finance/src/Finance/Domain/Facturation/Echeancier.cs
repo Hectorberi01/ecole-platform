@@ -33,6 +33,12 @@ public sealed class Echeancier : AggregateRoot<EcheancierId>, ITenantOwned
 
     public TotalDu TotalDu => TotalDu.De(_echeances.Where(e => e.EstOuverte).Aggregate(Money.Zero(), (total, e) => total + e.Reste));
 
+    /// <summary>Reste dû sur les échéances en retard (relances).</summary>
+    public Money ResteEnRetard => _echeances.Where(e => e.Statut == StatutEcheance.EnRetard).Aggregate(Money.Zero(), (total, e) => total + e.Reste);
+
+    /// <summary>Date limite de la plus ancienne échéance en retard.</summary>
+    public DateOnly? EnRetardDepuis => _echeances.Where(e => e.Statut == StatutEcheance.EnRetard).Select(e => (DateOnly?)e.DateLimite).Min();
+
     public bool FraisInscriptionSoldes => _echeances.Any(e => e.Type == TypeFrais.Inscription && e.Statut == StatutEcheance.Payee);
 
     /// <summary>

@@ -14,4 +14,7 @@ public interface IEcheancierRepository
 
     /// <summary>Échéanciers ayant au moins une échéance à venir dont la date est passée.</summary>
     Task<IReadOnlyList<Echeancier>> AvecEcheancesDepasseesAsync(DateOnly aujourdhui, CancellationToken cancellationToken);
+
+    /// <summary>Échéanciers ayant au moins une échéance en retard.</summary>
+    Task<IReadOnlyList<Echeancier>> AvecRetardsAsync(CancellationToken cancellationToken);
 }

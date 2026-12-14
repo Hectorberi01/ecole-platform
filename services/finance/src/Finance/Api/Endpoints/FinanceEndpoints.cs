@@ -25,6 +25,7 @@ public static class FinanceEndpoints
         api.MapCaisseEndpoints();
         api.MapEncaissementEndpoints();
         api.MapDepensesEndpoints();
+        api.MapRecouvrementEndpoints();
         api.MapMobileMoneyWebhooks();
         api.MapFedaPayWebhook();
         return endpoints;

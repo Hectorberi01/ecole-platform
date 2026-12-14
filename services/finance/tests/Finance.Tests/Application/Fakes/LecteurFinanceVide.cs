@@ -7,6 +7,8 @@ using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
 using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+using Finance.Application.Recouvrement.Queries.HistoriqueRelances;
+using Finance.Application.Recouvrement.Queries.ListerRelances;
 using Finance.Application.Tarification.Queries.ListerGrilles;
 
 namespace Finance.Tests.Application.Fakes;
@@ -32,4 +34,8 @@ public sealed class LecteurFinanceVide : ILecteurFinance
     public Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken) => Task.FromResult<SessionCaisseDto?>(null);
 
     public Task<IReadOnlyList<DepenseDto>> DepensesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<DepenseDto>>([]);
+
+    public Task<IReadOnlyList<RelanceDto>> RelancesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<RelanceDto>>([]);
+
+    public Task<IReadOnlyList<ActionRelanceDto>> HistoriqueRelancesAsync(Guid eleve, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<ActionRelanceDto>>([]);
 }

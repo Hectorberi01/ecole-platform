@@ -9,6 +9,7 @@ public static class FinanceTypesEvenements
     public const string EcheancierCree = "finance.echeancier-cree";
     public const string EcheanceEnRetard = "finance.echeance-en-retard";
     public const string EcheancesAnnulees = "finance.echeances-annulees";
+    public const string RelanceImpayeEnvoyee = "finance.relance-impaye-envoyee";
     public const string FraisAjoutes = "finance.frais-ajoutes";
     public const string FraisInscriptionPayes = "finance.frais-inscription-payes";
     public const string PaiementRecu = "finance.paiement-recu";

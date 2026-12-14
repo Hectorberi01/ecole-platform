@@ -62,6 +62,7 @@ Rétention : 400 jours par défaut (relecture de l'année en cours et de la pré
 | EcheancierCree | Consommé | Reporting |
 | EcheanceEnRetard | Consommé | Communication, Reporting |
 | EcheancesAnnulees | Consommé | Reporting |
+| RelanceImpayeEnvoyee | Consommé | Communication (SMS de relance d'un impayé) |
 | FraisInscriptionPayes | Consommé | Scolarité |
 | PaiementRecu | Consommé | Communication, Reporting |
 | PaiementEchoue | Consommé | Communication |

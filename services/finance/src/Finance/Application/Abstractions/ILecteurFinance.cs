@@ -6,6 +6,8 @@ using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
 using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+using Finance.Application.Recouvrement.Queries.HistoriqueRelances;
+using Finance.Application.Recouvrement.Queries.ListerRelances;
 using Finance.Application.Tarification.Queries.ListerGrilles;
 
 namespace Finance.Application.Abstractions;
@@ -32,4 +34,8 @@ public interface ILecteurFinance
     Task<SessionCaisseDto?> SessionOuverteAsync(Guid caissier, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<DepenseDto>> DepensesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<RelanceDto>> RelancesAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<ActionRelanceDto>> HistoriqueRelancesAsync(Guid eleve, CancellationToken cancellationToken);
 }

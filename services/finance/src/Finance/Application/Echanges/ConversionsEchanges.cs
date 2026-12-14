@@ -1,5 +1,6 @@
 using Finance.Domain.Depenses;
 using Finance.Domain.Encaissement;
+using Finance.Domain.Recouvrement;
 using Finance.Domain.Tarification;
 
 namespace Finance.Application.Echanges;
@@ -100,6 +101,24 @@ public static class ConversionsEchanges
             TypeReduction.Fratrie => TypeReductionDto.Fratrie,
             TypeReduction.EnfantDuPersonnel => TypeReductionDto.EnfantDuPersonnel,
             TypeReduction.Bourse => TypeReductionDto.Bourse,
+            _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
+        };
+
+    public static ResultatAppel VersDomaine(this ResultatAppelDto valeur) =>
+        valeur switch
+        {
+            ResultatAppelDto.Joint => ResultatAppel.Joint,
+            ResultatAppelDto.PasDeReponse => ResultatAppel.PasDeReponse,
+            ResultatAppelDto.NumeroErrone => ResultatAppel.NumeroErrone,
+            _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
+        };
+
+    public static ResultatAppelDto VersDto(this ResultatAppel valeur) =>
+        valeur switch
+        {
+            ResultatAppel.Joint => ResultatAppelDto.Joint,
+            ResultatAppel.PasDeReponse => ResultatAppelDto.PasDeReponse,
+            ResultatAppel.NumeroErrone => ResultatAppelDto.NumeroErrone,
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 }

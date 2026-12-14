@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<IMoyenPaiementRepository, MoyenPaiementRepository>();
         services.AddScoped<ISessionCaisseRepository, SessionCaisseRepository>();
         services.AddScoped<IDepenseRepository, DepenseRepository>();
+        services.AddScoped<IDossierRelanceRepository, DossierRelanceRepository>();
         services.AddScoped<IGenerateurNumeroRecu, GenerateurNumeroRecu>();
         services.AddScoped<IContexteScolaire, ContexteScolaire>();
         services.AddScoped<ILecteurFinance, LecteurFinance>();

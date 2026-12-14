@@ -13,4 +13,7 @@ public sealed class EcheanciersEnMemoire(UniteDeTravailEnMemoire u) : DepotEnMem
 
     public Task<IReadOnlyList<Echeancier>> AvecEcheancesDepasseesAsync(DateOnly aujourdhui, CancellationToken cancellationToken) =>
         Task.FromResult(Ou(e => e.Echeances.Any(x => x.Statut == StatutEcheance.AVenir && x.DateLimite < aujourdhui)));
+
+    public Task<IReadOnlyList<Echeancier>> AvecRetardsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(Ou(e => e.Echeances.Any(x => x.Statut == StatutEcheance.EnRetard)));
 }

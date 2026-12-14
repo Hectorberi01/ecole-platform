@@ -17,6 +17,8 @@ internal sealed class EcheancierConfiguration : IEntityTypeConfiguration<Echeanc
         builder.HasIndex(e => new { e.TenantId, e.Inscription }).IsUnique();
         builder.HasIndex(e => new { e.TenantId, e.Eleve });
         builder.Ignore(e => e.TotalDu);
+        builder.Ignore(e => e.ResteEnRetard);
+        builder.Ignore(e => e.EnRetardDepuis);
         builder.HasMany(e => e.Echeances).WithOne().HasForeignKey("EcheancierId").IsRequired().OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(e => e.Echeances).HasField("_echeances").UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
     }

@@ -10,6 +10,8 @@ using Finance.Application.Encaissement.Queries.VerifierRecu;
 using Finance.Application.Facturation.Queries.ImpayesParClasse;
 using Finance.Application.Facturation.Queries.ListerEcheances;
 using Finance.Application.Facturation.Queries.ObtenirSoldeEleve;
+using Finance.Application.Recouvrement.Queries.HistoriqueRelances;
+using Finance.Application.Recouvrement.Queries.ListerRelances;
 using Finance.Application.Tarification.Queries.ListerGrilles;
 using Finance.Domain.Depenses;
 
@@ -151,6 +153,40 @@ internal sealed class LecteurFinance(FinanceDbContext db, ITenantContext tenant)
             ORDER BY ec.eleve_id, e.date_limite, e.numero
             """,
             new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
+    // Reste recalculé à la lecture : un paiement du jour fait sortir l'élève de la liste avant la clôture du lendemain.
+    public async Task<IReadOnlyList<RelanceDto>> RelancesAsync(CancellationToken cancellationToken) =>
+        await db.ListeAsync<RelanceDto>(
+            """
+            SELECT d.id AS dossier_id, d.eleve_id, COALESCE(ce.nom_complet, ce.matricule, N'') AS eleve, cl.nom AS classe,
+                   d.palier, d.ouvert_le, COALESCE(r.depuis, d.en_retard_depuis) AS en_retard_depuis, CAST(r.reste AS bigint) AS reste,
+                   d.promesse_jusquau, a.type AS derniere_action, a.le AS derniere_action_le, a.resultat AS dernier_resultat,
+                   CAST(CASE WHEN EXISTS (SELECT 1 FROM actions_relance x WHERE x.dossier_id = d.id AND x.type = 'Courrier') THEN 1 ELSE 0 END AS bit) AS courrier_remis
+            FROM dossiers_relance d
+            CROSS APPLY (SELECT SUM(e.montant - e.montant_paye) AS reste, MIN(e.date_limite) AS depuis
+                         FROM echeances e WHERE e.echeancier_id = d.echeancier_id AND e.statut = 'EnRetard') r
+            OUTER APPLY (SELECT TOP 1 x.type, x.le, x.resultat FROM actions_relance x WHERE x.dossier_id = d.id ORDER BY x.le DESC) a
+            LEFT JOIN echeanciers ec ON ec.id = d.echeancier_id
+            LEFT JOIN inscriptions_connues i ON i.inscription_id = ec.inscription_id
+            LEFT JOIN classes_connues cl ON cl.classe_id = i.classe_id
+            LEFT JOIN comptes_eleves ce ON ce.eleve_id = d.eleve_id AND ce.tenant_id = d.tenant_id
+            WHERE d.tenant_id = @tenant AND d.clos_le IS NULL AND r.reste > 0
+            ORDER BY CASE d.palier WHEN 'MiseEnDemeure' THEN 4 WHEN 'Appel' THEN 3 WHEN 'Relance' THEN 2 ELSE 1 END DESC, en_retard_depuis
+            """,
+            new { tenant = tenant.RequireTenantId() },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<ActionRelanceDto>> HistoriqueRelancesAsync(Guid eleve, CancellationToken cancellationToken) =>
+        await db.ListeAsync<ActionRelanceDto>(
+            """
+            SELECT a.dossier_id, a.le, a.type, a.palier, a.resultat, a.note, a.promesse,
+                   CAST(CASE WHEN d.clos_le IS NULL THEN 0 ELSE 1 END AS bit) AS dossier_clos
+            FROM actions_relance a JOIN dossiers_relance d ON d.id = a.dossier_id
+            WHERE d.tenant_id = @tenant AND d.eleve_id = @eleve
+            ORDER BY a.le DESC
+            """,
+            new { tenant = tenant.RequireTenantId(), eleve },
             cancellationToken);
 
     public async Task<IReadOnlyList<RecuDto>> RecusAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken)

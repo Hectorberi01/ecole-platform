@@ -21,4 +21,7 @@ internal sealed class EcheancierRepository(FinanceDbContext db) : IEcheancierRep
         await db.Set<Echeancier>()
             .Where(e => e.Echeances.Any(x => x.Statut == StatutEcheance.AVenir && x.DateLimite < aujourdhui))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Echeancier>> AvecRetardsAsync(CancellationToken cancellationToken) =>
+        await db.Set<Echeancier>().Where(e => e.Echeances.Any(x => x.Statut == StatutEcheance.EnRetard)).ToListAsync(cancellationToken);
 }

@@ -12,6 +12,7 @@ public static class FinanceEvenements
     public static readonly IntegrationEventDescriptor EcheancierCree = new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheancierCree, V);
     public static readonly IntegrationEventDescriptor EcheanceEnRetard = new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheanceEnRetard, V);
     public static readonly IntegrationEventDescriptor EcheancesAnnulees = new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheancesAnnulees, V);
+    public static readonly IntegrationEventDescriptor RelanceImpayeEnvoyee = new(FinanceTopics.Echeancier, FinanceTypesEvenements.RelanceImpayeEnvoyee, V);
     public static readonly IntegrationEventDescriptor FraisAjoutes = new(FinanceTopics.Echeancier, FinanceTypesEvenements.FraisAjoutes, V);
     public static readonly IntegrationEventDescriptor FraisInscriptionPayes = new(FinanceTopics.Echeancier, FinanceTypesEvenements.FraisInscriptionPayes, V);
     public static readonly IntegrationEventDescriptor PaiementRecu = new(FinanceTopics.Paiement, FinanceTypesEvenements.PaiementRecu, V);
@@ -25,6 +26,6 @@ public static class FinanceEvenements
 
     public static IReadOnlyList<IntegrationEventDescriptor> Tous { get; } =
     [
-        GrilleTarifairePubliee, EcheancierCree, EcheanceEnRetard, EcheancesAnnulees, FraisAjoutes, FraisInscriptionPayes, PaiementRecu, PaiementEchoue, RecuAnnule, CaisseOuverte, CaisseCloturee, DepenseEnregistree, BudgetDepasse, EcritureEnregistree,
+        GrilleTarifairePubliee, EcheancierCree, EcheanceEnRetard, EcheancesAnnulees, RelanceImpayeEnvoyee, FraisAjoutes, FraisInscriptionPayes, PaiementRecu, PaiementEchoue, RecuAnnule, CaisseOuverte, CaisseCloturee, DepenseEnregistree, BudgetDepasse, EcritureEnregistree,
     ];
 }

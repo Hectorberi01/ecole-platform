@@ -10,6 +10,7 @@ using Finance.Domain.Caisse;
 using Finance.Domain.Depenses;
 using Finance.Domain.Encaissement;
 using Finance.Domain.Facturation;
+using Finance.Domain.Recouvrement;
 using Finance.Domain.Tarification;
 using Finance.Infrastructure.Persistence;
 using Finance.Tests.Api;
@@ -323,6 +324,39 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         }
 
         statut.ShouldBe(StatutPaiement.Confirme);
+    }
+
+    [Fact]
+    public async Task Les_relances_se_relisent_avec_le_reste_en_retard_et_l_historique()
+    {
+        var ecole = NouvelleEcole();
+        var eleve = Guid.CreateVersion7();
+        var echeancier = NouvelEcheancier(ecole, eleve, Guid.CreateVersion7());
+        var octobre = Temps.Au(2026, 10, 20);
+        echeancier.MarquerLesRetards(octobre).ShouldBeGreaterThan(0);
+        var dossier = DossierRelance.Ouvrir(ecole, echeancier.Id, eleve, echeancier.EnRetardDepuis!.Value, octobre);
+        dossier.NoterAppel(ResultatAppel.Joint, "Paiera vendredi", new DateOnly(2026, 10, 30), Guid.CreateVersion7(), octobre).IsSuccess.ShouldBeTrue();
+        await EnregistrerAsync(ecole, s =>
+        {
+            s.GetRequiredService<ICompteEleveRepository>().Add(CompteEleve.Ouvrir(ecole.Value, eleve, "2026-0007", _horloge.GetUtcNow(), "Awa Sossa"));
+            s.GetRequiredService<IEcheancierRepository>().Add(echeancier);
+            s.GetRequiredService<IDossierRelanceRepository>().Add(dossier);
+        });
+
+        await using var scope = Scope(ecole);
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurFinance>();
+        var relance = (await lecteur.RelancesAsync(Ct)).ShouldHaveSingleItem();
+        relance.Eleve.ShouldBe("Awa Sossa");
+        relance.Reste.ShouldBe(echeancier.ResteEnRetard.Amount);
+        relance.Palier.ShouldBe("Rappel");
+        relance.PromesseJusquau.ShouldBe(new DateOnly(2026, 10, 30));
+        relance.DerniereAction.ShouldBe("Appel");
+        relance.DernierResultat.ShouldBe("Joint");
+        var historique = await lecteur.HistoriqueRelancesAsync(eleve, Ct);
+        historique.Select(a => a.Type).ShouldBe(["Appel", "SmsAutomatique"]);
+        historique[0].Note.ShouldBe("Paiera vendredi");
+        (await scope.ServiceProvider.GetRequiredService<IEcheancierRepository>().AvecRetardsAsync(Ct)).ShouldHaveSingleItem().Id.ShouldBe(echeancier.Id);
+        (await scope.ServiceProvider.GetRequiredService<IDossierRelanceRepository>().OuvertsAsync(Ct)).ShouldHaveSingleItem().Actions.Count.ShouldBe(2);
     }
 
     private Echeancier NouvelEcheancier(EcoleId ecole, Guid eleve, Guid inscription, Guid? annee = null)

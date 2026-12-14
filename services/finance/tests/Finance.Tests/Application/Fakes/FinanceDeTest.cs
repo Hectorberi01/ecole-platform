@@ -26,6 +26,7 @@ public static class FinanceDeTest
         Depot<MoyensPaiementEnMemoire, IMoyenPaiementRepository>(s);
         Depot<SessionsEnMemoire, ISessionCaisseRepository>(s);
         Depot<DepensesEnMemoire, IDepenseRepository>(s);
+        Depot<DossiersRelanceEnMemoire, IDossierRelanceRepository>(s);
         s.AddSingleton<IGenerateurNumeroRecu, NumerosEnMemoire>();
         s.AddSingleton<IContexteScolaire, ContexteEnMemoire>();
         s.AddSingleton<PasserelleDeTest>();

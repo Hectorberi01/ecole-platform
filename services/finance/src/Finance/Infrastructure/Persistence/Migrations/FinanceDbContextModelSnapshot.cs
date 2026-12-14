@@ -1048,6 +1048,134 @@ namespace Finance.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("Ecole:AjoutSeul", true);
                 });
 
+            modelBuilder.Entity("Finance.Domain.Recouvrement.ActionRelance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("Auteur")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("auteur");
+
+                    b.Property<Guid>("DossierId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("dossier_id");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("le");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Palier")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("palier");
+
+                    b.Property<DateOnly?>("Promesse")
+                        .HasColumnType("date")
+                        .HasColumnName("promesse");
+
+                    b.Property<string>("Resultat")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("resultat");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("type");
+
+                    b.HasKey("Id")
+                        .HasName("pk_actions_relance");
+
+                    b.HasIndex("DossierId")
+                        .HasDatabaseName("ix_actions_relance_dossier_id");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_actions_relance_tenant_id");
+
+                    b.ToTable("actions_relance", (string)null);
+                });
+
+            modelBuilder.Entity("Finance.Domain.Recouvrement.DossierRelance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ClosLe")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("clos_le");
+
+                    b.Property<Guid>("Echeancier")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("echeancier_id");
+
+                    b.Property<Guid>("Eleve")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("eleve_id");
+
+                    b.Property<DateOnly>("EnRetardDepuis")
+                        .HasColumnType("date")
+                        .HasColumnName("en_retard_depuis");
+
+                    b.Property<DateOnly>("OuvertLe")
+                        .HasColumnType("date")
+                        .HasColumnName("ouvert_le");
+
+                    b.Property<string>("Palier")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("palier");
+
+                    b.Property<DateOnly>("PalierLe")
+                        .HasColumnType("date")
+                        .HasColumnName("palier_le");
+
+                    b.Property<DateOnly?>("PromesseJusquau")
+                        .HasColumnType("date")
+                        .HasColumnName("promesse_jusquau");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<byte[]>("VersionLigne")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dossiers_relance");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_dossiers_relance_tenant_id");
+
+                    b.HasIndex("TenantId", "Echeancier")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dossiers_relance_tenant_id_echeancier_id")
+                        .HasFilter("[clos_le] IS NULL");
+
+                    b.HasIndex("TenantId", "Eleve")
+                        .HasDatabaseName("ix_dossiers_relance_tenant_id_eleve_id");
+
+                    b.ToTable("dossiers_relance", (string)null);
+                });
+
             modelBuilder.Entity("Finance.Domain.Tarification.GrilleTarifaire", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1384,6 +1512,16 @@ namespace Finance.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_lignes_ecriture_ecritures_ecriture_comptable_id");
                 });
 
+            modelBuilder.Entity("Finance.Domain.Recouvrement.ActionRelance", b =>
+                {
+                    b.HasOne("Finance.Domain.Recouvrement.DossierRelance", null)
+                        .WithMany("Actions")
+                        .HasForeignKey("DossierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_actions_relance_dossiers_relance_dossier_id");
+                });
+
             modelBuilder.Entity("Finance.Domain.Tarification.LigneFrais", b =>
                 {
                     b.HasOne("Finance.Domain.Tarification.GrilleTarifaire", null)
@@ -1424,6 +1562,11 @@ namespace Finance.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("Finance.Domain.GrandLivre.EcritureComptable", b =>
                 {
                     b.Navigation("Lignes");
+                });
+
+            modelBuilder.Entity("Finance.Domain.Recouvrement.DossierRelance", b =>
+                {
+                    b.Navigation("Actions");
                 });
 
             modelBuilder.Entity("Finance.Domain.Tarification.GrilleTarifaire", b =>
