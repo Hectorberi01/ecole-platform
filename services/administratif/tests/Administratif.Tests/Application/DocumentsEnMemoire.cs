@@ -12,4 +12,7 @@ public sealed class DocumentsEnMemoire(UniteDeTravailEnMemoire u) : DepotEnMemoi
     public Task<Document?> ParNumeroAsync(string numero, CancellationToken cancellationToken) => Task.FromResult(Ou(d => d.Numero.Valeur == numero).SingleOrDefault());
 
     public Task<Document?> ParJetonAsync(string jeton, CancellationToken cancellationToken) => Task.FromResult(Ou(d => d.Jeton.Correspond(jeton)).SingleOrDefault());
+
+    public Task<IReadOnlyList<Document>> DeLEcoleAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Document>>(Tous.OrderByDescending(d => d.DelivreLe).ToList());
 }

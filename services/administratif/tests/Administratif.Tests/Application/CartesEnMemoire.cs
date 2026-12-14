@@ -8,4 +8,7 @@ public sealed class CartesEnMemoire(UniteDeTravailEnMemoire u) : DepotEnMemoire<
 {
     public Task<CarteEleve?> DeLEleveAsync(Guid eleve, Guid anneeScolaire, CancellationToken cancellationToken) =>
         Task.FromResult(Ou(c => c.Eleve == eleve && c.AnneeScolaire == anneeScolaire).SingleOrDefault());
+
+    public Task<IReadOnlyList<CarteEleve>> DeLAnneeAsync(Guid anneeScolaire, CancellationToken cancellationToken) =>
+        Task.FromResult(Ou(c => c.AnneeScolaire == anneeScolaire));
 }

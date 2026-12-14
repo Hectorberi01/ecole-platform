@@ -33,10 +33,13 @@ public sealed class DemandeDocument : AggregateRoot<DemandeDocumentId>, ITenantO
 
     public string? MotifRefus { get; private set; }
 
-    public static DemandeDocument Demander(EcoleId ecole, Guid eleve, TypeDocument type, Guid demandeur, TimeProvider temps)
+    /// <summary>Demandée par un parent (ou l'élève) plutôt que par le secrétariat : le motif de refus lui est affiché.</summary>
+    public bool ParLaFamille { get; private set; }
+
+    public static DemandeDocument Demander(EcoleId ecole, Guid eleve, TypeDocument type, Guid demandeur, TimeProvider temps, bool parLaFamille = false)
     {
         ArgumentNullException.ThrowIfNull(temps);
-        return new DemandeDocument(DemandeDocumentId.Nouveau(), ecole.Value, eleve, type, demandeur, temps.GetUtcNow());
+        return new DemandeDocument(DemandeDocumentId.Nouveau(), ecole.Value, eleve, type, demandeur, temps.GetUtcNow()) { ParLaFamille = parLaFamille };
     }
 
     public Result Servir(Document document)

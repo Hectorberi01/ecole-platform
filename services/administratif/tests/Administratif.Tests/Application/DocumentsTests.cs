@@ -1,7 +1,13 @@
+using Administratif.Application;
+using Administratif.Application.Cartes.Commands.EmettreCarteEleve;
+using Administratif.Application.Cartes.Commands.RevoquerCarte;
+using Administratif.Application.Cartes.Queries.CartesAnnee;
 using Administratif.Application.Documents.Commands.AnnulerDocument;
 using Administratif.Application.Documents.Commands.DelivrerDocument;
 using Administratif.Application.Documents.Commands.DemanderDocument;
+using Administratif.Application.Documents.Commands.RefuserDemande;
 using Administratif.Application.Documents.Queries.DocumentsEleve;
+using Administratif.Application.Documents.Queries.RegistreDocuments;
 using Administratif.Application.Documents.Queries.TelechargerDocument;
 using Administratif.Application.Documents.Queries.VerifierDocument;
 using Administratif.Application.Echanges;
@@ -10,7 +16,6 @@ using Administratif.Application.Examens.Commands.EnregistrerResultats;
 using Administratif.Application.Examens.Commands.InscrireCandidat;
 using Administratif.Application.Examens.Commands.OuvrirSessionExamen;
 using Administratif.Application.Examens.Queries.ListeCandidats;
-using Administratif.Application;
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Behaviors;
 using BuildingBlocks.Application.Securite;
@@ -70,6 +75,27 @@ public sealed class DocumentsTests : IDisposable
         document.Numero.ShouldBe(numero);
         dossier.Demandes.ShouldHaveSingleItem().DocumentId.ShouldBe(document.Id);
         (await _app.Envoyer(new DocumentsEleveQuery(Guid.CreateVersion7()))).Value.Documents.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Le_secretariat_voit_le_registre_refuse_une_demande_et_revoque_une_carte()
+    {
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        var parent = (await _app.Envoyer(new DemanderDocumentCommand(Afi, TypeDocumentDto.CertificatScolarite))).Value;
+        _app.Utilisateur.Devient(Ecole, Roles.Secretaire);
+        var guichet = (await _app.Envoyer(new DemanderDocumentCommand(Afi, TypeDocumentDto.AttestationFrequentation))).Value;
+        await _app.Envoyer(new DelivrerDocumentCommand(guichet));
+
+        (await _app.Envoyer(new RefuserDemandeCommand(parent, "Frais de scolarité impayés"))).IsSuccess.ShouldBeTrue();
+
+        var registre = (await _app.Envoyer(new RegistreDocumentsQuery())).Value;
+        registre.Demandes.Select(d => (d.ParLaFamille, d.Statut)).ShouldBe([(true, "Refusee"), (false, "Delivree")], ignoreOrder: true);
+        registre.Documents.ShouldHaveSingleItem().EleveId.ShouldBe(Afi);
+
+        var annee = Guid.CreateVersion7();
+        await _app.Envoyer(new EmettreCarteEleveCommand(Afi, annee, "photos/afi.png"));
+        (await _app.Envoyer(new RevoquerCarteCommand(Afi, annee))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new CartesAnneeQuery(annee))).Value.ShouldHaveSingleItem().Statut.ShouldBe("Revoquee");
     }
 
     [Fact]

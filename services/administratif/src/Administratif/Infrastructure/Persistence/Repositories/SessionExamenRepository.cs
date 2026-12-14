@@ -10,4 +10,7 @@ internal sealed class SessionExamenRepository(AdministratifDbContext db) : ISess
 
     public Task<SessionExamen?> GetAsync(SessionExamenId id, CancellationToken cancellationToken) =>
         db.Set<SessionExamen>().SingleOrDefaultAsync(s => s.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<SessionExamen>> DeLEcoleAsync(CancellationToken cancellationToken) =>
+        await db.Set<SessionExamen>().AsNoTracking().OrderByDescending(s => s.Annee).ToListAsync(cancellationToken);
 }

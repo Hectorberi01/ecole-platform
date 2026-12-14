@@ -152,6 +152,10 @@ namespace Administratif.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(500)")
                         .HasColumnName("motif_refus");
 
+                    b.Property<bool>("ParLaFamille")
+                        .HasColumnType("bit")
+                        .HasColumnName("par_la_famille");
+
                     b.Property<string>("Statut")
                         .IsRequired()
                         .HasMaxLength(60)

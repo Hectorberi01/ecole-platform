@@ -13,4 +13,7 @@ internal sealed class DemandeDocumentRepository(AdministratifDbContext db) : IDe
 
     public async Task<IReadOnlyList<DemandeDocument>> DeLEleveAsync(Guid eleve, CancellationToken cancellationToken) =>
         await db.Set<DemandeDocument>().AsNoTracking().Where(d => d.Eleve == eleve).OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<DemandeDocument>> DeLEcoleAsync(CancellationToken cancellationToken) =>
+        await db.Set<DemandeDocument>().AsNoTracking().OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
 }

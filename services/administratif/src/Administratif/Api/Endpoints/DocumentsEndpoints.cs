@@ -1,8 +1,12 @@
 using Administratif.Application.Cartes.Commands.EmettreCarteEleve;
+using Administratif.Application.Cartes.Commands.RevoquerCarte;
+using Administratif.Application.Cartes.Queries.CartesAnnee;
 using Administratif.Application.Documents.Commands.AnnulerDocument;
 using Administratif.Application.Documents.Commands.DelivrerDocument;
 using Administratif.Application.Documents.Commands.DemanderDocument;
+using Administratif.Application.Documents.Commands.RefuserDemande;
 using Administratif.Application.Documents.Queries.DocumentsEleve;
+using Administratif.Application.Documents.Queries.RegistreDocuments;
 using Administratif.Application.Documents.Queries.TelechargerDocument;
 using Administratif.Application.Documents.Queries.VerifierDocument;
 using BuildingBlocks.Application.Messaging;
@@ -41,5 +45,20 @@ internal static class DocumentsEndpoints
         documents.MapPost("/eleves/{eleveId:guid}/cartes", (Guid eleveId, CarteRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new EmettreCarteEleveCommand(eleveId, body.AnneeScolaireId, body.Photo), ct).Cree(id => $"/api/administratif/v1/cartes/{id}"))
             .Pour<EmettreCarteEleveCommand>();
+
+        documents.MapPost("/demandes-documents/{id:guid}/refus", (Guid id, MotifRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RefuserDemandeCommand(id, body.Motif), ct).SansContenu())
+            .Pour<RefuserDemandeCommand>();
+
+        // Registre de l'école : demandes et documents délivrés.
+        documents.MapGet("/documents", (ISender sender, CancellationToken ct) => sender.Send(new RegistreDocumentsQuery(), ct).Ok())
+            .Pour<RegistreDocumentsQuery>();
+
+        documents.MapGet("/cartes", (Guid anneeScolaireId, ISender sender, CancellationToken ct) => sender.Send(new CartesAnneeQuery(anneeScolaireId), ct).Ok())
+            .Pour<CartesAnneeQuery>();
+
+        documents.MapPost("/eleves/{eleveId:guid}/cartes/revocation", (Guid eleveId, AnneeRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RevoquerCarteCommand(eleveId, body.AnneeScolaireId), ct).SansContenu())
+            .Pour<RevoquerCarteCommand>();
     }
 }
