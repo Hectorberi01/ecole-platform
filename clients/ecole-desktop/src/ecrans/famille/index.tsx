@@ -37,7 +37,7 @@ import { useSession } from '../../session/SessionContext';
 import { CorpsDocument } from '../administratif';
 import { DocumentBulletin, NotesEleve, SECONDAIRE } from '../evaluation';
 import { DetailBulletinExterne, TableauBulletinsExternes } from '../evaluation/bulletinsExternes';
-import { PhotoEleve } from '../scolarite/commun';
+import { CelluleEleve, PhotoEleve } from '../scolarite/commun';
 import { bulletinPublie, classement, evaluation, moyenneGenerale, type BulletinExterne } from '../../demo/evaluation';
 import { TableauTranches } from '../finance/echeancier';
 import { statutTransfert } from '../scolarite/commun';
@@ -111,7 +111,7 @@ export function PaiementsPage() {
           vide="Aucun reçu dans l’application pour le moment."
           colonnes={[
             { cle: 'n', libelle: 'Reçu', rendu: (r) => <code>{r.numero}</code> },
-            { cle: 'e', libelle: 'Enfant', rendu: (r) => nomComplet(scolarite.lire().eleves.find((x) => x.id === r.eleveId)!) },
+            { cle: 'e', libelle: 'Enfant', rendu: (r) => <CelluleEleve eleve={scolarite.lire().eleves.find((x) => x.id === r.eleveId)} /> },
             { cle: 'd', libelle: 'Date', rendu: (r) => `${dateCourte(r.date)} ${r.heure}` },
             { cle: 'm', libelle: 'Mode', rendu: (r) => LIBELLE_MODE[r.mode] },
             { cle: 'mt', libelle: 'Montant', align: 'droite', rendu: (r) => fcfa(r.montant) },
@@ -361,7 +361,7 @@ export function AbsencesFamillePage() {
         <Tableau
           lignes={absences}
           colonnes={[
-            { cle: 'e', libelle: 'Enfant', rendu: (a) => nomComplet(scolarite.lire().eleves.find((x) => x.id === a.eleveId)!) },
+            { cle: 'e', libelle: 'Enfant', rendu: (a) => <CelluleEleve eleve={scolarite.lire().eleves.find((x) => x.id === a.eleveId)} /> },
             { cle: 'd', libelle: 'Date', rendu: (a) => dateCourte(a.date) },
             { cle: 's', libelle: 'Séance', rendu: (a) => a.seance },
             {

@@ -17,7 +17,7 @@ import { useSession } from '../../session/SessionContext';
 import { actionsFinance, finance, LIBELLE_MODE, soldeEleve, echeancier, type ModePaiement, type Recu } from '../../demo/finance';
 import { classeDe, nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales } from '../scolarite/commun';
+import { CelluleEleve, PhotoEleve } from '../scolarite/commun';
 import { TableauTranches } from './echeancier';
 
 // 61. Ouvrir la caisse
@@ -137,7 +137,7 @@ export function CaissePage() {
               {resultats.map((e) => (
                 <li key={e.id} className={e.id === eleveId ? 'selected' : ''}>
                   <span className="cell-person">
-                    <Initiales nom={nomComplet(e)} />
+                    <PhotoEleve eleve={e} petite />
                     <span>
                       <strong>{nomComplet(e)}</strong>
                       <div className="small muted">
@@ -549,7 +549,7 @@ export function JournalVue({ base }: { base: string }) {
           colonnes={[
             { cle: 'h', libelle: 'Heure', rendu: (r) => r.heure },
             { cle: 'n', libelle: 'Reçu', rendu: (r) => <code>{r.numero}</code> },
-            { cle: 'e', libelle: 'Élève', rendu: (r) => <strong>{nomComplet(sco.eleves.find((x) => x.id === r.eleveId)!)}</strong> },
+            { cle: 'e', libelle: 'Élève', rendu: (r) => <CelluleEleve eleve={sco.eleves.find((x) => x.id === r.eleveId)} /> },
             { cle: 'm', libelle: 'Mode', rendu: (r) => LIBELLE_MODE[r.mode] },
             { cle: 'mt', libelle: 'Montant', align: 'droite', rendu: (r) => (r.annule ? <s>{fcfa(r.montant)}</s> : fcfa(r.montant)) },
             { cle: 's', libelle: '', rendu: (r) => (r.annule ? <Badge ton="critique">Annulé</Badge> : null) },

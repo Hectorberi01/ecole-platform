@@ -35,6 +35,7 @@ interface EleveApi {
   dateNaissance: string;
   lieuNaissance: string | null;
   classeId: string | null;
+  photo: string | null;
 }
 
 interface InscriptionApi {
@@ -59,6 +60,7 @@ export interface FicheApi {
   lieuNaissance: string | null;
   classe: string | null;
   tuteurs: Array<{ id: string; nom: string; prenoms: string; telephone: string; lien: string; contactPrincipal: boolean }>;
+  photo: string | null;
 }
 
 export const NIVEAUX: Record<string, Niveau> = {
@@ -105,6 +107,7 @@ const versEleve = (e: EleveApi, existant?: Eleve): Eleve => ({
   naissance: e.dateNaissance,
   lieu: e.lieuNaissance ?? '',
   classeId: e.classeId,
+  photoVersion: e.photo ?? undefined,
   tuteurs: existant?.tuteurs ?? [],
   pieces: existant?.pieces ?? [],
   parcours: existant?.parcours ?? [],
@@ -166,8 +169,9 @@ export const versTuteurs = (fiche: FicheApi): Tuteur[] =>
 
 /** Tuteurs de la fiche (GET /eleves/{id}). */
 export async function chargerFiche(eleveId: string) {
-  const tuteurs = versTuteurs(await passerelle.get<FicheApi>(`${BASE}/eleves/${eleveId}`));
-  scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs } : e)) }));
+  const fiche = await passerelle.get<FicheApi>(`${BASE}/eleves/${eleveId}`);
+  const tuteurs = versTuteurs(fiche);
+  scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs, photoVersion: fiche.photo ?? undefined } : e)) }));
 }
 
 const decouper = (nomComplet: string) => {
@@ -208,6 +212,18 @@ export const scolariteHttp = {
   /** Le compte parent suit l'élève : Identité détache l'ancien compte. Contact principal : le premier tuteur restant le devient. */
   async detacherTuteur(eleveId: string, tuteurId: string) {
     await passerelle.delete(`${BASE}/eleves/${eleveId}/tuteurs/${tuteurId}`);
+    await chargerFiche(eleveId);
+  },
+
+  /** Photo en data URL (JPG ou PNG) ; undefined la retire. */
+  async changerPhoto(eleveId: string, photo: string | undefined) {
+    if (!photo) await passerelle.delete(`${BASE}/eleves/${eleveId}/photo`);
+    else {
+      const blob = await (await fetch(photo)).blob();
+      const corps = new FormData();
+      corps.append('photo', blob, blob.type === 'image/png' ? 'photo.png' : 'photo.jpg');
+      await passerelle.formulaire(`${BASE}/eleves/${eleveId}/photo`, corps);
+    }
     await chargerFiche(eleveId);
   },
 

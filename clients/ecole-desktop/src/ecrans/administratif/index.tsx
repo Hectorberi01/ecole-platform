@@ -13,7 +13,7 @@ import { actionsAdministratif, administratif, carteEleve, MOTIFS_REIMPRESSION, M
 import { classeDe, nomComplet, scolarite, type Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import type { Route } from '../registre';
-import { Initiales } from '../scolarite/commun';
+import { CelluleEleve, PhotoEleve } from '../scolarite/commun';
 
 const eleve = (id: string) => scolarite.lire().eleves.find((e) => e.id === id)!;
 const STATUT_DEMANDE: Record<DemandeDocument['statut'], { ton: Ton; libelle: string }> = {
@@ -58,7 +58,7 @@ export function DocumentsPage() {
             onLigne={(d) => d.statut === 'demandee' && naviguer(`/documents/${d.id}`)}
             colonnes={[
               { cle: 'd', libelle: 'Date', rendu: (d) => dateCourte(d.date) },
-              { cle: 'e', libelle: 'Élève', rendu: (d) => <strong>{nomComplet(eleve(d.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Élève', rendu: (d) => <CelluleEleve eleve={eleve(d.eleveId)} /> },
               { cle: 'c', libelle: 'Classe', rendu: (d) => classeDe(sco, eleve(d.eleveId).classeId)?.nom },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
               { cle: 'p', libelle: 'Demandeur', rendu: (d) => d.demandeur },
@@ -85,7 +85,7 @@ export function DocumentsPage() {
             colonnes={[
               { cle: 'n', libelle: 'Numéro', rendu: (d) => <code>{d.numero}</code> },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
-              { cle: 'e', libelle: 'Élève', rendu: (d) => <strong>{nomComplet(eleve(d.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Élève', rendu: (d) => <CelluleEleve eleve={eleve(d.eleveId)} /> },
               { cle: 'd', libelle: 'Date', rendu: (d) => dateCourte(d.date) },
               { cle: 's', libelle: 'Statut', rendu: (d) => (d.statut === 'valide' ? <Badge ton="bon">Valide</Badge> : <Badge ton="critique">{`Annulé — ${d.motifAnnulation}`}</Badge>) },
               {
@@ -380,7 +380,7 @@ function CartesParEleve() {
           parPage={12}
           vide="Aucune carte : émettez d’abord les cartes des classes."
           colonnes={[
-            { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+            { cle: 'e', libelle: 'Élève', rendu: (l) => <CelluleEleve eleve={l.eleve} /> },
             { cle: 'c', libelle: 'Classe', rendu: (l) => classeDe(sco, l.eleve.classeId)?.nom },
             { cle: 'n', libelle: 'N° de carte', rendu: (l) => <code>{l.carte.numero}</code> },
             {
@@ -492,7 +492,7 @@ function CarteEleve({ e }: { e: Eleve }) {
           <span>CARTE D’ÉLÈVE 2026-2027</span>
         </div>
         <div className="carte-body">
-          <Initiales nom={nomComplet(e)} grand />
+          <PhotoEleve eleve={e} />
           <div>
             <strong>{e.nom.toUpperCase()}</strong>
             <div>{e.prenoms}</div>
@@ -639,7 +639,7 @@ export function SessionExamenPage() {
               recherche={(c) => nomComplet(eleve(c.eleveId))}
               parPage={12}
               colonnes={[
-                { cle: 'e', libelle: 'Élève', rendu: (c) => <strong>{nomComplet(eleve(c.eleveId))}</strong> },
+                { cle: 'e', libelle: 'Élève', rendu: (c) => <CelluleEleve eleve={eleve(c.eleveId)} /> },
                 { cle: 'n', libelle: 'Classe', rendu: (c) => classeDe(sco, eleve(c.eleveId).classeId)?.nom },
                 ...(s.type === 'BAC' ? [{ cle: 'se', libelle: 'Série', rendu: (c: SessionExamen['candidats'][number]) => c.serie ?? '—' }] : []),
                 { cle: 's', libelle: 'Dossier', rendu: (c) => (c.statut === 'inscrite' ? <Badge ton="bon">Inscrite</Badge> : <Badge ton="attention">Déposée</Badge>) },
@@ -695,7 +695,7 @@ export function SessionExamenPage() {
           <Tableau
             lignes={s.candidats.filter((c) => c.statut === 'inscrite')}
             colonnes={[
-              { cle: 'e', libelle: 'Candidat', rendu: (c) => <strong>{nomComplet(eleve(c.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Candidat', rendu: (c) => <CelluleEleve eleve={eleve(c.eleveId)} /> },
               {
                 cle: 'r',
                 libelle: 'Résultat',

@@ -30,8 +30,10 @@ import type { Route } from '../registre';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { vieScolaireHttp } from '../../api/http/synchro/vieScolaire';
+import { CelluleEleve } from '../scolarite/commun';
 
 const SECONDAIRE = ['6e', '5e', '4e', '3e', '2nde', '1ère', 'Tle'];
+const eleveDe = (id: string) => scolarite.lire().eleves.find((x) => x.id === id);
 const nomEleve = (id: string) => {
   const e = scolarite.lire().eleves.find((x) => x.id === id);
   return e ? nomComplet(e) : id;
@@ -462,9 +464,11 @@ export function FeuilleAppelPage() {
             const p = presences[e.id];
             return (
               <li key={e.id}>
-                <span>
-                  <strong>{e.nom}</strong> {e.prenoms}
-                </span>
+                <CelluleEleve eleve={e}>
+                  <span>
+                    <strong>{e.nom}</strong> {e.prenoms}
+                  </span>
+                </CelluleEleve>
                 <span className="roll-actions">
                   {p?.statut === 'retard' && (
                     <span className="cell-person small">
@@ -507,7 +511,7 @@ function AbsentsDuJour() {
         filtres={[{ libelle: 'Classe', options: sco.classes.map((c) => ({ valeur: c.id, libelle: c.nom })), garde: (a, v) => sco.eleves.find((e) => e.id === a.eleveId)?.classeId === v }]}
         vide="Aucun absent aujourd’hui."
         colonnes={[
-          { cle: 'e', libelle: 'Élève', rendu: (a) => <strong>{nomEleve(a.eleveId)}</strong> },
+          { cle: 'e', libelle: 'Élève', rendu: (a) => <CelluleEleve eleve={eleveDe(a.eleveId)} /> },
           { cle: 'c', libelle: 'Classe', rendu: (a) => classeDe(sco, sco.eleves.find((e) => e.id === a.eleveId)?.classeId ?? null)?.nom },
           { cle: 's', libelle: 'Séance', rendu: (a) => a.seance },
           { cle: 'j', libelle: 'Justification', rendu: (a) => <Badge ton={JUSTIF[a.justification].ton}>{JUSTIF[a.justification].libelle}</Badge> },
@@ -548,7 +552,7 @@ function Justificatifs() {
         lignes={lignes}
         vide="Aucun justificatif en attente."
         colonnes={[
-          { cle: 'e', libelle: 'Élève', rendu: (a) => <strong>{nomEleve(a.eleveId)}</strong> },
+          { cle: 'e', libelle: 'Élève', rendu: (a) => <CelluleEleve eleve={eleveDe(a.eleveId)} /> },
           { cle: 'd', libelle: 'Absence du', rendu: (a) => dateCourte(a.date) },
           { cle: 'm', libelle: 'Motif', rendu: (a) => a.motif },
           {
@@ -811,7 +815,7 @@ function SanctionsAValider() {
         filtres={[{ libelle: 'Statut', options: Object.entries(STATUT_SANCTION).map(([v, x]) => ({ valeur: v, libelle: x.libelle })), garde: (s, v) => s.statut === v }]}
         onLigne={(s) => ouvrirDetail(s.id)}
         colonnes={[
-          { cle: 'e', libelle: 'Élève', rendu: (s) => <strong>{nomEleve(s.eleveId)}</strong> },
+          { cle: 'e', libelle: 'Élève', rendu: (s) => <CelluleEleve eleve={eleveDe(s.eleveId)} /> },
           { cle: 't', libelle: 'Sanction', rendu: (s) => `${s.type}${s.duree ? ` · ${s.duree}` : ''}` },
           { cle: 'm', libelle: 'Motif', rendu: (s) => s.motif },
           { cle: 'p', libelle: 'Proposée par', rendu: (s) => `${s.proposePar}, le ${dateCourte(s.date)}` },

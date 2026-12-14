@@ -66,6 +66,7 @@ async function chargerEnfants(ids: string[]) {
     lieu: f.lieuNaissance ?? '',
     classeId: classes.find((c) => c.nom === f.classe)?.id ?? null,
     tuteurs: versTuteurs(f),
+    photoVersion: f.photo ?? undefined,
     pieces: [],
     parcours: [],
   }));

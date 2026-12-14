@@ -2005,12 +2005,15 @@ tbody tr:hover td.tt-cell {
 
 /* Connexion et comptes */
 .login-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 440px) 320px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
   gap: 24px;
-  align-items: start;
+  width: 100%;
 }
 .login-demo {
+  width: min(320px, 100%);
   padding: 20px;
   border-radius: 16px;
   background: var(--surface);
@@ -2055,11 +2058,6 @@ tbody tr:hover td.tt-cell {
   font-weight: 700;
   color: var(--text);
   letter-spacing: 0.08em;
-}
-@media (max-width: 860px) {
-  .login-layout {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Moyens de paiement */

@@ -1,16 +1,21 @@
+using BuildingBlocks.Application.Behaviors;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
+using Scolarite.Application;
 using Scolarite.Application.Echanges;
+using Scolarite.Application.Eleves.Commands.ChangerPhotoEleve;
 using Scolarite.Application.Eleves.Commands.CorrigerEtatCivil;
 using Scolarite.Application.Eleves.Commands.DesignerContactPrincipal;
 using Scolarite.Application.Eleves.Commands.DetacherTuteur;
 using Scolarite.Application.Eleves.Commands.ModifierTelephoneTuteur;
 using Scolarite.Application.Eleves.Commands.RattacherTuteur;
+using Scolarite.Application.Eleves.Commands.RetirerPhotoEleve;
+using Scolarite.Application.Eleves.Queries.PhotoEleve;
 using Scolarite.Domain.Eleves;
 using Scolarite.Domain.Familles;
 using Scolarite.Tests.Application.Fakes;
-using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
 using V1 = Scolarite.Contracts.V1;
+using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
 
 namespace Scolarite.Tests.Application;
 
@@ -97,5 +102,23 @@ public sealed class TuteursTests : IDisposable
 
         var corrige = _app.Publicateur.De<V1.EtatCivilCorrige>().ShouldHaveSingleItem();
         (corrige.EleveId, corrige.Prenoms).ShouldBe((eleve.Id, "Afi Reine"));
+    }
+
+    [Fact]
+    public async Task La_photo_se_depose_se_lit_puis_se_retire()
+    {
+        await _app.Rentree(LesEtoiles);
+        var eleve = await _app.NouvelEleve();
+        byte[] image = [0x89, 0x50, 0x4E, 0x47];
+
+        await Should.ThrowAsync<RequestValidationException>(() => _app.Envoyer(new ChangerPhotoEleveCommand(eleve.Id, new MemoryStream(image), "photo.gif")));
+        (await _app.Envoyer(new ChangerPhotoEleveCommand(eleve.Id, new MemoryStream(image), "photo.png"))).IsSuccess.ShouldBeTrue();
+
+        var lue = (await _app.Envoyer(new PhotoEleveQuery(eleve.Id))).Value;
+        lue.TypeContenu.ShouldBe("image/png");
+        lue.Contenu.ShouldBe(image);
+
+        (await _app.Envoyer(new RetirerPhotoEleveCommand(eleve.Id))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new PhotoEleveQuery(eleve.Id))).Error.ShouldBe(ScolariteErrors.PhotoIntrouvable);
     }
 }

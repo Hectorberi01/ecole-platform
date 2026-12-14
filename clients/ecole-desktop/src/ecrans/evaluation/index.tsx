@@ -41,6 +41,7 @@ import type { Route } from '../registre';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { evaluationHttp, finDAnnee } from '../../api/http/synchro/evaluation';
+import { CelluleEleve } from '../scolarite/commun';
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(2).replace('.', ','));
 const fmtNote = (n: Note) => (n === null ? '—' : n === 'abs' ? 'Abs.' : String(n).replace('.', ','));
@@ -242,7 +243,11 @@ export function SaisieNotesPage() {
                 <tr key={el.id}>
                   <td className="muted">{i + 1}</td>
                   <td>
-                    <strong>{el.nom}</strong> {el.prenoms}
+                    <CelluleEleve eleve={el}>
+                      <span>
+                        <strong>{el.nom}</strong> {el.prenoms}
+                      </span>
+                    </CelluleEleve>
                   </td>
                   <td className="num">
                     <input
@@ -427,8 +432,7 @@ function ModificationsAApprouver() {
             cle: 'e',
             libelle: 'Élève',
             rendu: (d) => {
-              const el = sco.eleves.find((x) => x.id === d.eleveId)!;
-              return <strong>{nomComplet(el)}</strong>;
+              return <CelluleEleve eleve={sco.eleves.find((x) => x.id === d.eleveId)} />;
             },
           },
           {
@@ -679,7 +683,7 @@ export function BulletinsClassePage() {
             parPage={15}
             colonnes={[
               { cle: 'r', libelle: 'Rang', align: 'droite', rendu: (l) => `${l.rang}${l.rang === 1 ? 'er' : 'e'}` },
-              { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+              { cle: 'e', libelle: 'Élève', rendu: (l) => <CelluleEleve eleve={l.eleve} /> },
               { cle: 'm', libelle: 'Moyenne générale', align: 'droite', rendu: (l) => fmt(l.moyenne) },
               { cle: 'a', libelle: 'Appréciation', rendu: (l) => appreciationGenerale(l.eleve.id, l.moyenne, ev) },
               { cle: 'o', libelle: '', align: 'droite', rendu: (l) => <Link to={`/notes/bulletins/${classe.id}/${l.eleve.id}`}>Aperçu</Link> },
@@ -988,7 +992,7 @@ export function ConseilClassePage() {
             colonnes={(
               [
                 { cle: 'r', libelle: 'Rang', align: 'droite', rendu: (l) => l.rang },
-                { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+                { cle: 'e', libelle: 'Élève', rendu: (l) => <CelluleEleve eleve={l.eleve} /> },
                 { cle: 'm', libelle: 'Moyenne', align: 'droite', rendu: (l) => fmt(l.moyenne) },
                 {
                   cle: 'x',

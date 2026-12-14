@@ -26,10 +26,11 @@ import {
   type Tuteur,
 } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales, PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
 import { ONGLETS_FICHE_SUPPLEMENTAIRES } from './ficheOnglets';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
+import { usePhotoServeur } from '../../api/http/photos';
 import { chargerFiche, scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 39. Recherche d'élèves
@@ -69,7 +70,7 @@ export function ElevesPage() {
           parPage={12}
           onLigne={(e) => naviguer(`/eleves/${e.id}`)}
           colonnes={[
-            { cle: 'photo', libelle: '', rendu: (e) => <Initiales nom={nomComplet(e)} /> },
+            { cle: 'photo', libelle: '', rendu: (e) => <PhotoEleve eleve={e} petite /> },
             { cle: 'nom', libelle: 'Nom', rendu: (e) => <strong>{e.nom}</strong> },
             { cle: 'prenoms', libelle: 'Prénoms', rendu: (e) => e.prenoms },
             { cle: 'mat', libelle: 'Matricule', rendu: (e) => <code>{e.matricule}</code> },
@@ -454,6 +455,7 @@ export function ModifierElevePage() {
   const [detacher, ouvrirDetacher, fermerDetacher] = useOuverture<Tuteur>();
   const [retrait, ouvrirRetrait, fermerRetrait] = useOuverture<string>();
   const [tente, setTente] = useState(false);
+  const photoServeur = usePhotoServeur(eleve?.id ?? '', MODE_DEMO ? undefined : eleve?.photoVersion);
   if (!eleve || !ec) return <Vide icone={SearchX} titre="Élève introuvable" />;
   const erreurEc = erreurEtatCivil(ec);
   const actifs = tuteurs.filter((t) => eleve.tuteurs.some((x) => x.id === t.id));
@@ -491,8 +493,9 @@ export function ModifierElevePage() {
         </Card>
         <Card titre="Photo" sousTitre="Enregistrée dès qu’elle est choisie">
           <ChoixPhoto
-            photo={eleve.photo}
+            photo={MODE_DEMO ? eleve.photo : (photoServeur ?? undefined)}
             onChange={(photo) => {
+              if (!MODE_DEMO) return void reussir(() => scolariteHttp.changerPhoto(eleve.id, photo), photo ? 'Photo enregistrée.' : 'Photo retirée.');
               actionsScolarite.definirPhoto(eleve.id, photo);
               notifier(photo ? 'Photo enregistrée.' : 'Photo retirée.');
             }}

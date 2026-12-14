@@ -26,7 +26,7 @@ import {
 import { useStore } from '../../demo/store';
 import { FraisInscription } from '../finance/frais';
 import { actionsFinance, finance, grilleDe, type MotifReduction } from '../../demo/finance';
-import { OngletsRoutes, statutTransfert, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { CelluleEleve, OngletsRoutes, STATUT_INSCRIPTION, statutTransfert, TYPE_INSCRIPTION } from './commun';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { scolariteHttp } from '../../api/http/synchro/scolarite';
@@ -73,8 +73,7 @@ export function InscriptionsPage() {
               cle: 'eleve',
               libelle: 'Élève',
               rendu: (i) => {
-                const e = etat.eleves.find((x) => x.id === i.eleveId);
-                return <strong>{e ? nomComplet(e) : '—'}</strong>;
+                return <CelluleEleve eleve={etat.eleves.find((x) => x.id === i.eleveId)} />;
               },
             },
             { cle: 'classe', libelle: 'Classe', rendu: (i) => classeDe(etat, i.classeId)?.nom },
@@ -348,7 +347,7 @@ export function ReinscriptionsPage({ retour }: { retour?: string }) {
           }
           vide="Toutes les propositions sont confirmées."
           colonnes={[
-            { cle: 'eleve', libelle: 'Élève', rendu: (p) => <strong>{nomComplet(etat.eleves.find((e) => e.id === p.eleveId)!)}</strong> },
+            { cle: 'eleve', libelle: 'Élève', rendu: (p) => <CelluleEleve eleve={etat.eleves.find((e) => e.id === p.eleveId)} /> },
             { cle: 'classe', libelle: 'Classe actuelle', rendu: (p) => classeDe(etat, etat.eleves.find((e) => e.id === p.eleveId)!.classeId)?.nom },
             { cle: 'dec', libelle: 'Décision', rendu: (p) => (p.decision === 'passage' ? <Badge ton="bon">Passage</Badge> : <Badge ton="attention">Redoublement</Badge>) },
             { cle: 'prop', libelle: 'Niveau proposé', rendu: (p) => p.classeProposee },
@@ -392,7 +391,12 @@ export function TransfertsPage() {
           recherche={(t) => `${t.eleveNom} ${t.ecoleAutre}`}
           onLigne={(t) => naviguer(`/transferts/${t.id}`)}
           colonnes={[
-            { cle: 'eleve', libelle: 'Élève', rendu: (t) => <strong>{t.eleveNom}</strong> },
+            { cle: 'eleve', libelle: 'Élève', rendu: (t) => (
+              <CelluleEleve eleve={etat.eleves.find((e) => e.id === t.eleveId)}>
+                <strong>{t.eleveNom}</strong>
+              </CelluleEleve>
+            ),
+            },
             { cle: 'ecole', libelle: sens === 'sortant' ? 'École d’accueil' : 'École d’origine', rendu: (t) => t.ecoleAutre },
             { cle: 'classe', libelle: 'Classe souhaitée', rendu: (t) => t.classeSouhaitee },
             { cle: 'date', libelle: 'Demandé le', rendu: (t) => dateCourte(t.date) },

@@ -18,6 +18,7 @@ import { BudgetsVue, NouveauFournisseur } from './comptes';
 import { EcheancierEleve } from './echeancier';
 import { GrillesVue } from './grilles';
 import { JournalVue } from './caisse';
+import { CelluleEleve } from '../scolarite/commun';
 
 // 68. Impayés par classe
 export function ImpayesVue({ base }: { base: string }) {
@@ -90,7 +91,12 @@ export function ImpayesClassePage({ retour, baseEleve }: { retour: string; baseE
           lignes={lignes}
           vide="Aucun élève en retard."
           colonnes={[
-            { cle: 'e', libelle: 'Élève', rendu: (l) => <Link to={`${baseEleve}/${l.eleve.id}`}>{nomComplet(l.eleve)}</Link> },
+            { cle: 'e', libelle: 'Élève', rendu: (l) => (
+              <CelluleEleve eleve={l.eleve}>
+                <Link to={`${baseEleve}/${l.eleve.id}`}>{nomComplet(l.eleve)}</Link>
+              </CelluleEleve>
+            ),
+            },
             { cle: 't', libelle: 'Tuteur', rendu: (l) => l.eleve.tuteurs[0]?.telephone ?? '—' },
             { cle: 'r', libelle: 'En retard', align: 'droite', rendu: (l) => <strong>{fcfa(l.retard)}</strong> },
             { cle: 'reste', libelle: 'Reste de l’année', align: 'droite', rendu: (l) => fcfa(l.reste) },

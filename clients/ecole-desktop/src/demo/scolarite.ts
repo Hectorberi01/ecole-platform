@@ -57,6 +57,8 @@ export interface Eleve {
   arriveParTransfert?: string;
   /** Photo d'identité (data URL). */
   photo?: string;
+  /** Mode http : version de la photo sur le serveur (image lue sur /eleves/{id}/photo). */
+  photoVersion?: string;
   /** Journal des modifications du dossier. */
   modifications?: Array<{ date: string; quoi: string }>;
 }

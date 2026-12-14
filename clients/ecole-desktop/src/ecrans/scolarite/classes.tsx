@@ -7,9 +7,9 @@ import { Jauge } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide } from '../../components/ui';
-import { actionsScolarite, effectif, NIVEAUX, nomComplet, scolarite, SECOND_CYCLE, SERIES, type Niveau } from '../../demo/scolarite';
+import { actionsScolarite, effectif, NIVEAUX, scolarite, SECOND_CYCLE, SERIES, type Niveau } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales } from './commun';
+import { CelluleEleve } from './commun';
 import { SearchX } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
@@ -167,7 +167,7 @@ export function ClasseDetailPage() {
             recherche={(e) => `${e.nom} ${e.prenoms} ${e.matricule}`}
             onLigne={(e) => naviguer(`/eleves/${e.id}`)}
             colonnes={[
-              { cle: 'nom', libelle: 'Élève', rendu: (e) => <span className="cell-person"><Initiales nom={nomComplet(e)} />{e.nom} {e.prenoms}</span> },
+              { cle: 'nom', libelle: 'Élève', rendu: (e) => <CelluleEleve eleve={e}>{e.nom} {e.prenoms}</CelluleEleve> },
               { cle: 'mat', libelle: 'Matricule', rendu: (e) => <code>{e.matricule}</code> },
               { cle: 'sexe', libelle: 'Sexe', rendu: (e) => e.sexe },
             ]}

@@ -10,4 +10,5 @@ public sealed record FicheEleveDto(
     DateOnly DateNaissance,
     string? LieuNaissance,
     string? Classe,
-    IReadOnlyList<TuteurDto> Tuteurs);
+    IReadOnlyList<TuteurDto> Tuteurs,
+    string? Photo = null);
