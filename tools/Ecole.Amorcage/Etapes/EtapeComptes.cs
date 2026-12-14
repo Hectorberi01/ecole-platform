@@ -59,7 +59,7 @@ public sealed class EtapeComptes : IEtape
         ContexteAmorcage.Journal("Comptes du personnel prêts (mot de passe : COMPTES_MOT_DE_PASSE).");
     }
 
-    private static async Task<Guid> CreerAsync(ContexteAmorcage c, Session auteur, string cle, string nom, string email, string role, string? telephone, Guid? ecole, CancellationToken ct)
+    internal static async Task<Guid> CreerAsync(ContexteAmorcage c, Session auteur, string cle, string nom, string email, string role, string? telephone, Guid? ecole, CancellationToken ct)
     {
         c.Comptes.Add((email, nom, role, ecole is { } e ? JeuLauriers.EcolesDuGroupe.First(x => c.Ecole(x) == e) : JeuLauriers.Calavi));
         if (c.Etat.Id(cle) is { } existant)
