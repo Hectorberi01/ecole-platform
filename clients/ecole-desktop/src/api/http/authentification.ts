@@ -55,6 +55,18 @@ function memoriser(session: SessionOuverte | null) {
   abonnes.forEach((a) => a());
 }
 
+/** Élèves du jeton (claim « eleve ») : les enfants d'un parent, ou l'élève lui-même. Affichage seulement : le serveur contrôle la portée. */
+export function elevesDuJeton(): string[] {
+  const charge = courante?.jetonAcces.split('.')[1];
+  if (!charge) return [];
+  try {
+    const json = JSON.parse(decodeURIComponent(escape(atob(charge.replace(/-/g, '+').replace(/_/g, '/'))))) as { eleve?: string | string[] };
+    return json.eleve === undefined ? [] : Array.isArray(json.eleve) ? json.eleve : [json.eleve];
+  } catch {
+    return [];
+  }
+}
+
 /** Identifiant stable du poste, lié aux sessions côté Identité. */
 function appareil(): string {
   try {

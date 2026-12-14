@@ -538,6 +538,59 @@ namespace Finance.Infrastructure.Persistence.Migrations
                     b.ToTable("imputations", (string)null);
                 });
 
+            modelBuilder.Entity("Finance.Domain.Encaissement.MoyenPaiement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("FraisAuParent")
+                        .HasColumnType("bit")
+                        .HasColumnName("frais_au_parent");
+
+                    b.Property<string>("Operateur")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("operateur");
+
+                    b.Property<bool>("OuvertCaisse")
+                        .HasColumnType("bit")
+                        .HasColumnName("ouvert_caisse");
+
+                    b.Property<bool>("OuvertParents")
+                        .HasColumnType("bit")
+                        .HasColumnName("ouvert_parents");
+
+                    b.Property<decimal>("TauxFrais")
+                        .HasPrecision(4, 2)
+                        .HasColumnType("decimal(4,2)")
+                        .HasColumnName("taux_frais");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<byte[]>("VersionLigne")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
+
+                    b.HasKey("Id")
+                        .HasName("pk_moyens_paiement");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("ix_moyens_paiement_tenant_id");
+
+                    b.HasIndex("TenantId", "Operateur")
+                        .IsUnique()
+                        .HasDatabaseName("ix_moyens_paiement_tenant_id_operateur");
+
+                    b.ToTable("moyens_paiement", (string)null);
+                });
+
             modelBuilder.Entity("Finance.Domain.Encaissement.Paiement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -597,6 +650,20 @@ namespace Finance.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion")
                         .HasColumnName("version_ligne");
+
+                    b.ComplexProperty(typeof(Dictionary<string, object>), "FraisPayeur", "Finance.Domain.Encaissement.Paiement.FraisPayeur#Money", b1 =>
+                        {
+                            b1.IsRequired();
+
+                            b1.Property<long>("Amount")
+                                .HasColumnType("bigint")
+                                .HasColumnName("frais_payeur");
+
+                            b1.Property<string>("Currency")
+                                .IsRequired()
+                                .HasColumnType("nchar(3)")
+                                .HasColumnName("frais_payeur_devise");
+                        });
 
                     b.ComplexProperty(typeof(Dictionary<string, object>), "Montant", "Finance.Domain.Encaissement.Paiement.Montant#Money", b1 =>
                         {

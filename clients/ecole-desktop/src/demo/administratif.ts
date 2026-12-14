@@ -1,3 +1,4 @@
+import { MODE_DEMO } from '../api/client';
 import { AUJOURDHUI } from '../domain/format';
 import { scolarite } from './scolarite';
 import { creerStore, nouvelId } from './store';
@@ -19,6 +20,8 @@ export interface DemandeDocument {
 }
 
 export interface DocumentDelivre {
+  /** Mode http : identifiant du PDF (GET /documents/{id}). */
+  id?: string;
   numero: string;
   type: TypeDocument;
   eleveId: string;
@@ -115,6 +118,8 @@ export const numeroCarte = (matricule: string, version: number) => `CARTE-2026-$
 export function carteEleve(eleveId: string, etat: EtatAdministratif = administratif.lire()) {
   const e = scolarite.lire().eleves.find((x) => x.id === eleveId);
   if (!e?.classeId || !etat.cartesEmises[e.classeId]) return null;
+  // Mode http : seuls les élèves qui ont reçu leur carte (élève sans photo : pas de carte).
+  if (!MODE_DEMO && !etat.cartes[eleveId]) return null;
   const m = etat.cartes[eleveId] ?? { version: 1, statut: 'active' as const, historique: [] };
   return { ...m, numero: numeroCarte(e.matricule, m.version) };
 }

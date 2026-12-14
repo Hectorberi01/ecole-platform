@@ -14,4 +14,7 @@ internal sealed class AnnuaireEcoles(ScolariteDbContext db) : IAnnuaireEcoles
         var groupes = await db.Set<EcoleConnue>().Where(e => e.Id == une || e.Id == autre).Select(e => e.Groupe).ToListAsync(cancellationToken);
         return groupes.Count == 2 && groupes[0] is not null && groupes[0] == groupes[1];
     }
+
+    public async Task<IReadOnlyList<EcoleAnnuaire>> ToutesAsync(CancellationToken cancellationToken) =>
+        await db.Set<EcoleConnue>().AsNoTracking().OrderBy(e => e.Nom).Select(e => new EcoleAnnuaire(e.Id.Value, e.Nom, e.Groupe)).ToListAsync(cancellationToken);
 }

@@ -159,6 +159,9 @@ public sealed class EtapeEvaluation : IEtape
         }
     }
 
+    /// <summary>Classes des enfants Tossou (3e A, 4e A) : bulletins publiés pour que la famille de démonstration les voie.</summary>
+    private static readonly HashSet<string> ClassesFamilleDemo = ["c13", "c15"];
+
     /// <summary>Bulletins du 1er trimestre : générés, validés puis publiés selon l'état du jeu.</summary>
     private static async Task BulletinsAsync(ContexteAmorcage c, Session censeur, JsonElement jeu, CancellationToken ct)
     {
@@ -166,7 +169,7 @@ public sealed class EtapeEvaluation : IEtape
         var directeur = c.Compte(EtapeComptes.Directeur, c.Calavi);
         foreach (var bulletin in jeu.GetProperty("bulletins").EnumerateObject())
         {
-            var etat = bulletin.Value.GetString();
+            var etat = ClassesFamilleDemo.Contains(bulletin.Name) ? "publie" : bulletin.Value.GetString();
             if (etat == "non-genere")
             {
                 continue;

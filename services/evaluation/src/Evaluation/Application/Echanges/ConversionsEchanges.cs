@@ -20,6 +20,24 @@ public static class ConversionsEchanges
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 
+    public static CategorieDecision VersDomaine(this CategorieDecisionDto valeur) =>
+        valeur switch
+        {
+            CategorieDecisionDto.Distinction => CategorieDecision.Distinction,
+            CategorieDecisionDto.Sanction => CategorieDecision.Sanction,
+            CategorieDecisionDto.Orientation => CategorieDecision.Orientation,
+            _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
+        };
+
+    public static CategorieDecisionDto VersDto(this CategorieDecision valeur) =>
+        valeur switch
+        {
+            CategorieDecision.Distinction => CategorieDecisionDto.Distinction,
+            CategorieDecision.Sanction => CategorieDecisionDto.Sanction,
+            CategorieDecision.Orientation => CategorieDecisionDto.Orientation,
+            _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
+        };
+
     public static TypeDecisionDto VersDto(this TypeDecision valeur) =>
         valeur switch
         {

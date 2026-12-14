@@ -22,5 +22,8 @@ public sealed class GatewayOptions
     /// <summary>Origines des clients web (ex. https://app.ecole.bj) ; vide : pas de CORS.</summary>
     public IList<string> OriginesAutorisees { get; init; } = [];
 
+    /// <summary>Derrière un proxy TLS (Traefik) : IP et schéma lus dans X-Forwarded-For / X-Forwarded-Proto. La gateway ne doit alors PAS être exposée directement.</summary>
+    public bool DerriereProxy { get; init; }
+
     public RateLimitOptions RateLimit { get; init; } = new();
 }

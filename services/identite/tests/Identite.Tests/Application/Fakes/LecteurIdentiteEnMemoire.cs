@@ -4,7 +4,9 @@ using BuildingBlocks.Testing;
 using Identite.Application.Abstractions;
 using Identite.Application.Autorisations;
 using Identite.Application.Autorisations.Queries.ObtenirMesContextes;
+using Identite.Application.Comptes.Queries.ListerInterlocuteurs;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
+using Identite.Domain.Autorisations;
 using Identite.Domain.Comptes;
 
 namespace Identite.Tests.Application.Fakes;
@@ -26,6 +28,20 @@ public sealed class LecteurIdentiteEnMemoire(UtilisateursEnMemoire utilisateurs,
             .OrderBy(c => c.Ecole, StringComparer.Ordinal)
             .ToList();
         return Task.FromResult(contextes);
+    }
+
+    public Task<IReadOnlyList<InterlocuteurDto>> InterlocuteursAsync(Guid ecole, CancellationToken cancellationToken)
+    {
+        Role[] ordre = [Role.Directeur, Role.Censeur, Role.Secretaire, Role.Surveillant, Role.Enseignant];
+        IReadOnlyList<InterlocuteurDto> liste = utilisateurs.Tous
+            .Where(u => !u.EstBloque)
+            .Select(u => (Utilisateur: u, Role: u.RolesDansLEcole(new EcoleId(ecole)).Where(a => a.Etat == EtatAttribution.Active && ordre.Contains(a.Role)).Select(a => a.Role).OrderBy(r => Array.IndexOf(ordre, r)).FirstOrDefault(Role.Parent)))
+            .Where(x => x.Role != Role.Parent)
+            .OrderBy(x => Array.IndexOf(ordre, x.Role))
+            .ThenBy(x => x.Utilisateur.Nom.Valeur, StringComparer.Ordinal)
+            .Select(x => new InterlocuteurDto(x.Utilisateur.Id.Value, x.Utilisateur.Nom.Valeur, NomsDeRoles.Nom(x.Role)))
+            .ToList();
+        return Task.FromResult(liste);
     }
 
     public Task<Page<UtilisateurEcoleDto>> UtilisateursEcoleAsync(Guid ecole, string? recherche, string? role, Pagination pagination, CancellationToken cancellationToken)

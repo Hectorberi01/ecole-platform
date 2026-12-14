@@ -10,22 +10,30 @@ public sealed class ConseilDeClasseTests
         Conseil.Planifier(Ecoles.LesEtoiles, EvaluationBuilder.SixiemeA, EvaluationBuilder.Trimestre1, new DateOnly(2026, 12, 17), finDAnnee);
 
     [Fact]
-    public void Prendre_une_decision_leve_DecisionConseilPrise()
+    public void Les_decisions_sont_publiees_a_la_cloture()
     {
         var conseil = Planifie();
 
         conseil.PrendreDecision(EvaluationBuilder.Afiavi, TypeDecision.TableauDHonneur, null, Horloge.Au(2026, 12, 17)).IsSuccess.ShouldBeTrue();
+        conseil.DomainEvents.ShouldBeEmpty();
+        conseil.Cloturer(Horloge.Au(2026, 12, 17)).IsSuccess.ShouldBeTrue();
 
-        conseil.DomainEvents.ShouldHaveSingleItem().ShouldBeOfType<DecisionConseilPrise>().Type.ShouldBe(TypeDecision.TableauDHonneur);
+        conseil.DomainEvents.OfType<DecisionConseilPrise>().ShouldHaveSingleItem().Type.ShouldBe(TypeDecision.TableauDHonneur);
+        conseil.DomainEvents.OfType<ConseilDeClasseCloture>().ShouldHaveSingleItem();
     }
 
     [Fact]
-    public void Un_eleve_n_a_qu_une_distinction_par_conseil()
+    public void Une_nouvelle_distinction_remplace_la_precedente_et_se_retire()
     {
         var conseil = Planifie();
         conseil.PrendreDecision(EvaluationBuilder.Afiavi, TypeDecision.Encouragements, null, Horloge.Au(2026, 12, 17)).IsSuccess.ShouldBeTrue();
+        conseil.PrendreDecision(EvaluationBuilder.Afiavi, TypeDecision.Avertissement, "Conduite", Horloge.Au(2026, 12, 17)).IsSuccess.ShouldBeTrue();
 
-        conseil.PrendreDecision(EvaluationBuilder.Afiavi, TypeDecision.Felicitations, null, Horloge.Au(2026, 12, 17)).Error.ShouldBe(ConseilDeClasseErrors.DecisionEnDouble);
+        conseil.PrendreDecision(EvaluationBuilder.Afiavi, TypeDecision.Felicitations, null, Horloge.Au(2026, 12, 17)).IsSuccess.ShouldBeTrue();
+        conseil.Decisions.Select(d => d.Type).ShouldBe([TypeDecision.Avertissement, TypeDecision.Felicitations], ignoreOrder: true);
+
+        conseil.RetirerDecision(EvaluationBuilder.Afiavi, CategorieDecision.Sanction).IsSuccess.ShouldBeTrue();
+        conseil.Decisions.ShouldHaveSingleItem().Type.ShouldBe(TypeDecision.Felicitations);
     }
 
     [Fact]

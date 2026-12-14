@@ -9,6 +9,7 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 {
     private readonly List<AttributionDeRole> _attributions = [];
     private readonly List<EnfantSuivi> _enfants = [];
+    private readonly List<EleveLie> _eleves = [];
 
     private Utilisateur(UtilisateurId id, NomAffiche nom, ModeConnexion modeConnexion, DateTimeOffset creeLe)
         : base(id)
@@ -37,7 +38,12 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 
     public IReadOnlyCollection<EnfantSuivi> Enfants => _enfants.AsReadOnly();
 
+    /// <summary>Compte élève : sa propre fiche, par école.</summary>
+    public IReadOnlyCollection<EleveLie> Eleves => _eleves.AsReadOnly();
+
     public bool EstBloque => Statut == StatutUtilisateur.Bloque;
+
+    public bool EstDesactive => Statut == StatutUtilisateur.Desactive;
 
     /// <summary>Parent ou élève : connexion par téléphone + OTP.</summary>
     public static Utilisateur CreerAvecTelephone(NomAffiche nom, Telephone telephone, TimeProvider temps)
@@ -107,6 +113,29 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 
         Statut = StatutUtilisateur.Actif;
         Raise(new UtilisateurDebloque(Id, temps.GetUtcNow()));
+        return Result.Success();
+    }
+
+    /// <summary>Plus de connexion possible ; rôles et historique conservés.</summary>
+    public Result Desactiver()
+    {
+        if (Statut == StatutUtilisateur.Desactive)
+        {
+            return Result.Failure(ComptesErrors.TransitionInterdite(Statut, StatutUtilisateur.Desactive));
+        }
+
+        Statut = StatutUtilisateur.Desactive;
+        return Result.Success();
+    }
+
+    public Result Reactiver()
+    {
+        if (Statut != StatutUtilisateur.Desactive)
+        {
+            return Result.Failure(ComptesErrors.TransitionInterdite(Statut, StatutUtilisateur.Actif));
+        }
+
+        Statut = StatutUtilisateur.Actif;
         return Result.Success();
     }
 
@@ -203,6 +232,34 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 
         parent.Reactiver();
         return Result.Success();
+    }
+
+    /// <summary>Compte élève : rôle Eleve limité à sa classe. Refusé sur un compte du personnel ou de parent (téléphone partagé).</summary>
+    public Result LierEleve(EcoleId ecole, Guid eleve, Guid classe, TimeProvider temps)
+    {
+        ArgumentNullException.ThrowIfNull(temps);
+        if (EstBloque)
+        {
+            return Result.Failure(AutorisationsErrors.UtilisateurBloque);
+        }
+
+        if (_enfants.Count > 0 || _attributions.Any(a => a.EstEnVigueur && a.Role != Role.Eleve))
+        {
+            return Result.Failure(ComptesErrors.CompteNonEleve);
+        }
+
+        if (_eleves.Any(e => e.Ecole == ecole && e.Eleve != eleve))
+        {
+            return Result.Failure(ComptesErrors.AutreEleveDansLEcole);
+        }
+
+        if (!_eleves.Contains(new EleveLie(ecole, eleve)))
+        {
+            _eleves.Add(new EleveLie(ecole, eleve));
+        }
+
+        var attribution = AttribuerRole(Role.Eleve, Portee.DeLaClasse(ecole, classe), temps);
+        return attribution.IsSuccess || attribution.Error == AutorisationsErrors.RoleDejaAttribue ? Result.Success() : Result.Failure(attribution.Error);
     }
 
     /// <summary>L'enfant a quitté l'école : sans autre enfant suivi dans cette école, le rôle Parent passe en lecture seule.</summary>

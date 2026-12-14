@@ -1,8 +1,10 @@
+using BuildingBlocks.Application.Securite;
+using BuildingBlocks.Testing;
+using Communication.Tests.Application.Fakes;
+using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using BuildingBlocks.Application.Securite;
-using BuildingBlocks.Testing;
 
 namespace Communication.Tests.Api;
 
@@ -16,8 +18,10 @@ public sealed class CommunicationApiTests(CommunicationApi api) : IClassFixture<
     {
         var ecole = Guid.CreateVersion7();
         var parent = api.Client(ecole, Roles.Parent);
+        var enseignant = Guid.CreateVersion7();
+        api.Services.GetRequiredService<PersonnelEnMemoire>().Membres.Add(enseignant);
 
-        var ouverture = await parent.PostAsJsonAsync($"{Base}/conversations", new { sujet = "Devoirs", destinataires = new[] { Guid.CreateVersion7() }, texte = "Bonjour" }, Ct);
+        var ouverture = await parent.PostAsJsonAsync($"{Base}/conversations", new { sujet = "Devoirs", destinataires = new[] { enseignant }, texte = "Bonjour" }, Ct);
         var reponse = await parent.PostAsJsonAsync(ouverture.Headers.Location + "/messages", new { texte = "Merci" }, Ct);
 
         ouverture.StatusCode.ShouldBe(HttpStatusCode.Created);

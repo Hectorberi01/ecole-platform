@@ -4,7 +4,7 @@ import { scolarite, type AnneeScolaire, type Classe, type Eleve, type Inscriptio
 
 const BASE = '/api/scolarite/v1';
 
-interface AnneeApi {
+export interface AnneeApi {
   id: string;
   libelle: string;
   debut: string;
@@ -13,7 +13,7 @@ interface AnneeApi {
   periodes: Array<{ id: string; numero: number; debut: string; fin: string }>;
 }
 
-interface ClasseApi {
+export interface ClasseApi {
   id: string;
   anneeScolaireId: string;
   niveau: string;
@@ -35,6 +35,7 @@ interface EleveApi {
   dateNaissance: string;
   lieuNaissance: string | null;
   classeId: string | null;
+  photo: string | null;
 }
 
 interface InscriptionApi {
@@ -48,8 +49,18 @@ interface InscriptionApi {
   motifAnnulation: string | null;
 }
 
-interface FicheApi {
+export interface FicheApi {
+  id: string;
+  matricule: string;
+  identifiantPlateforme: string;
+  nom: string;
+  prenoms: string;
+  sexe: 'Masculin' | 'Feminin';
+  dateNaissance: string;
+  lieuNaissance: string | null;
+  classe: string | null;
   tuteurs: Array<{ id: string; nom: string; prenoms: string; telephone: string; lien: string; contactPrincipal: boolean }>;
+  photo: string | null;
 }
 
 export const NIVEAUX: Record<string, Niveau> = {
@@ -75,7 +86,7 @@ const LIENS_API: Record<Tuteur['lien'], string> = { Père: 'Pere', Mère: 'Mere'
 const STATUTS_ANNEE: Record<AnneeApi['statut'], AnneeScolaire['statut']> = { EnPreparation: 'preparation', Ouverte: 'ouverte', Cloturee: 'cloturee' };
 const ORDINAUX = ['1er', '2e', '3e'];
 
-const versAnnee = (a: AnneeApi): AnneeScolaire => ({
+export const versAnnee = (a: AnneeApi): AnneeScolaire => ({
   id: a.id,
   libelle: a.libelle,
   debut: a.debut,
@@ -84,7 +95,7 @@ const versAnnee = (a: AnneeApi): AnneeScolaire => ({
   periodes: a.periodes.map((p) => ({ id: p.id, libelle: `${ORDINAUX[p.numero - 1] ?? `${p.numero}e`} ${a.periodes.length === 2 ? 'semestre' : 'trimestre'}`, debut: p.debut, fin: p.fin })),
 });
 
-const versClasse = (c: ClasseApi): Classe => ({ id: c.id, nom: c.nom, niveau: NIVEAUX[c.niveau] ?? 'CI', serie: c.serie ?? undefined, capacite: c.capacite, statut: c.statut === 'Ouverte' ? 'ouverte' : 'fermee' });
+export const versClasse = (c: ClasseApi): Classe => ({ id: c.id, nom: c.nom, niveau: NIVEAUX[c.niveau] ?? 'CI', serie: c.serie ?? undefined, capacite: c.capacite, statut: c.statut === 'Ouverte' ? 'ouverte' : 'fermee' });
 
 const versEleve = (e: EleveApi, existant?: Eleve): Eleve => ({
   id: e.id,
@@ -96,6 +107,7 @@ const versEleve = (e: EleveApi, existant?: Eleve): Eleve => ({
   naissance: e.dateNaissance,
   lieu: e.lieuNaissance ?? '',
   classeId: e.classeId,
+  photoVersion: e.photo ?? undefined,
   tuteurs: existant?.tuteurs ?? [],
   pieces: existant?.pieces ?? [],
   parcours: existant?.parcours ?? [],
@@ -152,11 +164,14 @@ export async function chargerScolarite() {
   scolarite.modifier((s) => ({ ...s, annees, classes, eleves: eleves.map((e) => versEleve(e, actuels.get(e.id))) }));
 }
 
+export const versTuteurs = (fiche: FicheApi): Tuteur[] =>
+  fiche.tuteurs.map((t) => ({ id: t.id, nom: `${t.prenoms} ${t.nom}`, lien: LIENS[t.lien] ?? 'Tuteur légal', telephone: t.telephone, urgence: t.contactPrincipal }));
+
 /** Tuteurs de la fiche (GET /eleves/{id}). */
 export async function chargerFiche(eleveId: string) {
   const fiche = await passerelle.get<FicheApi>(`${BASE}/eleves/${eleveId}`);
-  const tuteurs: Tuteur[] = fiche.tuteurs.map((t) => ({ id: t.id, nom: `${t.prenoms} ${t.nom}`, lien: LIENS[t.lien] ?? 'Tuteur légal', telephone: t.telephone, urgence: t.contactPrincipal }));
-  scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs } : e)) }));
+  const tuteurs = versTuteurs(fiche);
+  scolarite.modifier((s) => ({ ...s, eleves: s.eleves.map((e) => (e.id === eleveId ? { ...e, tuteurs, photoVersion: fiche.photo ?? undefined } : e)) }));
 }
 
 const decouper = (nomComplet: string) => {
@@ -165,7 +180,32 @@ const decouper = (nomComplet: string) => {
 };
 
 /** Actions de Scolarité sur la passerelle ; le store est rechargé après chaque écriture. */
+export interface RapportImportApi {
+  id: string;
+  crees: number;
+  erreurs: Array<{ ligne: number; erreur: string }>;
+}
+
 export const scolariteHttp = {
+  async modifierCapacite(classeId: string, capacite: number) {
+    await passerelle.put(`${BASE}/classes/${classeId}/capacite`, { capacite });
+    await chargerScolarite();
+  },
+
+  async fermerClasse(classeId: string) {
+    await passerelle.post(`${BASE}/classes/${classeId}/fermeture`);
+    await chargerScolarite();
+  },
+
+  /** Import Excel (.xlsx) : les lignes valides sont créées, le rapport liste les autres. */
+  async importerEleves(fichier: File): Promise<RapportImportApi> {
+    const corps = new FormData();
+    corps.append('fichier', fichier);
+    const rapport = await passerelle.formulaire<RapportImportApi>(`${BASE}/imports/eleves`, corps);
+    await chargerScolarite();
+    return rapport;
+  },
+
   async creerClasse(c: Omit<Classe, 'id' | 'statut'>) {
     const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
     if (!annee) throw new Error('Aucune année scolaire ouverte.');
@@ -192,6 +232,48 @@ export const scolariteHttp = {
   async ajouterTuteur(eleveId: string, t: Omit<Tuteur, 'id'>, recharger = true) {
     await passerelle.post(`${BASE}/eleves/${eleveId}/tuteurs`, { ...decouper(t.nom), telephone: t.telephone, lien: LIENS_API[t.lien] });
     if (recharger) await chargerFiche(eleveId);
+  },
+
+  /** Le compte parent suit l'élève : Identité détache l'ancien compte. Contact principal : le premier tuteur restant le devient. */
+  async detacherTuteur(eleveId: string, tuteurId: string) {
+    await passerelle.delete(`${BASE}/eleves/${eleveId}/tuteurs/${tuteurId}`);
+    await chargerFiche(eleveId);
+  },
+
+  /** Photo en data URL (JPG ou PNG) ; undefined la retire. */
+  async changerPhoto(eleveId: string, photo: string | undefined) {
+    if (!photo) await passerelle.delete(`${BASE}/eleves/${eleveId}/photo`);
+    else {
+      const blob = await (await fetch(photo)).blob();
+      const corps = new FormData();
+      corps.append('photo', blob, blob.type === 'image/png' ? 'photo.png' : 'photo.jpg');
+      await passerelle.formulaire(`${BASE}/eleves/${eleveId}/photo`, corps);
+    }
+    await chargerFiche(eleveId);
+  },
+
+  /** Nom et prénoms suivent dans les autres services. */
+  async corrigerEtatCivil(eleveId: string, ec: Pick<Eleve, 'nom' | 'prenoms' | 'sexe' | 'naissance' | 'lieu'>) {
+    await passerelle.put(`${BASE}/eleves/${eleveId}/etat-civil`, {
+      nom: ec.nom,
+      prenoms: ec.prenoms,
+      sexe: ec.sexe === 'F' ? 'Feminin' : 'Masculin',
+      dateNaissance: ec.naissance,
+      lieuNaissance: ec.lieu || null,
+    });
+    await chargerScolarite();
+  },
+
+  /** Un seul contact principal par élève. */
+  async designerContactPrincipal(eleveId: string, tuteurId: string) {
+    await passerelle.put(`${BASE}/eleves/${eleveId}/contact-principal/${tuteurId}`, {});
+    await chargerFiche(eleveId);
+  },
+
+  /** Vaut pour tous les enfants du tuteur ; le compte parent passe au nouveau numéro. */
+  async modifierTelephoneTuteur(eleveId: string, tuteurId: string, telephone: string) {
+    await passerelle.put(`${BASE}/tuteurs/${tuteurId}/telephone`, { telephone });
+    await chargerFiche(eleveId);
   },
 
   async demanderInscription(eleveId: string, classeId: string) {

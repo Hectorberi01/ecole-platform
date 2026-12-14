@@ -7,7 +7,10 @@ using MimeKit;
 
 namespace Communication.Infrastructure.Adapters.Email;
 
-/// <summary>E-mail par SMTP (MailKit). Section Communication:Email (Hote, Port, Utilisateur, MotDePasse en secret, Expediteur).</summary>
+/// <summary>
+/// E-mail par SMTP (MailKit) : Mailpit en local, Postal ou Postfix en production. Section Communication:Email (Hote, Port, Utilisateur,
+/// MotDePasse en secret, Expediteur, Securite : Auto par défaut, StartTls pour EXIGER le chiffrement, Aucune pour un relais local).
+/// </summary>
 internal sealed class FournisseurEmailSmtp(IConfiguration configuration) : IFournisseurCanal
 {
     public Canal Canal => Canal.Email;
@@ -29,7 +32,7 @@ internal sealed class FournisseurEmailSmtp(IConfiguration configuration) : IFour
         try
         {
             using var smtp = new SmtpClient();
-            await smtp.ConnectAsync(hote, section.GetValue("Port", 587), SecureSocketOptions.StartTlsWhenAvailable, cancellationToken);
+            await smtp.ConnectAsync(hote, section.GetValue("Port", 587), Securite(section["Securite"]), cancellationToken);
             if (section["Utilisateur"] is { Length: > 0 } utilisateur)
             {
                 await smtp.AuthenticateAsync(utilisateur, section["MotDePasse"] ?? "", cancellationToken);
@@ -44,4 +47,13 @@ internal sealed class FournisseurEmailSmtp(IConfiguration configuration) : IFour
             return new EnvoiFournisseur(false, ex.Message);
         }
     }
+
+    /// <summary>Auto : TLS direct sur le port 465, STARTTLS si le serveur le propose sinon.</summary>
+    private static SecureSocketOptions Securite(string? valeur) => valeur?.ToUpperInvariant() switch
+    {
+        "STARTTLS" => SecureSocketOptions.StartTls,
+        "AUCUNE" => SecureSocketOptions.None,
+        "TLS" => SecureSocketOptions.SslOnConnect,
+        _ => SecureSocketOptions.Auto,
+    };
 }

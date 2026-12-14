@@ -1,9 +1,9 @@
 using System.Text.Json;
-using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using BuildingBlocks.Web.Webhooks;
 using Finance.Application.Echanges;
 using Finance.Application.Encaissement.Commands.ConfirmerPaiementMobileMoney;
+using Finance.Infrastructure.Adapters.MobileMoney;
 
 namespace Finance.Api.Webhooks;
 
@@ -57,9 +57,9 @@ internal static class MobileMoneyWebhooks
             return Results.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Notification illisible.", extensions: Code("webhook.notification-invalide"));
         }
 
-        traitements.Planifier($"mobile-money:{connu}:{notification.PaiementId}", (services, jeton) =>
-            services.GetRequiredService<ISender>().Send(
-                new ConfirmerPaiementMobileMoneyCommand(notification.PaiementId, notification.Reussi, notification.ReferenceOperateur, notification.Raison), jeton));
+        traitements.PlanifierConfirmation(
+            $"mobile-money:{connu}:{notification.PaiementId}",
+            new ConfirmerPaiementMobileMoneyCommand(notification.PaiementId, notification.Reussi, notification.ReferenceOperateur, notification.Raison));
         return Results.Ok();
     }
 

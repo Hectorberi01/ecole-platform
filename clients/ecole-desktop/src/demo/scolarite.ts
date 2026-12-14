@@ -57,6 +57,8 @@ export interface Eleve {
   arriveParTransfert?: string;
   /** Photo d'identité (data URL). */
   photo?: string;
+  /** Mode http : version de la photo sur le serveur (image lue sur /eleves/{id}/photo). */
+  photoVersion?: string;
   /** Journal des modifications du dossier. */
   modifications?: Array<{ date: string; quoi: string }>;
 }
@@ -215,6 +217,8 @@ for (const [nom, prenoms, sexe, classeId, payes] of enAttente) {
 // Famille de démonstration (rôles parent et élève) : Ulrich (3e A) et Grâce (CM2 B) Tossou.
 const tuteurTossou: Tuteur = { id: 'tossou-pere', nom: 'Fiacre Tossou', lien: 'Père', telephone: '+229 01 97 12 34 56', urgence: true };
 export const ENFANTS_DEMO: string[] = [];
+/** Mode http : les enfants (ou l'élève) du compte connecté remplacent la famille de démonstration. */
+export const definirEnfants = (ids: string[]) => ENFANTS_DEMO.splice(0, ENFANTS_DEMO.length, ...ids);
 for (const [classeId, prenoms, sexe] of [['c15', 'Ulrich', 'M'], ['c9', 'Grâce', 'F']] as const) {
   const e = eleves.find((x) => x.classeId === classeId)!;
   Object.assign(e, { nom: 'Tossou', prenoms, sexe, tuteurs: [tuteurTossou] });
@@ -234,7 +238,7 @@ eleves.push({
   naissance: '2012-02-03',
   lieu: 'Abomey-Calavi',
   classeId: 'c13',
-  tuteurs: [{ id: 'tx1', nom: 'Hermann Djossou', lien: 'Père', telephone: '+229 01 97 12 34 56', urgence: true }],
+  tuteurs: [{ id: 'tx1', nom: 'Hermann Djossou', lien: 'Père', telephone: '+229 01 97 45 21 08', urgence: true }],
   pieces: ['Acte de naissance', 'Photo', 'Bulletins 2025-2026 (reçus)'],
   parcours: [
     { annee: '2025-2026', ecole: 'CEG Godomey', classe: '5e B' },

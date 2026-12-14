@@ -26,10 +26,11 @@ import {
   type Tuteur,
 } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales, PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { PhotoEleve, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
 import { ONGLETS_FICHE_SUPPLEMENTAIRES } from './ficheOnglets';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
+import { usePhotoServeur } from '../../api/http/photos';
 import { chargerFiche, scolariteHttp } from '../../api/http/synchro/scolarite';
 
 // 39. Recherche d'élèves
@@ -69,7 +70,7 @@ export function ElevesPage() {
           parPage={12}
           onLigne={(e) => naviguer(`/eleves/${e.id}`)}
           colonnes={[
-            { cle: 'photo', libelle: '', rendu: (e) => <Initiales nom={nomComplet(e)} /> },
+            { cle: 'photo', libelle: '', rendu: (e) => <PhotoEleve eleve={e} petite /> },
             { cle: 'nom', libelle: 'Nom', rendu: (e) => <strong>{e.nom}</strong> },
             { cle: 'prenoms', libelle: 'Prénoms', rendu: (e) => e.prenoms },
             { cle: 'mat', libelle: 'Matricule', rendu: (e) => <code>{e.matricule}</code> },
@@ -136,7 +137,7 @@ export function FicheElevePage() {
             { cle: 'nom', libelle: 'Nom', rendu: (t) => <strong>{t.nom}</strong> },
             { cle: 'lien', libelle: 'Lien', rendu: (t) => t.lien },
             { cle: 'tel', libelle: 'Téléphone', rendu: (t) => t.telephone },
-            { cle: 'urg', libelle: 'Urgence', rendu: (t) => (t.urgence ? <Badge ton="info">Contact d’urgence</Badge> : '') },
+            { cle: 'urg', libelle: 'Contact', rendu: (t) => (t.urgence ? <Badge ton="info">Contact principal</Badge> : '') },
           ]}
         />
         {fratrie.length > 0 && (
@@ -454,15 +455,18 @@ export function ModifierElevePage() {
   const [detacher, ouvrirDetacher, fermerDetacher] = useOuverture<Tuteur>();
   const [retrait, ouvrirRetrait, fermerRetrait] = useOuverture<string>();
   const [tente, setTente] = useState(false);
+  const photoServeur = usePhotoServeur(eleve?.id ?? '', MODE_DEMO ? undefined : eleve?.photoVersion);
   if (!eleve || !ec) return <Vide icone={SearchX} titre="Élève introuvable" />;
   const erreurEc = erreurEtatCivil(ec);
   const actifs = tuteurs.filter((t) => eleve.tuteurs.some((x) => x.id === t.id));
   const erreurTuteurs = actifs.some((t) => !telephoneBeninValide(t.telephone))
     ? 'Téléphone d’un tuteur invalide : 01 suivi de 8 chiffres.'
     : actifs.length && !actifs.some((t) => t.urgence)
-      ? 'Gardez au moins un contact d’urgence.'
+      ? 'Choisissez le contact principal.'
       : null;
-  const majTuteur = (tid: string, v: Partial<{ telephone: string; urgence: boolean }>) => setTuteurs(tuteurs.map((t) => (t.id === tid ? { ...t, ...v } : t)));
+  // Un seul contact principal : le cocher le retire aux autres tuteurs.
+  const majTuteur = (tid: string, v: Partial<{ telephone: string; urgence: boolean }>) =>
+    setTuteurs(tuteurs.map((t) => (t.id === tid ? { ...t, ...v } : v.urgence ? { ...t, urgence: false } : t)));
   return (
     <>
       <PageHeader titre={`Modifier le dossier de ${nomComplet(eleve)}`} sousTitre={`Matricule ${eleve.matricule} · identifiant ${eleve.identifiant}`} retour={`/eleves/${eleve.id}`} />
@@ -489,8 +493,9 @@ export function ModifierElevePage() {
         </Card>
         <Card titre="Photo" sousTitre="Enregistrée dès qu’elle est choisie">
           <ChoixPhoto
-            photo={eleve.photo}
+            photo={MODE_DEMO ? eleve.photo : (photoServeur ?? undefined)}
             onChange={(photo) => {
+              if (!MODE_DEMO) return void reussir(() => scolariteHttp.changerPhoto(eleve.id, photo), photo ? 'Photo enregistrée.' : 'Photo retirée.');
               actionsScolarite.definirPhoto(eleve.id, photo);
               notifier(photo ? 'Photo enregistrée.' : 'Photo retirée.');
             }}
@@ -516,10 +521,10 @@ export function ModifierElevePage() {
             },
             {
               cle: 'u',
-              libelle: 'Urgence',
+              libelle: 'Contact principal',
               rendu: (t) => (
                 <Case coche={tuteurs.find((x) => x.id === t.id)?.urgence ?? t.urgence} onChange={(urgence) => majTuteur(t.id, { urgence })}>
-                  <span className="sr-only">Contact d’urgence : {t.nom}</span>
+                  <span className="sr-only">Contact principal : {t.nom}</span>
                 </Case>
               ),
             },
@@ -559,6 +564,17 @@ export function ModifierElevePage() {
           onClick={() => {
             setTente(true);
             if (erreurEc || erreurTuteurs) return;
+            if (!MODE_DEMO) {
+              const changes = actifs.filter((t) => t.telephone.replace(/\s/g, '') !== eleve.tuteurs.find((x) => x.id === t.id)?.telephone.replace(/\s/g, ''));
+              const ecChange = JSON.stringify(ec) !== JSON.stringify({ nom: eleve.nom, prenoms: eleve.prenoms, sexe: eleve.sexe, naissance: eleve.naissance, lieu: eleve.lieu });
+              const principal = actifs.find((t) => t.urgence && !eleve.tuteurs.find((x) => x.id === t.id)?.urgence);
+              void reussir(async () => {
+                if (ecChange) await scolariteHttp.corrigerEtatCivil(eleve.id, ec);
+                for (const t of changes) await scolariteHttp.modifierTelephoneTuteur(eleve.id, t.id, t.telephone);
+                if (principal) await scolariteHttp.designerContactPrincipal(eleve.id, principal.id);
+              }, changes.length ? 'Dossier mis à jour : les comptes parents suivent les nouveaux numéros.' : 'Dossier mis à jour.').then((ok) => ok && naviguer(`/eleves/${eleve.id}`));
+              return;
+            }
             actionsScolarite.modifierEtatCivil(eleve.id, ec);
             if (actifs.length) actionsScolarite.modifierTuteurs(eleve.id, actifs);
             notifier('Dossier mis à jour.');
@@ -572,13 +588,21 @@ export function ModifierElevePage() {
         <Confirmation
           titre={`Détacher ${detacher.nom} ?`}
           message="Ce tuteur ne recevra plus les notifications et ne verra plus l’élève dans son application."
-          consequences={detacher.urgence && eleve.tuteurs.filter((t) => t.urgence).length === 1 ? ['Le contact d’urgence passera au premier tuteur restant.'] : undefined}
+          consequences={detacher.urgence && eleve.tuteurs.filter((t) => t.urgence).length === 1 ? ['Le contact principal passera au premier tuteur restant.'] : undefined}
           libelleAction="Détacher"
           danger
           fermer={fermerDetacher}
           confirmer={() => {
+            if (!MODE_DEMO) {
+              void reussir(() => scolariteHttp.detacherTuteur(eleve.id, detacher.id), `${detacher.nom} détaché(e) du dossier.`).then((ok) => {
+                if (!ok) return;
+                const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
+                setTuteurs(restants.map((t) => ({ id: t.id, telephone: t.telephone, urgence: t.urgence })));
+              });
+              return;
+            }
             if (!actionsScolarite.detacherTuteur(eleve.id, detacher.id)) return;
-            // Le contact d'urgence a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
+            // Le contact principal a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
             const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
             setTuteurs(restants.map((t) => ({ id: t.id, telephone: tuteurs.find((x) => x.id === t.id)?.telephone ?? t.telephone, urgence: t.urgence })));
             notifier(`${detacher.nom} détaché(e) du dossier.`);
@@ -638,7 +662,12 @@ function ApercuPiece({ eleve, nom, fermer }: { eleve: Eleve; nom: string; fermer
 // 42. Importer des élèves depuis Excel
 export function ImportElevesPage() {
   const [fichier, setFichier] = useState<string | null>(null);
+  const [contenu, setContenu] = useState<File | null>(null);
   const [etape, setEtape] = useState(0);
+  // Mode http : rapport du serveur ; démo : rapport fictif.
+  const [rapport, setRapport] = useState<{ crees: number; erreurs: Array<{ ligne: number; message: string }> } | null>(null);
+  const crees = MODE_DEMO ? 184 : (rapport?.crees ?? 0);
+  const erreurs = MODE_DEMO ? ERREURS_IMPORT : (rapport?.erreurs ?? []);
   return (
     <>
       <PageHeader titre="Importer des élèves depuis Excel" retour="/eleves" />
@@ -646,15 +675,24 @@ export function ImportElevesPage() {
         <Etapes etapes={['Fichier', 'Rapport']} courante={etape} />
         {etape === 0 ? (
           <>
-            <Depot fichier={fichier} onChange={setFichier} accepte=".xlsx,.xls,.csv" texte="Déposez le fichier Excel des élèves" />
+            <Depot fichier={fichier} onChange={setFichier} onFichier={setContenu} accepte={MODE_DEMO ? '.xlsx,.xls,.csv' : '.xlsx'} texte="Déposez le fichier Excel des élèves" />
+            {!MODE_DEMO && <p className="small muted mt">Colonnes : Nom, Prenoms, Sexe (M ou F), DateNaissance (JJ/MM/AAAA), LieuNaissance, TelephoneTuteur. Enregistrez le modèle au format Excel (.xlsx) avant l’import.</p>}
             <div className="wizard-actions">
               <Bouton
                 icone={Download}
                 onClick={() =>
-                  telechargerCsv('modele-import-eleves.csv', [
+                  telechargerCsv(
+                    'modele-import-eleves.csv',
+                    MODE_DEMO
+                      ? [
                     ['Nom', 'Prénoms', 'Date de naissance (JJ/MM/AAAA)', 'Lieu de naissance', 'Sexe (M ou F)', 'Classe', 'Nom du tuteur', 'Lien (père, mère, tuteur)', 'Téléphone du tuteur'],
                     ['HOUÉNOU', 'Koffi', '12/03/2014', 'Cotonou', 'M', '6e A', 'Afiavi Houénou', 'mère', '+229 01 97 12 34 56'],
-                  ])
+                        ]
+                      : [
+                          ['Nom', 'Prenoms', 'Sexe', 'DateNaissance', 'LieuNaissance', 'TelephoneTuteur'],
+                          ['HOUÉNOU', 'Koffi', 'M', '12/03/2014', 'Cotonou', '+229 01 97 12 34 56'],
+                        ],
+                  )
                 }
               >
                 Télécharger le modèle
@@ -664,6 +702,14 @@ export function ImportElevesPage() {
                 icone={FileSpreadsheet}
                 desactive={!fichier}
                 onClick={() => {
+                  if (!MODE_DEMO) {
+                    if (!contenu) return;
+                    return void executer(async () => {
+                      const r = await scolariteHttp.importerEleves(contenu);
+                      setRapport({ crees: r.crees, erreurs: r.erreurs.map((e) => ({ ligne: e.ligne, message: e.erreur })) });
+                      setEtape(1);
+                    });
+                  }
                   actionsScolarite.importer(184);
                   setEtape(1);
                 }}
@@ -675,11 +721,11 @@ export function ImportElevesPage() {
         ) : (
           <>
             <div className="report">
-              <Badge ton="bon">184 élèves créés</Badge>
-              <Badge ton="critique">6 lignes en erreur</Badge>
+              <Badge ton="bon">{crees} élève(s) créé(s)</Badge>
+              {erreurs.length > 0 && <Badge ton="critique">{erreurs.length} ligne(s) en erreur</Badge>}
             </div>
             <Tableau
-              lignes={ERREURS_IMPORT}
+              lignes={erreurs}
               colonnes={[
                 { cle: 'l', libelle: 'Ligne', rendu: (e) => e.ligne },
                 { cle: 'm', libelle: 'Message', rendu: (e) => e.message },
@@ -688,7 +734,7 @@ export function ImportElevesPage() {
             <div className="wizard-actions">
               <Bouton
                 icone={Download}
-                onClick={() => telechargerCsv('import-eleves-lignes-en-erreur.csv', [['Ligne', 'Message'], ...ERREURS_IMPORT.map((e) => [e.ligne, e.message])])}
+                onClick={() => telechargerCsv('import-eleves-lignes-en-erreur.csv', [['Ligne', 'Message'], ...erreurs.map((e) => [e.ligne, e.message])])}
               >
                 Télécharger les lignes en erreur
               </Bouton>

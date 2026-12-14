@@ -58,7 +58,9 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         seanceLue.AppelValide.ShouldBeTrue();
         seanceLue.Debut.ShouldBe(new TimeOnly(8, 0));
         (await lecteur.SeancesAsync(new DateOnly(2026, 10, 6), new DateOnly(2026, 10, 9), classe, Ct)).ShouldBeEmpty();
-        var absence = (await lecteur.AbsencesAsync(new DateOnly(2026, 10, 1), Ct)).ShouldHaveSingleItem();
+        var absence = (await lecteur.AbsencesAsync(new DateOnly(2026, 10, 1), null, Ct)).ShouldHaveSingleItem();
+        (await lecteur.AbsencesAsync(null, absence.EleveId, Ct)).ShouldHaveSingleItem();
+        (await lecteur.AbsencesAsync(null, Guid.CreateVersion7(), Ct)).ShouldBeEmpty();
         absence.EleveId.ShouldBe(absent);
         absence.Debut.ShouldBe(new TimeOnly(8, 0));
     }
@@ -123,6 +125,8 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var relu = await scope.ServiceProvider.GetRequiredService<IIncidentRepository>().GetAsync(incident.Id, Ct);
 
         devoirs.ShouldHaveSingleItem().Consigne.ShouldBe("Schéma de la cellule");
+        var cahier = (await scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>().CahierAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Ct)).ShouldHaveSingleItem();
+        (cahier.Contenu, cahier.Consigne, cahier.Remise).ShouldBe(("La cellule", "Schéma de la cellule", (DateOnly?)new DateOnly(2026, 10, 12)));
         relu!.Eleves.ShouldBe(eleves, ignoreOrder: true);
 
         var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>();

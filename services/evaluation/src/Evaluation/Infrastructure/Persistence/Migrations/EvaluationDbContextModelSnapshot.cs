@@ -351,9 +351,32 @@ namespace Evaluation.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<string>("Annee")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("annee");
+
+                    b.Property<string>("Appreciation")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("appreciation");
+
+                    b.Property<string>("Classe")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("classe");
+
+                    b.Property<int?>("Effectif")
+                        .HasColumnType("int")
+                        .HasColumnName("effectif");
+
                     b.Property<Guid>("Eleve")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("eleve_id");
+
+                    b.Property<DateTimeOffset>("EnregistreLe")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("enregistre_le");
 
                     b.Property<decimal?>("MoyenneGenerale")
                         .HasPrecision(5, 2)
@@ -369,6 +392,14 @@ namespace Evaluation.Infrastructure.Persistence.Migrations
                     b.Property<bool>("PrisEnCompte")
                         .HasColumnType("bit")
                         .HasColumnName("pris_en_compte");
+
+                    b.Property<int?>("Rang")
+                        .HasColumnType("int")
+                        .HasColumnName("rang");
+
+                    b.Property<Guid?>("SaisiPar")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("saisi_par");
 
                     b.Property<string>("Scan")
                         .HasMaxLength(300)

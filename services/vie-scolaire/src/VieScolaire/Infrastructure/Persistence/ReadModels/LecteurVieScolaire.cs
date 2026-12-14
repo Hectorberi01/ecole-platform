@@ -1,8 +1,9 @@
-using System.Text.Json;
 using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
+using System.Text.Json;
 using VieScolaire.Application.Abstractions;
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.CahierDeTextes.Queries.ListerCahier;
 using VieScolaire.Application.Discipline.Queries.ListerIncidents;
 using VieScolaire.Application.Discipline.Queries.ListerSanctions;
 using VieScolaire.Application.Echanges;
@@ -52,6 +53,19 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             new { tenant = tenant.RequireTenantId(), jour },
             cancellationToken);
 
+    public async Task<IReadOnlyList<EntreeCahierDto>> CahierAsync(DateOnly du, DateOnly au, CancellationToken cancellationToken) =>
+        await db.ListeAsync<EntreeCahierDto>(
+            """
+            SELECT c.id, c.classe_id, c.matiere, c.date, c.seance_id, c.contenu,
+                   (SELECT TOP (1) d.consigne FROM devoirs d WHERE d.entree_cahier_de_textes_id = c.id ORDER BY d.remise) AS consigne,
+                   (SELECT TOP (1) d.remise FROM devoirs d WHERE d.entree_cahier_de_textes_id = c.id ORDER BY d.remise) AS remise
+            FROM cahier_textes c
+            WHERE c.tenant_id = @tenant AND c.date BETWEEN @du AND @au
+            ORDER BY c.date, c.classe_id
+            """,
+            new { tenant = tenant.RequireTenantId(), du, au },
+            cancellationToken);
+
     public async Task<IReadOnlyList<DevoirDto>> DevoirsAsync(Guid classe, DateOnly aPartirDu, CancellationToken cancellationToken) =>
         await db.ListeAsync<DevoirDto>(
             """
@@ -88,15 +102,15 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             new { tenant = tenant.RequireTenantId() },
             cancellationToken);
 
-    public async Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken) =>
         await db.ListeAsync<AbsenceDto>(
             """
             SELECT a.id, a.eleve_id, a.classe_id, a.seance_id, a.date, s.debut, s.fin, a.statut, a.justificatif_motif, a.motif_refus
             FROM absences a LEFT JOIN seances s ON s.id = a.seance_id
-            WHERE a.tenant_id = @tenant AND (@depuis IS NULL OR a.date >= @depuis)
+            WHERE a.tenant_id = @tenant AND (@depuis IS NULL OR a.date >= @depuis) AND (@eleve IS NULL OR a.eleve_id = @eleve)
             ORDER BY a.date DESC, s.debut
             """,
-            new { tenant = tenant.RequireTenantId(), depuis },
+            new { tenant = tenant.RequireTenantId(), depuis, eleve },
             cancellationToken);
 
     public async Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken)

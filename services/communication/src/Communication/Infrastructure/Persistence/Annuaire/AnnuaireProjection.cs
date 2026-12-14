@@ -15,6 +15,7 @@ internal sealed class AnnuaireProjection(CommunicationDbContext db) :
     IIntegrationEventHandler<TuteurRattache>,
     IIntegrationEventHandler<TuteurDetache>,
     IIntegrationEventHandler<EleveInscrit>,
+    IIntegrationEventHandler<EleveReinscrit>,
     IIntegrationEventHandler<EleveChangeDeClasse>,
     IIntegrationEventHandler<InscriptionAnnulee>,
     IIntegrationEventHandler<RoleAttribue>,
@@ -83,6 +84,12 @@ internal sealed class AnnuaireProjection(CommunicationDbContext db) :
     }
 
     public async Task HandleAsync(EleveInscrit data, IntegrationEventContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        (await EleveAsync(data.EleveId, cancellationToken)).Classe = data.ClasseId;
+    }
+
+    public async Task HandleAsync(EleveReinscrit data, IntegrationEventContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
         (await EleveAsync(data.EleveId, cancellationToken)).Classe = data.ClasseId;

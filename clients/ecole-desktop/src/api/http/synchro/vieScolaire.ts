@@ -29,7 +29,7 @@ interface SeanceApi {
   appelValide: boolean;
 }
 
-interface AbsenceApi {
+export interface AbsenceApi {
   id: string;
   eleveId: string;
   date: string;
@@ -119,9 +119,7 @@ async function chargerSeances() {
 }
 
 /** Une absence par élève et par demi-journée, comme dans les écrans (le serveur en compte une par séance). */
-async function chargerAbsences() {
-  const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
-  const liste = await passerelle.get<AbsenceApi[]>(`${BASE}/absences${annee ? `?depuis=${annee.debut}` : ''}`);
+export function enregistrerAbsences(liste: AbsenceApi[]) {
   const groupes = new Map<string, AbsenceApi[]>();
   for (const a of liste) {
     const demi = a.debut && Number(a.debut.slice(0, 2)) >= 13 ? 'Après-midi' : 'Matinée';
@@ -144,6 +142,11 @@ async function chargerAbsences() {
     });
   }
   vieScolaire.modifier((s) => ({ ...s, absences, absenceIds }));
+}
+
+async function chargerAbsences() {
+  const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
+  enregistrerAbsences(await passerelle.get<AbsenceApi[]>(`${BASE}/absences${annee ? `?depuis=${annee.debut}` : ''}`));
 }
 
 async function chargerDiscipline() {
@@ -180,7 +183,21 @@ const AVEC_SEANCES = new Set(['fondateur', 'directeur', 'censeur', 'surveillant'
 /** À appeler après chargerScolarite et chargerRh (noms des enseignants). */
 export async function chargerVieScolaire(role: string) {
   await Promise.all((LECTURES[role] ?? []).map((lire) => lire()));
-  if (AVEC_SEANCES.has(role)) await chargerSeances();
+  if (AVEC_SEANCES.has(role)) await Promise.all([chargerSeances(), chargerCahier()]);
+}
+
+/** Cahier de textes de la semaine en cours, rattaché aux séances. */
+async function chargerCahier() {
+  const lundi = lundiDe(new Date());
+  const dimanche = new Date(lundi);
+  dimanche.setDate(lundi.getDate() + 6);
+  const entrees = await passerelle.get<Array<{ id: string; seanceId: string | null; contenu: string; consigne: string | null; remise: string | null }>>(`${BASE}/cahier-de-textes?du=${iso(lundi)}&au=${iso(dimanche)}`);
+  vieScolaire.modifier((s) => ({
+    ...s,
+    cahier: entrees
+      .filter((e) => e.seanceId)
+      .map((e) => ({ id: e.id, seanceId: e.seanceId!, contenu: e.contenu, ...(e.consigne && e.remise ? { devoir: { enonce: e.consigne, pour: e.remise } } : {}) })),
+  }));
 }
 
 const ETATS: Record<Presence, string> = { present: 'Present', absent: 'Absent', retard: 'Retard' };
@@ -188,6 +205,25 @@ const premierNombre = (texte?: string) => (texte && /\d+/.exec(texte) ? Number(/
 
 /** Écritures Vie scolaire sur la passerelle ; les données touchées sont relues après chaque écriture. */
 export const vieScolaireHttp = {
+  /** Plus d'appel pour cette séance ; les familles sont prévenues par le serveur. */
+  async annulerSeance(seanceId: string, motif: string) {
+    await passerelle.post(`${BASE}/seances/${seanceId}/annulation`, { motif });
+    await chargerSeances();
+  },
+
+  async remplirCahier(seanceId: string, contenu: string, devoir?: { enonce: string; pour: string }) {
+    const se = vieScolaire.lire().seances.find((x) => x.id === seanceId);
+    if (!se) throw new ErreurApi(404, 'Séance introuvable.');
+    await passerelle.put(`${BASE}/seances/${seanceId}/cahier-de-textes`, {
+      classeId: se.classeId,
+      matiere: codeMatiere(se.matiere),
+      date: se.date,
+      contenu,
+      devoir: devoir ? { consigne: devoir.enonce, remise: devoir.pour } : null,
+    });
+    await chargerCahier();
+  },
+
   async validerAppel(seanceId: string, presences: Record<string, { statut: Presence; minutes?: number }>) {
     await passerelle.post(
       `${BASE}/seances/${seanceId}/appel`,
@@ -211,6 +247,13 @@ export const vieScolaireHttp = {
     await passerelle.put(`${BASE}/classes/${classeId}/emploi-du-temps`, { anneeScolaireId: annee.id, creneaux });
     await passerelle.post(`${BASE}/classes/${classeId}/emploi-du-temps/publication`, { anneeScolaireId: annee.id });
     await Promise.all([chargerEmploisDuTemps(), chargerSeances()]);
+  },
+
+  /** Séances de la semaine du lundi, d'après les emplois du temps publiés. Renvoie le nombre créé. */
+  async genererSeances(lundi: string): Promise<number> {
+    const n = await passerelle.post<number>(`${BASE}/seances/planification`, { lundi });
+    await chargerSeances();
+    return n;
   },
 
   async signalerIncident(i: Omit<Incident, 'id'>) {

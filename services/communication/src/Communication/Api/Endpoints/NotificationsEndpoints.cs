@@ -5,6 +5,7 @@ using Communication.Application.Modeles.Commands.ModifierModeleMessage;
 using Communication.Application.Modeles.Queries.ListerModeles;
 using Communication.Application.Notifications.Queries.MesNotifications;
 using Communication.Application.Preferences.Commands.ModifierPreferences;
+using Communication.Application.Preferences.Queries.MesPreferences;
 
 namespace Communication.Api.Endpoints;
 
@@ -18,6 +19,9 @@ internal static class NotificationsEndpoints
         notifications.MapGet("/moi/notifications", ([AsParameters] PageDemandee page, Curseur depuis, ISender sender, TimeProvider temps, CancellationToken ct) =>
                 Curseur.AvecCurseur(sender.Send(new MesNotificationsQuery(page.Pagination, depuis.Depuis), ct).Pagine(), temps))
             .Pour<MesNotificationsQuery>();
+
+        notifications.MapGet("/moi/preferences", (ISender sender, CancellationToken ct) => sender.Send(new MesPreferencesQuery(), ct).Ok())
+            .Pour<MesPreferencesQuery>();
 
         notifications.MapPut("/moi/preferences", (ModifierPreferencesCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).SansContenu())
             .Pour<ModifierPreferencesCommand>();

@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Archive, Ban, CreditCard, RefreshCw, FilePlus2, Lock, Printer, SearchX, Stamp, Trophy, UserPlus } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { administratifHttp } from '../../api/http/synchro/administratif';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille, QrVerification } from '../../components/document';
-import { Champ, Choix, Formulaire, Texte, Zone } from '../../components/formulaire';
+import { Champ, Choix, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
 import { Frise, Onglets } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
@@ -13,7 +16,7 @@ import { actionsAdministratif, administratif, carteEleve, MOTIFS_REIMPRESSION, M
 import { classeDe, nomComplet, scolarite, type Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import type { Route } from '../registre';
-import { Initiales } from '../scolarite/commun';
+import { CelluleEleve, PhotoEleve } from '../scolarite/commun';
 
 const eleve = (id: string) => scolarite.lire().eleves.find((e) => e.id === id)!;
 const STATUT_DEMANDE: Record<DemandeDocument['statut'], { ton: Ton; libelle: string }> = {
@@ -58,7 +61,7 @@ export function DocumentsPage() {
             onLigne={(d) => d.statut === 'demandee' && naviguer(`/documents/${d.id}`)}
             colonnes={[
               { cle: 'd', libelle: 'Date', rendu: (d) => dateCourte(d.date) },
-              { cle: 'e', libelle: 'Élève', rendu: (d) => <strong>{nomComplet(eleve(d.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Élève', rendu: (d) => <CelluleEleve eleve={eleve(d.eleveId)} /> },
               { cle: 'c', libelle: 'Classe', rendu: (d) => classeDe(sco, eleve(d.eleveId).classeId)?.nom },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
               { cle: 'p', libelle: 'Demandeur', rendu: (d) => d.demandeur },
@@ -85,7 +88,7 @@ export function DocumentsPage() {
             colonnes={[
               { cle: 'n', libelle: 'Numéro', rendu: (d) => <code>{d.numero}</code> },
               { cle: 't', libelle: 'Type', rendu: (d) => d.type },
-              { cle: 'e', libelle: 'Élève', rendu: (d) => <strong>{nomComplet(eleve(d.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Élève', rendu: (d) => <CelluleEleve eleve={eleve(d.eleveId)} /> },
               { cle: 'd', libelle: 'Date', rendu: (d) => dateCourte(d.date) },
               { cle: 's', libelle: 'Statut', rendu: (d) => (d.statut === 'valide' ? <Badge ton="bon">Valide</Badge> : <Badge ton="critique">{`Annulé — ${d.motifAnnulation}`}</Badge>) },
               {
@@ -113,6 +116,7 @@ export function DocumentsPage() {
           danger
           fermer={fermerAnnulation}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => administratifHttp.annuler(annulation, m), 'Document annulé.');
             actionsAdministratif.annulerDocument(annulation, m);
             notifier('Document annulé.');
           }}
@@ -141,6 +145,7 @@ function DemanderDocument({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={!eleveId}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => administratifHttp.demander(eleveId, type), 'Demande enregistrée.').then((ok) => ok && fermer());
               actionsAdministratif.demander({ eleveId, type, demandeur: 'Secrétariat', motif });
               notifier('Demande enregistrée.');
               fermer();
@@ -239,6 +244,11 @@ export function DelivrerDocumentPage() {
               icone={Stamp}
               desactive={d.statut !== 'demandee'}
               onClick={() => {
+                if (!MODE_DEMO)
+                  return void reussir(async () => {
+                    const n = await administratifHttp.delivrer(d.id);
+                    notifier(`Document ${n} délivré, disponible dans l’application du parent.`);
+                  }).then((ok) => ok && naviguer('/documents'));
                 const n = actionsAdministratif.delivrer(d.id);
                 notifier(`Document ${n} délivré, disponible dans l’application du parent.`);
                 naviguer('/documents');
@@ -260,6 +270,7 @@ export function DelivrerDocumentPage() {
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => administratifHttp.refuser(d.id, m), 'Demande refusée.').then((ok) => ok && naviguer('/documents'));
             actionsAdministratif.refuserDemande(d.id, m);
             notifier('Demande refusée.', 'info');
             naviguer('/documents');
@@ -306,6 +317,11 @@ function CartesParClasse() {
               variante="primaire"
               icone={CreditCard}
               onClick={() => {
+                if (!MODE_DEMO)
+                  return void reussir(async () => {
+                    const sansPhoto = await administratifHttp.emettreCartes([...choisis]);
+                    notifier(sansPhoto ? `Cartes émises. ${sansPhoto} élève(s) sans photo n’ont pas de carte : ajoutez leur photo depuis leur fiche.` : `Cartes émises pour ${choisis.size} classe(s), prêtes à imprimer.`, sansPhoto ? 'critique' : undefined);
+                  }).then((ok) => ok && setChoisis(new Set()));
                 actionsAdministratif.emettreCartes([...choisis]);
                 notifier(`Cartes émises pour ${choisis.size} classe(s), prêtes à imprimer.`);
                 setChoisis(new Set());
@@ -380,7 +396,7 @@ function CartesParEleve() {
           parPage={12}
           vide="Aucune carte : émettez d’abord les cartes des classes."
           colonnes={[
-            { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+            { cle: 'e', libelle: 'Élève', rendu: (l) => <CelluleEleve eleve={l.eleve} /> },
             { cle: 'c', libelle: 'Classe', rendu: (l) => classeDe(sco, l.eleve.classeId)?.nom },
             { cle: 'n', libelle: 'N° de carte', rendu: (l) => <code>{l.carte.numero}</code> },
             {
@@ -445,6 +461,17 @@ function MotifCarte({ eleveId, type, fermer, fait }: { eleveId: string; type: 'r
           <Bouton
             variante={reimpression ? 'primaire' : 'danger'}
             onClick={() => {
+              if (!MODE_DEMO) {
+                void reussir(
+                  () => (reimpression ? administratifHttp.reimprimer(eleveId) : administratifHttp.revoquer(eleveId)),
+                  reimpression ? 'Nouvelle carte prête à imprimer.' : 'Carte révoquée : elle ne passe plus à la vérification.',
+                ).then((ok) => {
+                  if (!ok) return;
+                  fermer();
+                  fait();
+                });
+                return;
+              }
               if (reimpression) {
                 const numero = actionsAdministratif.reimprimerCarte(eleveId, motif);
                 if (numero) notifier(`Nouvelle carte ${numero} prête à imprimer.`);
@@ -492,7 +519,7 @@ function CarteEleve({ e }: { e: Eleve }) {
           <span>CARTE D’ÉLÈVE 2026-2027</span>
         </div>
         <div className="carte-body">
-          <Initiales nom={nomComplet(e)} grand />
+          <PhotoEleve eleve={e} />
           <div>
             <strong>{e.nom.toUpperCase()}</strong>
             <div>{e.prenoms}</div>
@@ -570,6 +597,7 @@ function OuvrirSession({ fermer }: { fermer: () => void }) {
           <Bouton
             variante="primaire"
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => administratifHttp.ouvrirSession(type, date), `Session ${type} ouverte.`).then((ok) => ok && fermer());
               actionsAdministratif.ouvrirSession(type, date);
               notifier(`Session ${type} ouverte.`);
               fermer();
@@ -601,6 +629,8 @@ export function SessionExamenPage() {
   const sco = useStore(scolarite);
   const [onglet, setOnglet] = useState<'candidats' | 'resultats'>('candidats');
   const [cloture, ouvrirCloture, fermerCloture] = useOuverture();
+  // Mode http : le serveur déduit admis et mention de la moyenne saisie.
+  const [moyennes, setMoyennes] = useState<Record<string, number | ''>>({});
   const s = adm.sessions.find((x) => x.id === id);
   if (!s) return <Vide icone={SearchX} titre="Session introuvable" />;
   const eligibles = sco.eleves.filter((e) => classeDe(sco, e.classeId)?.niveau === NIVEAU_EXAMEN[s.type] && !s.candidats.some((c) => c.eleveId === e.id));
@@ -639,7 +669,7 @@ export function SessionExamenPage() {
               recherche={(c) => nomComplet(eleve(c.eleveId))}
               parPage={12}
               colonnes={[
-                { cle: 'e', libelle: 'Élève', rendu: (c) => <strong>{nomComplet(eleve(c.eleveId))}</strong> },
+                { cle: 'e', libelle: 'Élève', rendu: (c) => <CelluleEleve eleve={eleve(c.eleveId)} /> },
                 { cle: 'n', libelle: 'Classe', rendu: (c) => classeDe(sco, eleve(c.eleveId).classeId)?.nom },
                 ...(s.type === 'BAC' ? [{ cle: 'se', libelle: 'Série', rendu: (c: SessionExamen['candidats'][number]) => c.serie ?? '—' }] : []),
                 { cle: 's', libelle: 'Dossier', rendu: (c) => (c.statut === 'inscrite' ? <Badge ton="bon">Inscrite</Badge> : <Badge ton="attention">Déposée</Badge>) },
@@ -650,12 +680,15 @@ export function SessionExamenPage() {
                   rendu: (c) =>
                     ouverte && (
                       <span className="row-actions">
-                        {c.statut === 'deposee' && (
+                        {MODE_DEMO && c.statut === 'deposee' && (
                           <Bouton variante="fantome" onClick={() => actionsAdministratif.majCandidat(s.id, c.eleveId, { statut: 'inscrite' })}>
                             Inscrire
                           </Bouton>
                         )}
-                        <Bouton variante="fantome" onClick={() => actionsAdministratif.majCandidat(s.id, c.eleveId, null)}>
+                        <Bouton
+                          variante="fantome"
+                          onClick={() => (MODE_DEMO ? actionsAdministratif.majCandidat(s.id, c.eleveId, null) : void reussir(() => administratifHttp.retirerCandidat(s.id, c.eleveId), 'Candidat retiré.'))}
+                        >
                           Retirer
                         </Bouton>
                       </span>
@@ -676,7 +709,9 @@ export function SessionExamenPage() {
                       variante="fantome"
                       icone={UserPlus}
                       onClick={() => {
-                        actionsAdministratif.majCandidat(s.id, e.id, { statut: 'deposee', serie: s.type === 'BAC' ? classeDe(sco, e.classeId)?.serie : undefined });
+                        const serie = s.type === 'BAC' ? classeDe(sco, e.classeId)?.serie : undefined;
+                        if (!MODE_DEMO) return void reussir(() => administratifHttp.ajouterCandidat(s.id, e.id, serie), `${nomComplet(e)} ajouté(e).`);
+                        actionsAdministratif.majCandidat(s.id, e.id, { statut: 'deposee', serie });
                         notifier(`${nomComplet(e)} ajouté(e).`);
                       }}
                     >
@@ -695,11 +730,25 @@ export function SessionExamenPage() {
           <Tableau
             lignes={s.candidats.filter((c) => c.statut === 'inscrite')}
             colonnes={[
-              { cle: 'e', libelle: 'Candidat', rendu: (c) => <strong>{nomComplet(eleve(c.eleveId))}</strong> },
+              { cle: 'e', libelle: 'Candidat', rendu: (c) => <CelluleEleve eleve={eleve(c.eleveId)} /> },
+              ...(MODE_DEMO || s.statut !== 'liste-close'
+                ? []
+                : [
+                    {
+                      cle: 'moy',
+                      libelle: 'Moyenne / 20',
+                      rendu: (c: SessionExamen['candidats'][number]) => (
+                        <Nombre valeur={moyennes[c.eleveId] ?? ''} onChange={(v) => setMoyennes({ ...moyennes, [c.eleveId]: v })} min={0} max={20} etape={0.01} />
+                      ),
+                    },
+                  ]),
               {
                 cle: 'r',
                 libelle: 'Résultat',
-                rendu: (c) => (
+                rendu: (c) =>
+                  !MODE_DEMO ? (
+                    c.resultat ? <Badge ton={c.resultat === 'admis' ? 'bon' : 'critique'}>{c.resultat === 'admis' ? 'Admis' : 'Ajourné'}</Badge> : '—'
+                  ) : (
                   <select
                     className="input input-cell"
                     disabled={s.statut === 'ouverte'}
@@ -711,12 +760,15 @@ export function SessionExamenPage() {
                     <option value="admis">Admis</option>
                     <option value="ajourne">Ajourné</option>
                   </select>
-                ),
+                  ),
               },
               {
                 cle: 'm',
                 libelle: 'Mention',
-                rendu: (c) => (
+                rendu: (c) =>
+                  !MODE_DEMO ? (
+                    (c.mention ?? '—')
+                  ) : (
                   <select
                     className="input input-cell"
                     disabled={s.statut === 'ouverte' || c.resultat !== 'admis'}
@@ -729,7 +781,7 @@ export function SessionExamenPage() {
                       <option key={m}>{m}</option>
                     ))}
                   </select>
-                ),
+                  ),
               },
             ]}
           />
@@ -739,6 +791,11 @@ export function SessionExamenPage() {
                 variante="primaire"
                 icone={Trophy}
                 onClick={() => {
+                  if (!MODE_DEMO) {
+                    const saisies = Object.fromEntries(Object.entries(moyennes).filter(([, v]) => typeof v === 'number')) as Record<string, number>;
+                    if (!Object.keys(saisies).length) return notifier('Saisissez au moins une moyenne.', 'critique');
+                    return void reussir(() => administratifHttp.publierResultats(s.id, saisies), 'Résultats enregistrés et publiés aux familles.');
+                  }
                   actionsAdministratif.changerStatutSession(s.id, 'resultats');
                   notifier('Résultats enregistrés et publiés aux familles.');
                 }}
@@ -756,6 +813,7 @@ export function SessionExamenPage() {
           libelleAction="Clore la liste"
           fermer={fermerCloture}
           confirmer={() => {
+            if (!MODE_DEMO) return void reussir(() => administratifHttp.clore(s.id), 'Liste close : les dossiers déposés sont inscrits.');
             actionsAdministratif.changerStatutSession(s.id, 'liste-close');
             notifier('Liste close.');
           }}

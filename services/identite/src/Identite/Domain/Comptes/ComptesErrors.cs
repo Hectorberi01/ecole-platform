@@ -18,6 +18,12 @@ public static class ComptesErrors
 
     public static readonly Error EnfantNonSuivi = Error.NotFound("utilisateur.enfant-non-suivi", "Cet élève n'est pas suivi par cet utilisateur.");
 
+    public static readonly Error CompteNonEleve =
+        Error.Conflict("utilisateur.compte-non-eleve", "Ce téléphone appartient déjà à un parent ou à un membre du personnel.");
+
+    public static readonly Error AutreEleveDansLEcole =
+        Error.Conflict("utilisateur.autre-eleve", "Ce compte est déjà celui d'un autre élève de l'école.");
+
     public static readonly Error MotifObligatoire = Error.Validation("utilisateur.motif-obligatoire", "Le motif de blocage est obligatoire.");
 
     public static Error TransitionInterdite(StatutUtilisateur depuis, StatutUtilisateur vers) =>

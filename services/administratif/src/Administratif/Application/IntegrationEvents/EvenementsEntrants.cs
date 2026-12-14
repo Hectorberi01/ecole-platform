@@ -14,6 +14,7 @@ namespace Administratif.Application.IntegrationEvents;
 /// <summary>Archive de l'élève et certificat de radiation au départ par transfert.</summary>
 internal sealed class EvenementsEntrants(ISender sender) :
     IIntegrationEventHandler<EleveInscrit>,
+    IIntegrationEventHandler<EleveReinscrit>,
     IIntegrationEventHandler<BulletinPublie>,
     IIntegrationEventHandler<DecisionConseilPrise>,
     IIntegrationEventHandler<EleveTransfere>,
@@ -21,6 +22,9 @@ internal sealed class EvenementsEntrants(ISender sender) :
 {
     public Task HandleAsync(EleveInscrit data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         Archiver(context, data.EleveId, NatureElement.Inscription, data.InscriptionId, "Inscription", data.InscritLe, cancellationToken);
+
+    public Task HandleAsync(EleveReinscrit data, IntegrationEventContext context, CancellationToken cancellationToken) =>
+        Archiver(context, data.EleveId, NatureElement.Inscription, data.InscriptionId, "Réinscription", data.ReinscritLe, cancellationToken);
 
     public Task HandleAsync(BulletinPublie data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         Archiver(context, data.EleveId, NatureElement.Bulletin, data.BulletinId, "Bulletin", data.PublieLe, cancellationToken);

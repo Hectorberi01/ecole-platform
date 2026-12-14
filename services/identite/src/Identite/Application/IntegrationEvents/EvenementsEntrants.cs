@@ -4,6 +4,7 @@ using Identite.Application.Autorisations.Commands.AttribuerRolePoste;
 using Identite.Application.Autorisations.Commands.RetirerRolesPoste;
 using Identite.Application.Comptes.Commands.DetacherEnfant;
 using Identite.Application.Comptes.Commands.RattacherParent;
+using Identite.Application.Comptes.Commands.RetirerEnfantDuCompte;
 using Identite.Application.Ecoles.Commands.CreerEcole;
 using Identite.Application.Ecoles.Commands.ReactiverEcole;
 using Identite.Application.Ecoles.Commands.SuspendreEcole;
@@ -17,6 +18,7 @@ namespace Identite.Application.IntegrationEvents;
 internal sealed class EvenementsEntrants(ISender sender) :
     IIntegrationEventHandler<EcoleProvisionnee>,
     IIntegrationEventHandler<TuteurRattache>,
+    IIntegrationEventHandler<TuteurDetache>,
     IIntegrationEventHandler<PersonnelEmbauche>,
     IIntegrationEventHandler<PersonnelSorti>,
     IIntegrationEventHandler<EleveTransfere>,
@@ -39,6 +41,17 @@ internal sealed class EvenementsEntrants(ISender sender) :
         ArgumentNullException.ThrowIfNull(context);
         var commande = new RattacherParentCommand(context.TenantId, data.EleveId, data.TuteurId, data.NomTuteur, data.Telephone);
         (await sender.Send(commande, cancellationToken)).LeverSiEchec(nameof(TuteurRattache));
+    }
+
+    /// <summary>Tuteur retiré de l'élève (ou nouveau numéro) : son compte ne suit plus l'élève. Sans compte, rien à faire.</summary>
+    public async Task HandleAsync(TuteurDetache data, IntegrationEventContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(context);
+        if (data.CompteId is { } compte)
+        {
+            (await sender.Send(new RetirerEnfantDuCompteCommand(context.TenantId, data.EleveId, compte), cancellationToken)).LeverSiEchec(nameof(TuteurDetache));
+        }
     }
 
     /// <summary>Sans compte lié (UtilisateurId nul), rien à faire ici : le compte du personnel est créé à part.</summary>

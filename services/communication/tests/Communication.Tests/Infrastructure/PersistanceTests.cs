@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Lecture;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Tenancy;
 using Communication.Application.Abstractions;
+using Communication.Application.Messagerie.Queries.RechercherParents;
 using Communication.Domain.Annonces;
 using Communication.Domain.Messagerie;
 using Communication.Domain.Modeles;
@@ -94,7 +95,7 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var lue = (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().AnnoncesAsync(Ct)).ShouldHaveSingleItem();
         lue.Cible.ShouldBe("Classes");
         lue.Classes.ShouldBe(classes, ignoreOrder: true);
-        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().RendezVousAsync(Ct)).ShouldBeEmpty();
+        (await scope.ServiceProvider.GetRequiredService<ILecteurCommunication>().RendezVousAsync(null, Ct)).ShouldBeEmpty();
     }
 
     [Fact]
@@ -128,6 +129,18 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         (await annuaire.ParentsDeLaClasseAsync(classe, Ct)).ShouldHaveSingleItem().ShouldBe(new Contact(compte, true, "0197000002", "parent@exemple.bj"));
         (await annuaire.NomEleveAsync(eleve, Ct)).ShouldBe("Afi Houngbédji");
         (await annuaire.ContactAsync(compte, Ct))!.Email.ShouldBe("parent@exemple.bj");
+        var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurCommunication>();
+        (await lecteur.ClassesDesElevesAsync([eleve, Guid.CreateVersion7()], Ct)).ShouldHaveSingleItem().ShouldBe(classe);
+        (await lecteur.ClassesDesElevesAsync([], Ct)).ShouldBeEmpty();
+        (await lecteur.ParentsAsync("houngb", Ct)).ShouldHaveSingleItem().ShouldBe(new ParentDestinataireDto(compte, "Koffi Houngbédji", eleve, "Afi Houngbédji"));
+        (await lecteur.ParentsAsync("inconnu", Ct)).ShouldBeEmpty();
+
+        // Réinscription l'année suivante : les parents suivent l'élève dans sa nouvelle classe.
+        var nouvelle = Guid.CreateVersion7();
+        await ProjeterAsync(ecole, (IIntegrationEventHandler<EleveReinscrit> h, IntegrationEventContext c) =>
+            h.HandleAsync(new EleveReinscrit(eleve, Guid.CreateVersion7(), nouvelle, Guid.CreateVersion7(), _horloge.GetUtcNow()), c, Ct));
+        await using var apres = Scope(new EcoleId(ecole));
+        (await apres.ServiceProvider.GetRequiredService<IAnnuaireContacts>().ParentsDeLaClasseAsync(nouvelle, Ct)).ShouldHaveSingleItem().Utilisateur.ShouldBe(compte);
 
         await using var autre = Scope(new EcoleId(Guid.CreateVersion7()));
         (await autre.ServiceProvider.GetRequiredService<IAnnuaireContacts>().ParentsDeLEleveAsync(eleve, Ct)).ShouldBeEmpty();

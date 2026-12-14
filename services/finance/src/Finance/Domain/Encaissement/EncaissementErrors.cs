@@ -4,6 +4,10 @@ namespace Finance.Domain.Encaissement;
 
 public static class EncaissementErrors
 {
+    public static readonly Error TauxFraisInvalide = Error.Validation("paiement.taux-frais-invalide", "Le taux de frais va de 0 à 10 %, au centième.");
+
+    public static readonly Error MoyenFerme = Error.Conflict("paiement.moyen-ferme", "Ce moyen de paiement n'est pas ouvert par l'école.");
+
     public static readonly Error MontantInvalide = Error.Validation("paiement.montant-invalide", "Le montant payé est strictement positif, en XOF.");
 
     public static readonly Error ReferenceInvalide = Error.Validation("paiement.reference-invalide", "La référence de l'opérateur est invalide.");

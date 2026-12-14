@@ -43,7 +43,7 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant, TimeProvi
     {
         var parametres = new { tenant = tenant.RequireTenantId(), employe, annee, mois };
         var feuille = await db.PremierAsync<LigneFeuille>(
-            "SELECT id, statut FROM feuilles_heures WHERE tenant_id = @tenant AND employe_id = @employe AND annee = @annee AND mois = @mois",
+            "SELECT id, statut, motif_rejet FROM feuilles_heures WHERE tenant_id = @tenant AND employe_id = @employe AND annee = @annee AND mois = @mois",
             parametres,
             cancellationToken);
         if (feuille is null)
@@ -55,7 +55,7 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant, TimeProvi
             "SELECT date, classe_id, minutes FROM lignes_heures WHERE feuille_d_heures_id = @id ORDER BY date",
             new { id = feuille.Id },
             cancellationToken);
-        return new HeuresDuMoisDto(annee, mois, feuille.Statut, lignes.Sum(l => l.Minutes), lignes.ToList());
+        return new HeuresDuMoisDto(annee, mois, feuille.Statut, lignes.Sum(l => l.Minutes), lignes.ToList(), feuille.MotifRejet);
     }
 
     public async Task<IReadOnlyList<DossierEmployeDto>> DossiersAsync(CancellationToken cancellationToken)
@@ -109,8 +109,8 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant, TimeProvi
                     .Select(b => new BulletinPaieDto(
                         b.Employe.Value,
                         b.SalaireBase.Amount,
-                        b.Primes.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount)).ToList(),
-                        b.Retenues.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount)).ToList(),
+                        b.Primes.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount, x.Id.Value)).ToList(),
+                        b.Retenues.Select(x => new ElementPaieDto(x.Libelle, x.Montant.Amount, x.Id.Value)).ToList(),
                         b.Avances.OrderBy(a => a.Versee).Select(a => new AvancePaieDto(a.Montant.Amount, a.Versee)).ToList(),
                         b.Net.Amount))
                     .ToList()))
@@ -147,5 +147,5 @@ internal sealed class LecteurRh(RhDbContext db, ITenantContext tenant, TimeProvi
 
     private sealed record LigneEmploye(Guid Id, string Nom, string Prenoms, DateOnly DateEmbauche, bool Actif, string? Postes, string? Contrat);
 
-    private sealed record LigneFeuille(Guid Id, string Statut);
+    private sealed record LigneFeuille(Guid Id, string Statut, string? MotifRejet);
 }

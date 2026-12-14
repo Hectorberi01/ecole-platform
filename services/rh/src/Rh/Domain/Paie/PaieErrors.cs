@@ -14,6 +14,8 @@ public static class PaieErrors
 
     public static readonly Error MontantInvalide = Error.Validation("paie.montant-invalide", "Le montant est strictement positif, en XOF, avec un libellé.");
 
+    public static readonly Error ElementIntrouvable = Error.NotFound("paie.element-introuvable", "Prime ou retenue introuvable sur ce bulletin.");
+
     public static readonly Error PlafondAvanceDepasse = Error.Conflict("paie.plafond-avance-depasse", "Les avances du mois dépassent le plafond autorisé.");
 
     public static readonly Error PlafondInvalide = Error.Validation("paie.plafond-invalide", "Le plafond d'avance est un pourcentage du salaire de base.");

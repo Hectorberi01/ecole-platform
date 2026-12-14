@@ -1,6 +1,6 @@
 import { ErreurApi } from '../erreurs';
 import { passerelle } from '../passerelle';
-import { evaluation, LIBELLE_TYPE, type DemandeModification, type Evaluation, type Note, type PlanEvaluation, type StatutBulletins, type TypeEval } from '../../../demo/evaluation';
+import { evaluation, LIBELLE_TYPE, type Appreciations, type Decision, type Distinction, type Sanction, type DemandeModification, type Evaluation, type Note, type PlanEvaluation, type StatutBulletins, type TypeEval } from '../../../demo/evaluation';
 import { rh } from '../../../demo/rh';
 import { scolarite } from '../../../demo/scolarite';
 import { codeMatiere, employeDuCompte, matiereDe } from './rh';
@@ -73,7 +73,7 @@ const versEvaluation = (e: EvaluationApi): Evaluation => {
   };
 };
 
-async function chargerPlans() {
+export async function chargerPlans() {
   const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
   const plans = await passerelle.get<PlanApi[]>(`${BASE}/plans-evaluation${annee ? `?anneeScolaireId=${annee.id}` : ''}`);
   const parNiveau = new Map<string, PlanEvaluation>();
@@ -124,11 +124,60 @@ async function chargerBulletins() {
   evaluation.modifier((s) => ({ ...s, bulletins }));
 }
 
+/** Appréciations saisies : une lecture par classe ayant des bulletins (codes matière traduits en libellés). */
+async function chargerAppreciations() {
+  const periode = periodeCourante();
+  const classes = Object.keys(evaluation.lire().bulletins);
+  const listes = await Promise.all(classes.map((c) => passerelle.get<Array<{ eleveId: string; generale: string | null; matieres: Record<string, string> }>>(`${BASE}/classes/${c}/periodes/${periode}/appreciations`)));
+  const appreciations: Record<string, Appreciations> = {};
+  for (const a of listes.flat()) {
+    if (!a.generale && Object.keys(a.matieres).length === 0) continue;
+    appreciations[a.eleveId] = { ...(a.generale ? { generale: a.generale } : {}), matieres: Object.fromEntries(Object.entries(a.matieres).map(([code, texte]) => [matiereDe(code), texte])) };
+  }
+  evaluation.modifier((s) => ({ ...s, appreciations }));
+}
+
+const DECISIONS_API: Record<Decision, { type: string; commentaire?: string }> = {
+  passage: { type: 'Passage' },
+  'passage-conditionnel': { type: 'Passage', commentaire: 'Passage conditionnel' },
+  redoublement: { type: 'Redoublement' },
+  exclusion: { type: 'Exclusion' },
+};
+
+const DISTINCTIONS_API: Record<Distinction, string> = { felicitations: 'Felicitations', encouragements: 'Encouragements', 'tableau-honneur': 'TableauDHonneur' };
+const SANCTIONS_API: Record<Sanction, string> = { avertissement: 'Avertissement', blame: 'Blame' };
+const inverse = <K extends string>(r: Record<K, string>) => Object.fromEntries(Object.entries(r).map(([k, v]) => [v, k])) as Record<string, K>;
+const DISTINCTION_DE = inverse(DISTINCTIONS_API);
+const SANCTION_DE = inverse(SANCTIONS_API);
+
+/** Décisions (distinctions, sanctions, orientation) et conseils clos de la période. */
+async function chargerConseils() {
+  const conseils = await passerelle.get<Array<{ classeId: string; statut: string; decisions: Array<{ eleveId: string; type: string; commentaire: string | null }> }>>(`${BASE}/conseils-de-classe?periodeId=${periodeCourante()}`);
+  const decisions: Record<string, Decision> = {};
+  const distinctions: Record<string, Distinction> = {};
+  const sanctions: Record<string, Sanction> = {};
+  for (const c of conseils)
+    for (const d of c.decisions) {
+      if (DISTINCTION_DE[d.type]) distinctions[d.eleveId] = DISTINCTION_DE[d.type];
+      else if (SANCTION_DE[d.type]) sanctions[d.eleveId] = SANCTION_DE[d.type];
+      else if (d.type === 'Passage') decisions[d.eleveId] = d.commentaire === DECISIONS_API['passage-conditionnel'].commentaire ? 'passage-conditionnel' : 'passage';
+      else if (d.type === 'Redoublement') decisions[d.eleveId] = 'redoublement';
+      else if (d.type === 'Exclusion') decisions[d.eleveId] = 'exclusion';
+    }
+  evaluation.modifier((s) => ({ ...s, decisions, distinctions, sanctions, conseilsClos: conseils.filter((c) => c.statut === 'Cloture').map((c) => c.classeId) }));
+}
+
+/** Dernière période de l'année ouverte : les décisions d'orientation n'y sont admises qu'en fin d'année. */
+export const finDAnnee = (periode: string = periodeCourante()) => {
+  const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
+  return annee?.periodes[annee.periodes.length - 1]?.id === periode;
+};
+
 /** Lectures autorisées par rôle (attributs [Autoriser] des requêtes Évaluation). */
 const LECTURES: Record<string, Array<() => Promise<void>>> = {
-  fondateur: [chargerPlans, chargerEvaluations, chargerDemandes, chargerBulletins],
-  directeur: [chargerPlans, chargerEvaluations, chargerDemandes, chargerBulletins],
-  censeur: [chargerPlans, chargerEvaluations, chargerDemandes, chargerBulletins],
+  fondateur: [chargerPlans, chargerEvaluations, chargerDemandes, async () => (await chargerBulletins(), await chargerAppreciations()), chargerConseils],
+  directeur: [chargerPlans, chargerEvaluations, chargerDemandes, async () => (await chargerBulletins(), await chargerAppreciations()), chargerConseils],
+  censeur: [chargerPlans, chargerEvaluations, chargerDemandes, async () => (await chargerBulletins(), await chargerAppreciations()), chargerConseils],
   enseignant: [chargerPlans, chargerEvaluations, chargerDemandes],
   secretaire: [chargerBulletins],
 };
@@ -145,6 +194,44 @@ const notesSaisies = (notes: Record<string, Note>) =>
 
 /** Écritures Évaluation sur la passerelle ; les données touchées sont relues après chaque écriture. */
 export const evaluationHttp = {
+  /** Bulletin brouillon seulement (le serveur refuse après validation). */
+  async ecrireAppreciations(eleveId: string, a: Appreciations) {
+    const matieres = Object.entries(a.matieres).filter(([, t]) => t.trim()).map(([libelle, texte]) => ({ matiere: codeMatiere(libelle), texte: texte.trim() }));
+    await passerelle.put(`${BASE}/eleves/${eleveId}/bulletins/${periodeCourante()}/appreciations`, { matieres, generale: a.generale?.trim() || null });
+    await chargerAppreciations();
+  },
+
+  async decider(classeId: string, eleveId: string, d: Decision) {
+    const periode = periodeCourante();
+    const { type, commentaire } = DECISIONS_API[d];
+    await passerelle.put(`${BASE}/classes/${classeId}/periodes/${periode}/conseil-de-classe/decisions`, {
+      date: new Date().toISOString().slice(0, 10),
+      finDAnnee: finDAnnee(periode),
+      decisions: [{ eleveId, type, commentaire: commentaire ?? null }],
+    });
+    await chargerConseils();
+  },
+
+  /** Distinction ou sanction de la période ; null la retire. */
+  async decisionDePeriode(classeId: string, eleveId: string, categorie: 'Distinction' | 'Sanction', valeur: Distinction | Sanction | null) {
+    const periode = periodeCourante();
+    if (valeur === null) await passerelle.delete(`${BASE}/classes/${classeId}/periodes/${periode}/conseil-de-classe/decisions/${eleveId}/${categorie}`);
+    else {
+      const type = categorie === 'Distinction' ? DISTINCTIONS_API[valeur as Distinction] : SANCTIONS_API[valeur as Sanction];
+      await passerelle.put(`${BASE}/classes/${classeId}/periodes/${periode}/conseil-de-classe/decisions`, {
+        date: new Date().toISOString().slice(0, 10),
+        finDAnnee: finDAnnee(periode),
+        decisions: [{ eleveId, type, commentaire: null }],
+      });
+    }
+    await chargerConseils();
+  },
+
+  async cloturerConseil(classeId: string) {
+    await passerelle.post(`${BASE}/classes/${classeId}/periodes/${periodeCourante()}/conseil-de-classe/cloture`);
+    await chargerConseils();
+  },
+
   /** Réservé à l'enseignant affecté : il crée l'évaluation sous son propre compte. */
   async creerEvaluation(e: Omit<Evaluation, 'id' | 'statut' | 'notes'>) {
     const id = await passerelle.post<string>(`${BASE}/evaluations`, {

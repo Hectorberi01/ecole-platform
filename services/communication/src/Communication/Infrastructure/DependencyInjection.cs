@@ -4,6 +4,7 @@ using BuildingBlocks.Messaging;
 using BuildingBlocks.Persistence;
 using Communication.Application.Abstractions;
 using Communication.Infrastructure.Adapters;
+using Communication.Infrastructure.Adapters.Identite;
 using Communication.Infrastructure.Envois;
 using Communication.Infrastructure.Messaging;
 using Communication.Infrastructure.TempsReel;
@@ -34,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IAnnonceRepository, AnnonceRepository>();
         services.AddScoped<IRendezVousRepository, RendezVousRepository>();
         services.AddScoped<IAnnuaireContacts, AnnuaireContacts>();
+        services.AddHttpClient<IPersonnelEcole, PersonnelIdentite>(c => c.BaseAddress = new Uri(configuration["Services:Identite"] ?? "https+http://identite"));
         services.AddScoped<ILecteurCommunication, LecteurCommunication>();
 
         services.AddRedisEcole(configuration);

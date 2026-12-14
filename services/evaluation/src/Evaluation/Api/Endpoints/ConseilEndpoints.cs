@@ -2,7 +2,9 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Evaluation.Application.Conseil.Commands.CloturerConseilDeClasse;
 using Evaluation.Application.Conseil.Commands.EnregistrerDecisionsConseil;
+using Evaluation.Application.Conseil.Commands.RetirerDecisionConseil;
 using Evaluation.Application.Conseil.Queries.ListerConseils;
+using Evaluation.Application.Echanges;
 
 namespace Evaluation.Api.Endpoints;
 
@@ -19,6 +21,10 @@ internal static class ConseilEndpoints
         conseil.MapPut("/decisions", (Guid classeId, Guid periodeId, DecisionsRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new EnregistrerDecisionsConseilCommand(classeId, periodeId, body.Date, body.FinDAnnee, body.Decisions), ct).Ok())
             .Pour<EnregistrerDecisionsConseilCommand>();
+
+        conseil.MapDelete("/decisions/{eleveId:guid}/{categorie}", (Guid classeId, Guid periodeId, Guid eleveId, CategorieDecisionDto categorie, ISender sender, CancellationToken ct) =>
+                sender.Send(new RetirerDecisionConseilCommand(classeId, periodeId, eleveId, categorie), ct).SansContenu())
+            .Pour<RetirerDecisionConseilCommand>();
 
         conseil.MapPost("/cloture", (Guid classeId, Guid periodeId, ISender sender, CancellationToken ct) =>
                 sender.Send(new CloturerConseilDeClasseCommand(classeId, periodeId), ct).SansContenu())

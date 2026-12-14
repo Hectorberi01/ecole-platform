@@ -26,10 +26,11 @@ import {
 import { useStore } from '../../demo/store';
 import { FraisInscription } from '../finance/frais';
 import { actionsFinance, finance, grilleDe, type MotifReduction } from '../../demo/finance';
-import { OngletsRoutes, statutTransfert, STATUT_INSCRIPTION, TYPE_INSCRIPTION } from './commun';
+import { CelluleEleve, OngletsRoutes, STATUT_INSCRIPTION, statutTransfert, TYPE_INSCRIPTION } from './commun';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { scolariteHttp } from '../../api/http/synchro/scolarite';
+import { transfertsHttp } from '../../api/http/synchro/transferts';
 
 const ONGLETS_INSCRIPTIONS = [
   { chemin: '/inscriptions', libelle: 'Inscriptions' },
@@ -73,8 +74,7 @@ export function InscriptionsPage() {
               cle: 'eleve',
               libelle: 'Élève',
               rendu: (i) => {
-                const e = etat.eleves.find((x) => x.id === i.eleveId);
-                return <strong>{e ? nomComplet(e) : '—'}</strong>;
+                return <CelluleEleve eleve={etat.eleves.find((x) => x.id === i.eleveId)} />;
               },
             },
             { cle: 'classe', libelle: 'Classe', rendu: (i) => classeDe(etat, i.classeId)?.nom },
@@ -348,7 +348,7 @@ export function ReinscriptionsPage({ retour }: { retour?: string }) {
           }
           vide="Toutes les propositions sont confirmées."
           colonnes={[
-            { cle: 'eleve', libelle: 'Élève', rendu: (p) => <strong>{nomComplet(etat.eleves.find((e) => e.id === p.eleveId)!)}</strong> },
+            { cle: 'eleve', libelle: 'Élève', rendu: (p) => <CelluleEleve eleve={etat.eleves.find((e) => e.id === p.eleveId)} /> },
             { cle: 'classe', libelle: 'Classe actuelle', rendu: (p) => classeDe(etat, etat.eleves.find((e) => e.id === p.eleveId)!.classeId)?.nom },
             { cle: 'dec', libelle: 'Décision', rendu: (p) => (p.decision === 'passage' ? <Badge ton="bon">Passage</Badge> : <Badge ton="attention">Redoublement</Badge>) },
             { cle: 'prop', libelle: 'Niveau proposé', rendu: (p) => p.classeProposee },
@@ -372,9 +372,12 @@ export function TransfertsPage() {
       <PageHeader
         titre="Transferts"
         actions={
-          <Bouton variante="primaire" icone={ArrowRightLeft} onClick={() => naviguer('/transferts/nouveau')}>
-            Demander un transfert
-          </Bouton>
+          // Mode http : le transfert est demandé par le parent, depuis son application.
+          MODE_DEMO && (
+            <Bouton variante="primaire" icone={ArrowRightLeft} onClick={() => naviguer('/transferts/nouveau')}>
+              Demander un transfert
+            </Bouton>
+          )
         }
       />
       <Onglets
@@ -392,7 +395,12 @@ export function TransfertsPage() {
           recherche={(t) => `${t.eleveNom} ${t.ecoleAutre}`}
           onLigne={(t) => naviguer(`/transferts/${t.id}`)}
           colonnes={[
-            { cle: 'eleve', libelle: 'Élève', rendu: (t) => <strong>{t.eleveNom}</strong> },
+            { cle: 'eleve', libelle: 'Élève', rendu: (t) => (
+              <CelluleEleve eleve={etat.eleves.find((e) => e.id === t.eleveId)}>
+                <strong>{t.eleveNom}</strong>
+              </CelluleEleve>
+            ),
+            },
             { cle: 'ecole', libelle: sens === 'sortant' ? 'École d’accueil' : 'École d’origine', rendu: (t) => t.ecoleAutre },
             { cle: 'classe', libelle: 'Classe souhaitée', rendu: (t) => t.classeSouhaitee },
             { cle: 'date', libelle: 'Demandé le', rendu: (t) => dateCourte(t.date) },
@@ -519,6 +527,7 @@ export function TransfertDetailPage() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void reussir(() => transfertsHttp.liberer(t.id), 'Élève libéré, dossier transféré.');
                       actionsScolarite.avancerTransfert(t.id, 5);
                       notifier('Élève libéré, dossier transféré.');
                     }}
@@ -527,7 +536,7 @@ export function TransfertDetailPage() {
                   </Bouton>
                 </>
               )}
-              {t.sens === 'entrant' && t.etape === 5 && (
+              {MODE_DEMO && t.sens === 'entrant' && t.etape === 5 && (
                 <Bouton
                   variante="primaire"
                   onClick={() => {
@@ -583,11 +592,13 @@ export function TransfertDetailPage() {
       {refus && (
         <Confirmation
           titre="Refuser le transfert"
+          message="Le motif est visible du parent dans l’application."
           motif="obligatoire"
           libelleAction="Refuser"
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => transfertsHttp.refuser(t.id, m), 'Transfert refusé, le parent est prévenu.');
             actionsScolarite.refuserTransfert(t.id, m);
             notifier('Transfert refusé.');
           }}
@@ -602,6 +613,7 @@ export function TransfertDetailPage() {
           libelleAction="Différer"
           fermer={fermerReport}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => transfertsHttp.differer(t.id, m), 'Libération différée.');
             actionsScolarite.differerTransfert(t.id, m);
             notifier('Libération différée.');
           }}
@@ -627,6 +639,7 @@ function AccepterTransfert({ t, fermer }: { t: Transfert; fermer: () => void }) 
             variante="primaire"
             desactive={!classeId}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => transfertsHttp.accepter(t.id, classeId), 'Transfert accepté : l’école d’origine doit libérer l’élève.').then((ok) => ok && fermer());
               actionsScolarite.avancerTransfert(t.id, 2);
               notifier('Transfert accepté : l’école d’origine doit libérer l’élève.');
               fermer();
@@ -638,7 +651,13 @@ function AccepterTransfert({ t, fermer }: { t: Transfert; fermer: () => void }) 
       }
     >
       <p>
-        {t.eleveNom} demande une place en <strong>{t.classeSouhaitee}</strong>.
+        {t.classeSouhaitee ? (
+          <>
+            {t.eleveNom} demande une place en <strong>{t.classeSouhaitee}</strong>.
+          </>
+        ) : (
+          <>Choisissez la classe qui accueillera l’élève venant de {t.ecoleAutre}.</>
+        )}
       </p>
       <Champ libelle="Classe d’accueil">
         <Choix

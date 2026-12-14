@@ -1,5 +1,6 @@
 using VieScolaire.Application.Abstractions;
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.CahierDeTextes.Queries.ListerCahier;
 using VieScolaire.Application.Discipline.Queries.ListerIncidents;
 using VieScolaire.Application.Discipline.Queries.ListerSanctions;
 using VieScolaire.Application.EmploiDuTemps.Queries.ListerCreneaux;
@@ -24,9 +25,11 @@ public sealed class LecteurVieScolaireVide : ILecteurVieScolaire
 
     public Task<IReadOnlyList<CreneauClasseDto>> CreneauxAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CreneauClasseDto>>([]);
 
-    public Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AbsenceDto>>([]);
+    public Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<AbsenceDto>>([]);
 
     public Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<IncidentDto>>([]);
 
     public Task<IReadOnlyList<SanctionDto>> SanctionsAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SanctionDto>>([]);
+
+    public Task<IReadOnlyList<EntreeCahierDto>> CahierAsync(DateOnly du, DateOnly au, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<EntreeCahierDto>>([]);
 }

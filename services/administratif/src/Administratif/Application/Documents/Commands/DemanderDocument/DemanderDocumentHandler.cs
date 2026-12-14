@@ -12,7 +12,7 @@ internal sealed class DemanderDocumentHandler(IDemandeDocumentRepository demande
 {
     public Task<Result<Guid>> Handle(DemanderDocumentCommand request, CancellationToken cancellationToken)
     {
-        var demande = DemandeDocument.Demander(new EcoleId(courant.RequireEcoleId()), request.EleveId, request.Type.VersDomaine(), courant.RequireId(), temps);
+        var demande = DemandeDocument.Demander(new EcoleId(courant.RequireEcoleId()), request.EleveId, request.Type.VersDomaine(), courant.RequireId(), temps, parLaFamille: !courant.AUnDe(Roles.Personnel));
         demandes.Add(demande);
         return Task.FromResult(Result.Success(demande.Id.Value));
     }

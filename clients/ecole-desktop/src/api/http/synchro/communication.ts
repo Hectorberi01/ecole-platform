@@ -131,20 +131,48 @@ async function chargerRendezVous() {
   }));
 }
 
-const DIRECTION = new Set(['fondateur', 'directeur', 'censeur', 'secretaire']);
-const PERSONNEL = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'intendant', 'caissier', 'comptable', 'enseignant', 'surveillant']);
+/** Parent : ses propres demandes seulement (filtrées par le serveur). */
+const RENDEZ_VOUS = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'parent']);
+/** Familles : annonces de l'école, des parents et des classes de leurs élèves. */
+const ANNONCES = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'intendant', 'caissier', 'comptable', 'enseignant', 'surveillant', 'parent', 'eleve']);
 
 /** Lectures autorisées par rôle (requêtes Communication). */
 export async function chargerCommunication(role: string) {
   await Promise.all([
     role === 'fondateur' || role === 'directeur' ? chargerModeles() : null,
-    PERSONNEL.has(role) ? chargerAnnonces() : null,
-    DIRECTION.has(role) ? chargerRendezVous() : null,
+    ANNONCES.has(role) ? chargerAnnonces() : null,
+    RENDEZ_VOUS.has(role) ? chargerRendezVous() : null,
     role !== 'caissier' ? chargerConversations() : null,
   ]);
 }
 
+/** Personnel qu'un parent peut rencontrer (Identité). */
+export interface Interlocuteur {
+  id: string;
+  nom: string;
+  role: string;
+}
+
 export const communicationHttp = {
+  interlocuteurs: () => passerelle.get<Interlocuteur[]>('/api/identite/v1/utilisateurs/interlocuteurs'),
+
+  /** Parents avec compte, par le nom de leur enfant (personnel de l'école). */
+  rechercherParents: (q: string) =>
+    passerelle.get<Array<{ utilisateurId: string; nom: string; eleveId: string; eleve: string }>>(`${BASE}/conversations/parents?q=${encodeURIComponent(q)}`),
+
+  /** Nouvelle conversation avec un destinataire ; renvoie son identifiant. */
+  async nouvelleConversation(destinataire: string, sujet: string, texte: string) {
+    const id = await passerelle.post<string>(`${BASE}/conversations`, { sujet, destinataires: [destinataire], texte });
+    await chargerConversations();
+    return id;
+  },
+
+  /** Le serveur retient un seul créneau ; durée d'un entretien : 30 minutes. */
+  async demanderRdv(interlocuteur: string, objet: string, debut: string, eleve?: string) {
+    await passerelle.post(`${BASE}/rendez-vous`, { interlocuteur, objet, debut: new Date(debut).toISOString(), duree: '00:30:00', eleve: eleve ?? null });
+    await chargerRendezVous();
+  },
+
   async envoyer(id: string, texte: string) {
     await passerelle.post(`${BASE}/conversations/${id}/messages`, { texte });
     await chargerConversations();

@@ -15,6 +15,7 @@ internal sealed class EvenementsEntrants(IAlimentationReferentiel referentiel, I
     IIntegrationEventHandler<AffectationRetiree>,
     IIntegrationEventHandler<ClasseCreee>,
     IIntegrationEventHandler<EleveInscrit>,
+    IIntegrationEventHandler<EleveReinscrit>,
     IIntegrationEventHandler<EleveTransfere>,
     IIntegrationEventHandler<EleveAccueilliParTransfert>,
     IIntegrationEventHandler<BulletinPublie>
@@ -29,6 +30,9 @@ internal sealed class EvenementsEntrants(IAlimentationReferentiel referentiel, I
         referentiel.EnregistrerClasseAsync(data.ClasseId, data.AnneeScolaireId, data.Niveau, data.Serie, cancellationToken);
 
     public Task HandleAsync(EleveInscrit data, IntegrationEventContext context, CancellationToken cancellationToken) =>
+        referentiel.InscrireAsync(data.ClasseId, data.EleveId, cancellationToken);
+
+    public Task HandleAsync(EleveReinscrit data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         referentiel.InscrireAsync(data.ClasseId, data.EleveId, cancellationToken);
 
     public Task HandleAsync(EleveTransfere data, IntegrationEventContext context, CancellationToken cancellationToken) =>

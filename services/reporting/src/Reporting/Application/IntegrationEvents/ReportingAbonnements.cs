@@ -17,6 +17,7 @@ public static class ReportingAbonnements
         (new(FinanceTopics.Paiement, FinanceTypesEvenements.RecuAnnule, FinanceTypesEvenements.Version), typeof(RecuAnnule)),
         (new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheancierCree, FinanceTypesEvenements.Version), typeof(EcheancierCree)),
         (new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheancesAnnulees, FinanceTypesEvenements.Version), typeof(EcheancesAnnulees)),
+        (new(FinanceTopics.Echeancier, FinanceTypesEvenements.FraisAjoutes, FinanceTypesEvenements.Version), typeof(FraisAjoutes)),
         (new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheanceEnRetard, FinanceTypesEvenements.Version), typeof(EcheanceEnRetard)),
         (new(ScolariteTopics.Inscription, ScolariteTypesEvenements.EleveInscrit, ScolariteTypesEvenements.Version), typeof(EleveInscrit)),
         (new(ScolariteTopics.Inscription, ScolariteTypesEvenements.EleveReinscrit, ScolariteTypesEvenements.Version), typeof(EleveReinscrit)),

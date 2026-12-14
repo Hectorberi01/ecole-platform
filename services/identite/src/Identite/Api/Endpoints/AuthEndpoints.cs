@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Identite.Application.Sessions.Commands.ConfirmerOtp;
+using Identite.Application.Sessions.Commands.DemanderCodeConfirmation;
 using Identite.Application.Sessions.Commands.DemanderOtp;
 using Identite.Application.Sessions.Commands.RafraichirSession;
 using Identite.Application.Sessions.Commands.SeConnecterParMotDePasse;
@@ -21,6 +22,9 @@ internal static class AuthEndpoints
         auth.MapPost("/otp/verification", (VerifierOtpCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).Ok())
             .Pour<VerifierOtpCommand>()
             .AddEndpointFilter<LimiteOtp>();
+
+        auth.MapPost("/otp/moi", (ISender sender, CancellationToken ct) => sender.Send(new DemanderCodeConfirmationCommand(), ct).Ok())
+            .Pour<DemanderCodeConfirmationCommand>();
 
         // Confirmation par code d'une opération d'un autre service (le service relaie le jeton de l'utilisateur).
         auth.MapPost("/otp/confirmation", (ConfirmerOtpCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).SansContenu())

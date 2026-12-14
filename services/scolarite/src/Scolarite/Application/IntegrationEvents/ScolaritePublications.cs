@@ -7,11 +7,12 @@ using V1 = Scolarite.Contracts.V1;
 namespace Scolarite.Application.IntegrationEvents;
 
 /// <summary>Événements de domaine traduits en contrats V1 (sans état civil), écrits dans l'outbox.</summary>
-internal sealed class ScolaritePublications(IIntegrationEventPublisher publicateur, ITuteurRepository tuteurs) :
+internal sealed class ScolaritePublications(IIntegrationEventPublisher publicateur, ITuteurRepository tuteurs, IEleveRepository eleves) :
     IDomainEventHandler<D.Eleves.EleveCree>,
     IDomainEventHandler<D.Eleves.EtatCivilCorrige>,
     IDomainEventHandler<D.Familles.TuteurRattache>,
     IDomainEventHandler<D.Familles.TuteurDetache>,
+    IDomainEventHandler<D.Familles.TelephoneTuteurChange>,
     IDomainEventHandler<D.Inscriptions.InscriptionDemandee>,
     IDomainEventHandler<D.Inscriptions.EleveInscrit>,
     IDomainEventHandler<D.Inscriptions.EleveReinscrit>,
@@ -47,8 +48,25 @@ internal sealed class ScolaritePublications(IIntegrationEventPublisher publicate
             e.EleveId.Value, e.TuteurId.Value, e.Lien.ToString(), $"{tuteur.Prenoms} {tuteur.Nom}", tuteur.Telephone.Numero, e.OccurredAt));
     }
 
-    public Task Handle(D.Familles.TuteurDetache e, CancellationToken cancellationToken) =>
-        Publier(ScolariteEvenements.TuteurDetache, e.EleveId.Value, new V1.TuteurDetache(e.EleveId.Value, e.TuteurId.Value, e.OccurredAt));
+    public async Task Handle(D.Familles.TuteurDetache e, CancellationToken cancellationToken)
+    {
+        var tuteur = await tuteurs.GetAsync(e.TuteurId, cancellationToken);
+        await Publier(ScolariteEvenements.TuteurDetache, e.EleveId.Value, new V1.TuteurDetache(e.EleveId.Value, e.TuteurId.Value, e.OccurredAt, tuteur?.Utilisateur));
+    }
+
+    /// <summary>Nouveau numéro : pour chaque élève du tuteur, l'ancien compte est détaché puis le numéro rattaché (comme un nouveau tuteur).</summary>
+    public async Task Handle(D.Familles.TelephoneTuteurChange e, CancellationToken cancellationToken)
+    {
+        var tuteur = await tuteurs.GetAsync(e.TuteurId, cancellationToken)
+            ?? throw new InvalidOperationException($"Tuteur {e.TuteurId.Value} introuvable à la publication.");
+        foreach (var eleve in await eleves.DuTuteurAsync(e.TuteurId, cancellationToken))
+        {
+            var lien = eleve.Tuteurs.Single(t => t.Id == e.TuteurId).Lien;
+            await Publier(ScolariteEvenements.TuteurDetache, eleve.Id.Value, new V1.TuteurDetache(eleve.Id.Value, e.TuteurId.Value, e.OccurredAt, e.AncienCompte));
+            await Publier(ScolariteEvenements.TuteurRattache, eleve.Id.Value, new V1.TuteurRattache(
+                eleve.Id.Value, e.TuteurId.Value, lien.ToString(), $"{tuteur.Prenoms} {tuteur.Nom}", tuteur.Telephone.Numero, e.OccurredAt));
+        }
+    }
 
     public Task Handle(D.Inscriptions.InscriptionDemandee e, CancellationToken cancellationToken) =>
         Publier(ScolariteEvenements.InscriptionDemandee, e.InscriptionId.Value, new V1.InscriptionDemandee(

@@ -138,6 +138,10 @@ services:
       OTEL_SERVICE_NAME: identite
       ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
+      # Clé RSA privée PKCS#8 (DER) en base64 : openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -outform DER | base64
+      Identite__Signature__Cle: ${IDENTITE_CLE_SIGNATURE:?à définir dans deploy/.env.prod}
+      # Rotation : l'ancienne clé, publiée le temps que ses jetons expirent (15 min suffisent pour les jetons d'accès).
+      Identite__Signature__ClePrecedente: ${IDENTITE_CLE_SIGNATURE_PRECEDENTE:-}
     depends_on:
       identite-migration: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
@@ -271,7 +275,11 @@ services:
       <<: *env-commun
       OTEL_SERVICE_NAME: finance
       ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
-      MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
+      # Simulateur par défaut ; FedaPay : MOBILE_MONEY_MODE=FedaPay et les clés du tableau de bord FedaPay (webhook : /api/finance/v1/webhooks/fedapay).
+      MobileMoney__Mode: ${MOBILE_MONEY_MODE:-Simulateur}
+      MobileMoney__FedaPay__Environnement: ${FEDAPAY_ENVIRONNEMENT:-sandbox}
+      MobileMoney__FedaPay__CleSecrete: ${FEDAPAY_CLE_SECRETE:-}
+      MobileMoney__FedaPay__SecretWebhook: ${FEDAPAY_SECRET_WEBHOOK:-}
     depends_on:
       finance-migration: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }
@@ -317,8 +325,13 @@ services:
       OTEL_SERVICE_NAME: communication-migration
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
-      Communication__Email__Hote: mailpit
-      Communication__Email__Port: "1025"
+      # Mailpit par défaut ; Postal ou Postfix : EMAIL_HOTE, EMAIL_PORT, identifiants SMTP et EMAIL_SECURITE=StartTls.
+      Communication__Email__Hote: ${EMAIL_HOTE:-mailpit}
+      Communication__Email__Port: "${EMAIL_PORT:-1025}"
+      Communication__Email__Utilisateur: ${EMAIL_UTILISATEUR:-}
+      Communication__Email__MotDePasse: ${EMAIL_MOT_DE_PASSE:-}
+      Communication__Email__Expediteur: ${EMAIL_EXPEDITEUR:-ne-pas-repondre@ecole.local}
+      Communication__Email__Securite: ${EMAIL_SECURITE:-Auto}
       Communication__Fournisseurs__Sms: Simulateur
       Communication__Fournisseurs__WhatsApp: Simulateur
       Communication__Fournisseurs__Push: Simulateur
@@ -331,10 +344,16 @@ services:
     environment:
       <<: *env-commun
       OTEL_SERVICE_NAME: communication
+      Services__Identite: http://identite:8080
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
-      Communication__Email__Hote: mailpit
-      Communication__Email__Port: "1025"
+      # Mailpit par défaut ; Postal ou Postfix : EMAIL_HOTE, EMAIL_PORT, identifiants SMTP et EMAIL_SECURITE=StartTls.
+      Communication__Email__Hote: ${EMAIL_HOTE:-mailpit}
+      Communication__Email__Port: "${EMAIL_PORT:-1025}"
+      Communication__Email__Utilisateur: ${EMAIL_UTILISATEUR:-}
+      Communication__Email__MotDePasse: ${EMAIL_MOT_DE_PASSE:-}
+      Communication__Email__Expediteur: ${EMAIL_EXPEDITEUR:-ne-pas-repondre@ecole.local}
+      Communication__Email__Securite: ${EMAIL_SECURITE:-Auto}
       Communication__Fournisseurs__Sms: Simulateur
       Communication__Fournisseurs__WhatsApp: Simulateur
       Communication__Fournisseurs__Push: Simulateur
@@ -406,8 +425,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       OTEL_SERVICE_NAME: gateway
-      # Client de bureau en développement (Vite) : appels directs à la gateway.
+      # Client de bureau : Vite en développement, app packagée (ecole://app).
       Gateway__OriginesAutorisees__0: http://localhost:5173
+      Gateway__OriginesAutorisees__1: ecole://app
       ConnectionStrings__redis: redis:6379
       Auth__Authority: http://identite:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889

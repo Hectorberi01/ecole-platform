@@ -14,6 +14,9 @@ namespace Scolarite.Infrastructure.Persistence.ReadModels;
 internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext tenant) : ILecteurScolarite
 {
     // Inscription en cours la plus récente de l'élève.
+    // Fin de la clé de stockage (nom de fichier unique) : change avec la photo.
+    private const string VersionPhoto = "CASE WHEN e.photo IS NULL THEN NULL ELSE RIGHT(e.photo, 20) END";
+
     private const string InscriptionEnCours = """
         OUTER APPLY (
             SELECT TOP (1) i.classe_id, i.annee_scolaire_id FROM ecole.inscriptions i
@@ -45,7 +48,8 @@ internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext ten
             $"""
             SELECT e.id, e.matricule, e.nom, e.prenoms, c.nom AS classe,
                    CAST(CASE WHEN e.reinscription_proposee_le IS NOT NULL THEN 1 ELSE 0 END AS bit) AS reinscription_proposee,
-                   ie.identifiant AS identifiant_plateforme, e.sexe, e.date_naissance, e.lieu_naissance, i.classe_id
+                   ie.identifiant AS identifiant_plateforme, e.sexe, e.date_naissance, e.lieu_naissance, i.classe_id,
+                   {VersionPhoto} AS photo
             FROM ecole.eleves e {InscriptionEnCours}
             JOIN [global].identites_eleves ie ON ie.id = e.identite_eleve_id
             {filtre}
@@ -62,7 +66,8 @@ internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext ten
         var parametres = new { tenant = tenant.RequireTenantId(), eleve };
         var fiche = await db.PremierAsync<LigneFiche>(
             $"""
-            SELECT e.id, e.matricule, ie.identifiant AS identifiant_plateforme, e.nom, e.prenoms, e.sexe, e.date_naissance, e.lieu_naissance, c.nom AS classe
+            SELECT e.id, e.matricule, ie.identifiant AS identifiant_plateforme, e.nom, e.prenoms, e.sexe, e.date_naissance, e.lieu_naissance, c.nom AS classe,
+                   {VersionPhoto} AS photo
             FROM ecole.eleves e
             JOIN [global].identites_eleves ie ON ie.id = e.identite_eleve_id
             {InscriptionEnCours}
@@ -86,7 +91,7 @@ internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext ten
             cancellationToken);
         return new FicheEleveDto(
             fiche.Id, fiche.Matricule, fiche.IdentifiantPlateforme, fiche.Nom, fiche.Prenoms, fiche.Sexe, fiche.DateNaissance,
-            fiche.LieuNaissance, fiche.Classe, tuteurs.ToList());
+            fiche.LieuNaissance, fiche.Classe, tuteurs.ToList(), fiche.Photo);
     }
 
     public async Task<IReadOnlyList<ClasseDto>> ClassesAsync(Guid? annee, CancellationToken cancellationToken) =>
@@ -136,7 +141,7 @@ internal sealed class LecteurScolarite(ScolariteDbContext db, ITenantContext ten
     }
 
     private sealed record LigneFiche(
-        Guid Id, string Matricule, string IdentifiantPlateforme, string Nom, string Prenoms, string Sexe, DateOnly DateNaissance, string? LieuNaissance, string? Classe);
+        Guid Id, string Matricule, string IdentifiantPlateforme, string Nom, string Prenoms, string Sexe, DateOnly DateNaissance, string? LieuNaissance, string? Classe, string? Photo);
 
     private sealed record LigneAnnee(Guid Id, DateOnly Debut, DateOnly Fin, string Statut);
 

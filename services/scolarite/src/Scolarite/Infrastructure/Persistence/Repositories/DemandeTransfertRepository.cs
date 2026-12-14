@@ -2,6 +2,7 @@ using BuildingBlocks.Domain;
 using BuildingBlocks.Tenancy;
 using Microsoft.EntityFrameworkCore;
 using Scolarite.Application.Abstractions;
+using Scolarite.Domain.Eleves;
 using Scolarite.Domain.Mobilite;
 
 namespace Scolarite.Infrastructure.Persistence.Repositories;
@@ -21,5 +22,17 @@ internal sealed class DemandeTransfertRepository(ScolariteDbContext db, ITenantC
         }
 
         return demandes.SingleOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DemandeTransfert>> DepartsDeLEleveAsync(EleveId eleve, CancellationToken cancellationToken)
+    {
+        var ecole = new EcoleId(tenant.RequireTenantId());
+        return await db.Set<DemandeTransfert>().AsNoTracking().Where(d => d.EleveOrigine == eleve && d.EcoleOrigine == ecole).OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DemandeTransfert>> DeLEcoleAsync(CancellationToken cancellationToken)
+    {
+        var ecole = new EcoleId(tenant.RequireTenantId());
+        return await db.Set<DemandeTransfert>().AsNoTracking().Where(d => d.EcoleOrigine == ecole || d.EcoleAccueil == ecole).OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
     }
 }

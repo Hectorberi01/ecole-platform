@@ -6,6 +6,7 @@ using Administratif.Application.Examens.Commands.InscrireCandidat;
 using Administratif.Application.Examens.Commands.OuvrirSessionExamen;
 using Administratif.Application.Examens.Commands.RetirerCandidat;
 using Administratif.Application.Examens.Queries.ListeCandidats;
+using Administratif.Application.Examens.Queries.SessionsExamen;
 
 namespace Administratif.Api.Endpoints;
 
@@ -36,5 +37,8 @@ internal static class ExamensEndpoints
 
         examens.MapGet("/sessions-examen/{id:guid}/candidats", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ListeCandidatsQuery(id), ct).Ok())
             .Pour<ListeCandidatsQuery>();
+
+        examens.MapGet("/sessions-examen", (ISender sender, CancellationToken ct) => sender.Send(new SessionsExamenQuery(), ct).Ok())
+            .Pour<SessionsExamenQuery>();
     }
 }

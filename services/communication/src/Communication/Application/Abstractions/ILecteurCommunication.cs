@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Lecture;
 using Communication.Application.Annonces.Queries.ListerAnnonces;
 using Communication.Application.Annonces.Queries.ListerRendezVous;
 using Communication.Application.Messagerie.Queries.MesConversations;
+using Communication.Application.Messagerie.Queries.RechercherParents;
 using Communication.Application.Notifications.Queries.MesNotifications;
 
 namespace Communication.Application.Abstractions;
@@ -16,5 +17,12 @@ public interface ILecteurCommunication
 
     Task<IReadOnlyList<AnnonceDto>> AnnoncesAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<RendezVousDto>> RendezVousAsync(CancellationToken cancellationToken);
+    /// <summary>Tous les rendez-vous de l'école, ou ceux d'un demandeur.</summary>
+    Task<IReadOnlyList<RendezVousDto>> RendezVousAsync(Guid? demandeur, CancellationToken cancellationToken);
+
+    /// <summary>Parents avec compte d'élèves dont le nom contient la recherche.</summary>
+    Task<IReadOnlyList<ParentDestinataireDto>> ParentsAsync(string recherche, CancellationToken cancellationToken);
+
+    /// <summary>Classes des élèves donnés (annuaire reçu de Scolarite).</summary>
+    Task<IReadOnlyList<Guid>> ClassesDesElevesAsync(IReadOnlyCollection<Guid> eleves, CancellationToken cancellationToken);
 }

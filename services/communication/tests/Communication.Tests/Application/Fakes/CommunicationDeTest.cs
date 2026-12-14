@@ -26,6 +26,8 @@ public static class CommunicationDeTest
         Depot<RendezVousEnMemoire, IRendezVousRepository>(s);
         s.AddSingleton<AnnuaireEnMemoire>();
         s.AddSingleton<IAnnuaireContacts>(sp => sp.GetRequiredService<AnnuaireEnMemoire>());
+        s.AddSingleton<PersonnelEnMemoire>();
+        s.AddSingleton<IPersonnelEcole>(sp => sp.GetRequiredService<PersonnelEnMemoire>());
 
         s.AddSingleton<FileEnvoisEnMemoire>();
         s.AddSingleton<IFileEnvois>(sp => sp.GetRequiredService<FileEnvoisEnMemoire>());

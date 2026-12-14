@@ -1,7 +1,10 @@
+import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { MODE_DEMO } from '../../api/client';
+import { usePhotoServeur } from '../../api/http/photos';
 import { Onglets } from '../../components/navigation';
 import type { Ton } from '../../components/ui';
-import { ETAPES_TRANSFERT, type Eleve, type StatutInscription, type Transfert } from '../../demo/scolarite';
+import { ETAPES_TRANSFERT, nomComplet, type Eleve, type StatutInscription, type Transfert } from '../../demo/scolarite';
 
 /** Onglets qui naviguent entre des routes sœurs. */
 export function OngletsRoutes({ onglets }: { onglets: Array<{ chemin: string; libelle: string }> }) {
@@ -44,7 +47,24 @@ export function statutTransfert(t: Transfert): { ton: Ton; libelle: string } {
   return { ton: t.etape >= 2 ? 'info' : 'attention', libelle: ETAPES_TRANSFERT[t.etape] };
 }
 
-/** Photo d'identité de l'élève, ou ses initiales. */
-export function PhotoEleve({ eleve }: { eleve: Eleve }) {
-  return eleve.photo ? <img className="avatar avatar-xl photo" src={eleve.photo} alt={`Photo de ${eleve.prenoms} ${eleve.nom}`} /> : <Initiales nom={`${eleve.prenoms} ${eleve.nom}`} grand />;
+/** Photo d'identité de l'élève (démo : data URL ; http : image du serveur), ou ses initiales. */
+export function PhotoEleve({ eleve, petite }: { eleve: Eleve; petite?: boolean }) {
+  const serveur = usePhotoServeur(eleve.id, MODE_DEMO ? undefined : eleve.photoVersion);
+  const src = MODE_DEMO ? eleve.photo : serveur;
+  return src ? (
+    <img className={`avatar ${petite ? 'avatar-sm' : 'avatar-xl'} photo`} src={src} alt={`Photo de ${eleve.prenoms} ${eleve.nom}`} />
+  ) : (
+    <Initiales nom={`${eleve.prenoms} ${eleve.nom}`} grand={!petite} />
+  );
+}
+
+/** Cellule de liste : petite photo puis nom de l'élève (ou le contenu donné). */
+export function CelluleEleve({ eleve, children }: { eleve: Eleve | undefined; children?: ReactNode }) {
+  if (!eleve) return <strong>{children ?? '—'}</strong>;
+  return (
+    <span className="cell-person">
+      <PhotoEleve eleve={eleve} petite />
+      {children ?? <strong>{nomComplet(eleve)}</strong>}
+    </span>
+  );
 }

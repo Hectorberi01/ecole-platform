@@ -12,6 +12,7 @@ namespace Plateforme.Application.IntegrationEvents;
 /// <summary>Événements entrants traduits en commandes internes (l'inbox garantit un seul traitement).</summary>
 internal sealed class EvenementsEntrants(ISender sender) :
     IIntegrationEventHandler<EleveInscrit>,
+    IIntegrationEventHandler<EleveReinscrit>,
     IIntegrationEventHandler<EleveTransfere>,
     IIntegrationEventHandler<EffectifConstate>,
     IIntegrationEventHandler<NotificationEnvoyee>
@@ -24,6 +25,15 @@ internal sealed class EvenementsEntrants(ISender sender) :
         ArgumentNullException.ThrowIfNull(context);
         var commande = new CompterEleveFactureCommand(context.TenantId, data.AnneeScolaireId, data.EleveId);
         (await sender.Send(commande, cancellationToken)).LeverSiEchec(nameof(EleveInscrit));
+    }
+
+    /// <summary>Un élève réinscrit est facturé pour la nouvelle année.</summary>
+    public async Task HandleAsync(EleveReinscrit data, IntegrationEventContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(context);
+        var commande = new CompterEleveFactureCommand(context.TenantId, data.AnneeScolaireId, data.EleveId);
+        (await sender.Send(commande, cancellationToken)).LeverSiEchec(nameof(EleveReinscrit));
     }
 
     public async Task HandleAsync(EleveTransfere data, IntegrationEventContext context, CancellationToken cancellationToken)

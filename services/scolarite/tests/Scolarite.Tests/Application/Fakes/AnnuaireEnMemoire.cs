@@ -12,4 +12,8 @@ public sealed class AnnuaireEnMemoire : IAnnuaireEcoles
 
     public Task<bool> MemeGroupeAsync(EcoleId une, EcoleId autre, CancellationToken cancellationToken) =>
         Task.FromResult(MemeGroupe.Contains(une) && MemeGroupe.Contains(autre));
+
+    public List<EcoleAnnuaire> Ecoles { get; } = [];
+
+    public Task<IReadOnlyList<EcoleAnnuaire>> ToutesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<EcoleAnnuaire>>(Ecoles);
 }

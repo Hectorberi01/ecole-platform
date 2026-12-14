@@ -11,6 +11,9 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
     /// <summary>Clé de SESSION_CONTEXT : jeton d'un reçu vérifié sans école courante.</summary>
     public const string CleVerificationRecu = "verification_recu";
 
+    /// <summary>Clé de SESSION_CONTEXT : paiement confirmé par l'opérateur, lu sans école courante pour retrouver son école.</summary>
+    public const string CleConfirmationPaiement = "confirmation_paiement";
+
     /// <summary>Trigger qui n'autorise qu'une transition sur recus : l'annulation, une fois.</summary>
     public const string TriggerRecus = "recus_annulation_seule";
 
@@ -50,6 +53,6 @@ public sealed class FinanceDbContext(DbContextOptions<FinanceDbContext> options,
         RowLevelSecurity.EnableAvecLectureSql(
             "paiements",
             [("id", "uniqueidentifier")],
-            $"EXISTS (SELECT 1 FROM [dbo].[recus] r WHERE r.paiement_id = @id AND r.jeton_verification = {JetonVise})"),
+            $"EXISTS (SELECT 1 FROM [dbo].[recus] r WHERE r.paiement_id = @id AND r.jeton_verification = {JetonVise}) OR @id = TRY_CAST(CAST(SESSION_CONTEXT(N'{CleConfirmationPaiement}') AS nvarchar(36)) AS uniqueidentifier)"),
     ];
 }

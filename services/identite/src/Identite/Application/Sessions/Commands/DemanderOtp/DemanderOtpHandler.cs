@@ -25,9 +25,9 @@ internal sealed class DemanderOtpHandler(
             return telephone.Error;
         }
 
-        // Numéro inconnu ou compte bloqué : même réponse, aucun SMS.
+        // Numéro inconnu, compte bloqué ou désactivé : même réponse, aucun SMS.
         var utilisateur = await utilisateurs.ParTelephoneAsync(telephone.Value, cancellationToken);
-        if (utilisateur is null || utilisateur.EstBloque)
+        if (utilisateur is null || utilisateur.EstBloque || utilisateur.EstDesactive)
         {
             return new OtpEnvoye(Guid.CreateVersion7(), temps.GetUtcNow() + DemandeOtp.Validite);
         }

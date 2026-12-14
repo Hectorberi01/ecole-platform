@@ -342,9 +342,11 @@ export const actionsVieScolaire = {
 export { fin as finCours };
 
 /** Devoirs de la 3e A (élève et parent de démonstration). */
-export const DEVOIRS_DEMO = [
+export const DEVOIRS_DEMO: Array<{ matiere: string; intitule: string; pour: string }> = [
   { matiere: 'Mathématiques', intitule: 'Exercices 4 à 9 p. 112', pour: '2026-12-11' },
   { matiere: 'Anglais', intitule: 'Rédaction : My best holiday', pour: '2026-12-14' },
   { matiere: 'SVT', intitule: 'Schéma légendé de la cellule animale', pour: '2026-12-15' },
   { matiere: 'Français', intitule: 'Lire le chapitre 3 de « L’Enfant noir »', pour: '2026-12-15' },
 ];
+/** Mode http : devoirs de l'élève lus sur le serveur. */
+export const definirDevoirs = (liste: typeof DEVOIRS_DEMO) => DEVOIRS_DEMO.splice(0, DEVOIRS_DEMO.length, ...liste);

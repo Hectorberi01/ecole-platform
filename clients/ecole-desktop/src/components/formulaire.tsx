@@ -12,8 +12,20 @@ export function Champ({ libelle, aide, erreur, children, large }: { libelle: str
   );
 }
 
-export function Texte({ valeur, onChange, placeholder, type = 'text' }: { valeur: string; onChange: (v: string) => void; placeholder?: string; type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'password' }) {
-  return <input className="input" type={type} value={valeur} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />;
+export function Texte({
+  valeur,
+  onChange,
+  placeholder,
+  type = 'text',
+  desactive,
+}: {
+  valeur: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'password';
+  desactive?: boolean;
+}) {
+  return <input className="input" type={type} value={valeur} placeholder={placeholder} disabled={desactive} onChange={(e) => onChange(e.target.value)} />;
 }
 
 export function Nombre({ valeur, onChange, min, max, etape }: { valeur: number | ''; onChange: (v: number | '') => void; min?: number; max?: number; etape?: number }) {
@@ -30,9 +42,21 @@ export function Nombre({ valeur, onChange, min, max, etape }: { valeur: number |
   );
 }
 
-export function Choix<T extends string>({ valeur, onChange, options, vide }: { valeur: T | ''; onChange: (v: T) => void; options: Array<{ valeur: T; libelle: string }>; vide?: string }) {
+export function Choix<T extends string>({
+  valeur,
+  onChange,
+  options,
+  vide,
+  desactive,
+}: {
+  valeur: T | '';
+  onChange: (v: T) => void;
+  options: Array<{ valeur: T; libelle: string }>;
+  vide?: string;
+  desactive?: boolean;
+}) {
   return (
-    <select className="input" value={valeur} onChange={(e) => onChange(e.target.value as T)}>
+    <select className="input" value={valeur} disabled={desactive} onChange={(e) => onChange(e.target.value as T)}>
       {vide !== undefined && <option value="">{vide}</option>}
       {options.map((o) => (
         <option key={o.valeur} value={o.valeur}>
@@ -69,10 +93,30 @@ export function Formulaire({ children, colonnes = 2 }: { children: ReactNode; co
 }
 
 /** Zone de dépôt de fichier (démo : le fichier n'est pas lu). */
-export function Depot({ fichier, onChange, accepte, texte }: { fichier: string | null; onChange: (nom: string | null) => void; accepte?: string; texte: string }) {
+export function Depot({
+  fichier,
+  onChange,
+  onFichier,
+  accepte,
+  texte,
+}: {
+  fichier: string | null;
+  onChange: (nom: string | null) => void;
+  /** Le fichier lui-même, pour l'envoyer au serveur. */
+  onFichier?: (f: File | null) => void;
+  accepte?: string;
+  texte: string;
+}) {
   return (
     <label className={`dropzone ${fichier ? 'filled' : ''}`}>
-      <input type="file" accept={accepte} onChange={(e) => onChange(e.target.files?.[0]?.name ?? null)} />
+      <input
+        type="file"
+        accept={accepte}
+        onChange={(e) => {
+          onChange(e.target.files?.[0]?.name ?? null);
+          onFichier?.(e.target.files?.[0] ?? null);
+        }}
+      />
       {fichier ? <strong>{fichier}</strong> : <span>{texte}</span>}
       <span className="small muted">{fichier ? 'Cliquer pour remplacer' : 'Glisser-déposer ou cliquer pour choisir'}</span>
     </label>

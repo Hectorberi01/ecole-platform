@@ -13,7 +13,7 @@
 | AcheterPackSms | admin plateforme | Pack payé ; publie `CreditsSmsAchetes` (Communication recharge le quota). |
 | OuvrirTicket | personnel de direction et d'administration | École courante. |
 | AccorderAccesAssistance / RevoquerAcces | fondateur, directeur | Fenêtre de 15 min à 24 h ; ticket de la même école. |
-| CompterEleveFacture (interne) | EleveInscrit | Idempotente. |
+| CompterEleveFacture (interne) | EleveInscrit, EleveReinscrit | Idempotente ; un élève réinscrit compte dans l'effectif de la nouvelle année. |
 | RetirerEleveFacture (interne) | EleveTransfere | École d'origine. |
 | DebiterSms (interne) | NotificationEnvoyee (canal Sms) | Idempotente par notification. |
 

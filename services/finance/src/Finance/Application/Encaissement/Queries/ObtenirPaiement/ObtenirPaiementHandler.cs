@@ -11,7 +11,7 @@ internal sealed class ObtenirPaiementHandler(IPaiementRepository paiements, IUti
     public async Task<Result<PaiementDto>> Handle(ObtenirPaiementQuery request, CancellationToken cancellationToken)
     {
         var paiement = await paiements.GetAsync(new PaiementId(request.PaiementId), cancellationToken);
-        if (paiement is null || (courant.ElevesAccessibles is { } enfants && !enfants.Contains(paiement.Eleve)))
+        if (paiement is null || (!courant.A(Roles.Caissier) && courant.ElevesAccessibles is { } enfants && !enfants.Contains(paiement.Eleve)))
         {
             return FinanceErrors.PaiementIntrouvable;
         }

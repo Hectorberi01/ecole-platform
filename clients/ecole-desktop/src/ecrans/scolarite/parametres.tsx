@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Lock, Save } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { parametresHttp } from '../../api/http/synchro/parametres';
 import { Confirmation, useOuverture } from '../../components/dialogue';
 import { lireFichier } from '../../components/export';
 import { BoutonFichier, Champ, Choix, Formulaire, Texte } from '../../components/formulaire';
@@ -34,6 +37,10 @@ export function EnteteParametres({ titre, actions }: { titre: string; actions?: 
 export function ParametresEcolePage() {
   const { parametres } = useStore(identite);
   const [p, setP] = useState<ParametresEcole>(parametres);
+  // Mode http : logo choisi, envoyé à l'enregistrement.
+  const [nouveauLogo, setNouveauLogo] = useState<File | null>(null);
+  // Valeurs rechargées du serveur (synchro, enregistrement) : le formulaire repart d'elles.
+  useEffect(() => setP(parametres), [parametres]);
   const maj = <K extends keyof ParametresEcole>(k: K) => (v: ParametresEcole[K]) => setP({ ...p, [k]: v });
   const modifie = JSON.stringify(p) !== JSON.stringify(parametres);
   return (
@@ -46,6 +53,7 @@ export function ParametresEcolePage() {
             icone={Save}
             desactive={!modifie}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => parametresHttp.enregistrer(p, nouveauLogo), 'Paramètres enregistrés.').then((ok) => ok && setNouveauLogo(null));
               actionsIdentite.enregistrerParametres(p);
               notifier('Paramètres enregistrés.');
             }}
@@ -54,11 +62,12 @@ export function ParametresEcolePage() {
           </Bouton>
         }
       />
+      {!MODE_DEMO && <p className="callout callout-info">Le nom de l’école est géré par la plateforme. La langue et l’arrondi ne sont pas encore enregistrés par le serveur.</p>}
       <div className="grid grid-main">
         <Card titre="Identité">
           <Formulaire>
             <Champ libelle="Nom de l’école" large>
-              <Texte valeur={p.nom} onChange={maj('nom')} />
+              <Texte valeur={p.nom} onChange={maj('nom')} desactive={!MODE_DEMO} />
             </Champ>
             <Champ libelle="Adresse" large>
               <Texte valeur={p.adresse} onChange={maj('adresse')} />
@@ -80,6 +89,7 @@ export function ParametresEcolePage() {
                 if (!/^image\/(png|jpeg)$/.test(f.type)) return notifier('Format accepté : PNG ou JPG.', 'critique');
                 if (f.size > 1024 * 1024) return notifier('Image trop lourde : 1 Mo au plus.', 'critique');
                 setP({ ...p, logo: await lireFichier(f) });
+                setNouveauLogo(f);
                 notifier('Nouveau logo prêt : cliquez sur Enregistrer pour l’appliquer.', 'info');
               }}
             >
@@ -95,6 +105,7 @@ export function ParametresEcolePage() {
             <Choix
               valeur={p.langue}
               onChange={maj('langue')}
+              desactive={!MODE_DEMO}
               options={[
                 { valeur: 'fr', libelle: 'Français' },
                 { valeur: 'fon', libelle: 'Fon' },
@@ -106,6 +117,7 @@ export function ParametresEcolePage() {
             <Choix
               valeur={p.arrondi}
               onChange={maj('arrondi')}
+              desactive={!MODE_DEMO}
               options={[
                 { valeur: '0.01', libelle: 'Au centième (12,37)' },
                 { valeur: '0.25', libelle: 'Au quart de point (12,25)' },
@@ -169,6 +181,7 @@ export function AnneesPage() {
                     Clôturer
                   </Bouton>
                 ) : a.statut === 'preparation' ? (
+                  MODE_DEMO && (
                   <Bouton
                     variante="fantome"
                     desactive={annees.some((x) => x.statut === 'ouverte')}
@@ -180,6 +193,7 @@ export function AnneesPage() {
                   >
                     Ouvrir
                   </Bouton>
+                  )
                 ) : null,
             },
           ]}
@@ -194,6 +208,7 @@ export function AnneesPage() {
           danger
           fermer={fermerCloture}
           confirmer={() => {
+            if (!MODE_DEMO) return void reussir(() => parametresHttp.cloturerAnnee(cloture.id), `Année ${cloture.libelle} clôturée.`);
             actionsScolarite.cloturerAnnee(cloture.id);
             notifier(`Année ${cloture.libelle} clôturée.`);
           }}
@@ -231,14 +246,19 @@ export function OuvrirAnneePage() {
   const libelle = `${debut.slice(0, 4)}-${fin.slice(0, 4)}`;
   const ouverte = annees.find((a) => a.statut === 'ouverte');
   const doublon = annees.some((a) => a.libelle === libelle);
-  const datesOk = debut < fin && !doublon;
+  const datesOk = debut < fin && !doublon && (MODE_DEMO || !ouverte);
 
   return (
     <>
       <PageHeader titre="Ouvrir une année scolaire" retour="/parametres/annees" />
       <Card>
         <Etapes etapes={['Dates', 'Découpage', 'Récapitulatif']} courante={etape} />
-        {ouverte && <p className="callout callout-attention">L’année {ouverte.libelle} est encore ouverte : la nouvelle année sera créée « En préparation » et ouverte après la clôture.</p>}
+        {ouverte &&
+          (MODE_DEMO ? (
+            <p className="callout callout-attention">L’année {ouverte.libelle} est encore ouverte : la nouvelle année sera créée « En préparation » et ouverte après la clôture.</p>
+          ) : (
+            <p className="callout callout-attention">L’année {ouverte.libelle} est encore ouverte : clôturez-la (après sa date de fin) avant d’ouvrir la suivante.</p>
+          ))}
         {etape === 0 && (
           <Formulaire>
             <Champ libelle="Date de rentrée">
@@ -312,6 +332,7 @@ export function OuvrirAnneePage() {
             <Bouton
               variante="primaire"
               onClick={() => {
+                if (!MODE_DEMO) return void reussir(() => parametresHttp.ouvrirAnnee(debut, fin, periodes), `Année ${libelle} ouverte.`).then((ok) => ok && naviguer('/parametres/annees'));
                 actionsScolarite.ouvrirAnnee({ libelle, debut, fin, periodes });
                 if (!ouverte) actionsScolarite.activerAnnee(scolarite.lire().annees.at(-1)!.id);
                 notifier(`Année ${libelle} créée.`);

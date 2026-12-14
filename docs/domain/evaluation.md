@@ -58,12 +58,14 @@ Service **CalculateurMoyennes** :
 ### ConseilDeClasse
 
 **ConseilDeClasse** (`ConseilDeClasseId`), entité **DecisionEleve**
-- Par élève, au plus une distinction, une sanction et une orientation ; l'orientation (passage, redoublement, exclusion) au conseil de fin d'année ; clôturé, il est figé.
+- Par élève, au plus une distinction, une sanction et une orientation ; une nouvelle décision remplace celle de sa catégorie ; l'orientation (passage, redoublement, exclusion) au conseil de fin d'année.
+- Les décisions sont publiées à la clôture ; clôturé, le conseil est figé.
 
 ### BulletinsExternes
 
 **BulletinRecu** (`BulletinRecuId`), entité **LigneBulletinRecu**, VO `EcoleOrigine`
-- Période obligatoire ; moyennes de 0 à 20 ; hors plateforme, le scan est obligatoire ; lecture seule.
+- Période obligatoire ; moyennes de 0 à 20 ; hors plateforme, le scan est obligatoire.
+- Saisi d'après le papier : année, classe, rang et effectif ensemble (rang ≤ effectif), appréciation ; seul un bulletin saisi se retire.
 
 ## Machines à états
 

@@ -10,17 +10,25 @@ npm run dev          # Vite + fenêtre Electron
 npm run dev:web      # renderer seul dans le navigateur (http://localhost:5173)
 npm run build        # typecheck + build renderer (dist/) + main/preload (dist-electron/)
 npm test             # tests unitaires (Vitest)
+npm run test:rendu   # rendu de tous les écrans en mode http (Vitest + jsdom)
 npm run test:e2e     # parcours dans Chromium (Playwright) ; la 1re fois : npx playwright install chromium
 npm run package:win  # installateur Windows (release/Ecole-Setup-x.y.z.exe), sans publication
+npm run package:mac  # sur un Mac : dmg et zip, Apple Silicon et Intel (release/Ecole-x.y.z-arm64.dmg…)
 ```
 
 ## Tests
 
 - `tests/unit` : montants en lettres, accès par rôle, échéancier et encaissements, moyennes et décisions du conseil, conflits d’emploi du temps, appel, consolidation des tableaux de bord.
+- `tests/rendu` : chaque écran de chaque rôle est rendu en mode http, onglets compris, sans réseau.
+  - `ecrans-http` : stores vides (aucun écran ne plante sans données).
+  - `donnees-reelles` et `famille-reelles` : réponses de la prod locale rejouées (personnel de Calavi, un parent de trois enfants, un élève), plus quelques contrôles de chargement et d'écriture.
+  - Jeu de données : `tests/rendu/donnees`, ANONYMISÉ (noms, prénoms, téléphones, e-mails). Pour le refaire depuis de nouvelles captures : `node tests/rendu/anonymiser.mjs <dossier des captures>`. Ne jamais y déposer de captures brutes.
 - `tests/e2e` : tableau de bord de chaque rôle, encaissement et reçu, validation d’inscription, appel, saisie de notes au clavier, connexion (code valide et blocage), paiement Mobile Money, accès refusé, publication bloquée par un conflit.
 
-## Installateur Windows et mises à jour
+## Installateurs et mises à jour
 
+- L'app packagée est servie sur `ecole://app` (protocole propre à l'app) : c'est l'origine à autoriser dans le CORS de la gateway (`Gateway__OriginesAutorisees`), déjà prévue par `deploy/docker-compose.https.yml`.
+- macOS : `npm run package:mac` sur un Mac. Sans certificat Developer ID, l'app n'est pas signée : au premier lancement, clic droit > Ouvrir (Gatekeeper). Signature et notarisation : `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, et `-c.mac.notarize=true`. Les mises à jour automatiques sur macOS exigent une app signée.
 - `npm run package:win` produit un installateur NSIS (choix du dossier, raccourcis « École », désinstallation). À lancer sous Windows ; sous macOS ou Linux il faut Wine.
 - Signature : définir `CSC_LINK` (certificat .pfx, chemin ou base64) et `CSC_KEY_PASSWORD` avant la commande. Sans certificat, Windows SmartScreen affiche un avertissement au premier lancement.
 - Mises à jour automatiques (electron-updater, serveur « generic ») : l’app installée vérifie au démarrage puis toutes les 4 h l’URL `publish.url` de `package.json` (par défaut `https://ecole.hbatechettrade.com/desktop/`), télécharge en arrière-plan et propose « Redémarrer pour mettre à jour ». Il suffit de déposer `latest.yml`, l’`.exe` et le `.blockmap` d’une nouvelle version à cette URL.
@@ -35,7 +43,8 @@ Copier `.env.example` en `.env` :
 
 - Connexion réelle : e-mail et mot de passe (personnel) ou téléphone et code SMS (familles ; en local, le code est dans les logs de Communication, tableau de bord http://localhost:18888). Comptes de l'amorçage : `fondateur@leslauriers.bj`, `directeur@…`, `censeur@…`, `secretariat@…`, `caisse@…`, `comptabilite@…`, mot de passe `COMPTES_MOT_DE_PASSE` de `deploy/.env.prod`.
 - Le jeton porte l'école choisie : il est renouvelé au changement d'école (`src/api/http/authentification.ts`).
-- Les données de démo sont vidées au démarrage ; chaque module branché remplit son store depuis la passerelle (`src/api/http/synchro`). Branché : Scolarité (années, classes, élèves, fiche et tuteurs, création de classe, d'élève et de tuteur). Les autres écrans restent vides en attendant leur branchement.
+- Les données de démo sont vidées au démarrage ; chaque module remplit son store depuis la passerelle (`src/api/http/synchro`) selon le rôle : Scolarité, Finance, RH, Évaluation, Vie scolaire, Communication, Administratif, et les écrans famille (parent, élève).
+- Écritures : chaque action appelle le service puis relit les données touchées (`executer` / `reussir` affichent l'erreur du serveur).
 - Tableaux de bord : calculés sur les mêmes stores tant que les routes « accueil » n'existent pas côté services.
 
 Les tableaux de bord sont calculés sur les mêmes données que les écrans : un encaissement, un appel ou une note publiée se retrouvent sur l’accueil. Les écoles de Cotonou et Porto-Novo, sans écrans détaillés, gardent des chiffres fixes pour la vue groupe.
@@ -107,7 +116,8 @@ Chaque rôle n’accède qu’aux chemins de son menu (sinon « Accès refusé �
 - Parent : « Mes enfants » (`/enfants`) et fiche de l'enfant (`/enfants/:id`) avec moyenne, absences à justifier, reste à payer, transfert et accès rapides. Bouton « Fiche » sur les cartes enfant de l'accueil.
 - Bulletins (`/bulletins`, parent et élève) : le bulletin de l'année apparaît une fois PUBLIÉ par l'école ; les bulletins d'écoles précédentes sont toujours visibles.
 - Bulletin reçu hors plateforme (fiche élève, onglet Bulletins) : saisi d'après le papier, scan obligatoire (PDF, JPG, PNG, 5 Mo). Refusé pour une école qui utilise la plateforme (ses bulletins arrivent avec le transfert). Un bulletin reçu par transfert ne se retire pas.
-- Modifier le dossier (`/eleves/:id/modifier`) : état civil, photo, téléphones des tuteurs (01 suivi de 8 chiffres), contact d'urgence, détacher un tuteur (jamais le dernier), retirer une pièce. Chaque modification est notée sur la fiche.
+- Modifier le dossier (`/eleves/:id/modifier`) : état civil, photo, téléphones des tuteurs (01 suivi de 8 chiffres ; le compte parent suit le numéro), contact principal (un seul par élève), détacher un tuteur (jamais le dernier), retirer une pièce. Chaque modification est notée sur la fiche.
+- Conseil de classe (`/conseils/:classeId`) : en cours d'année, une distinction (félicitations, encouragements, tableau d'honneur ; suggérée d'après la moyenne) et une sanction (avertissement, blâme) par élève ; passage, redoublement et exclusion au conseil de la dernière période. Les décisions se changent jusqu'à la clôture, qui les enregistre au dossier et propose les réinscriptions.
 - Créer un élève : s'il est déjà connu d'une autre école de la plateforme (même identifiant, ou même nom, date de naissance et prénoms proches), « Reprendre son identité » garde son identifiant et importe son parcours. Notes, paiements et sanctions de l'autre école ne suivent pas.
 - Cartes (onglet « Cartes des élèves ») : réimprimer crée un nouveau numéro (`…-V2`) et l'ancien ne passe plus à la vérification ; révoquer bloque la carte. La page Vérifier reconnaît les cartes : valide, remplacée ou révoquée.
 - Annuler une séance (surveillant, page Appel) : motif obligatoire, familles de la classe prévenues par SMS, plus d'appel possible.
@@ -127,6 +137,7 @@ Chaque rôle n’accède qu’aux chemins de son menu (sinon « Accès refusé �
   - pour chaque moyen (MTN, Moov, Celtiis), il choisit l’opérateur qui traite les paiements ;
   - directeur et comptable : lecture seule et test de connexion.
 - La caisse et le paiement parent ne proposent que les moyens réellement disponibles ; le parent voit les frais quand l’école les lui facture.
+- Mobile Money au guichet (caisse ouverte) : la demande part au téléphone du payeur, la caissière suit le paiement jusqu'au reçu `REC-MM-…`. Il ne compte pas dans les espèces du tiroir.
 - Sécurité : un secret saisi n’est JAMAIS réaffiché ni conservé en clair (seul un masque « •••• 1234 » est gardé) ; changer le compte qui reçoit l’argent demande une confirmation et va dans l’historique.
 
 ## Mode démo
@@ -151,7 +162,7 @@ src/shell/           barre latérale, barre d’application, menu du compte
 src/components/      tuiles, badges, tableaux paginés, formulaires, dialogues, onglets, documents imprimables, graphiques
 src/dashboards/      un tableau de bord par rôle
 src/ecrans/          écrans par module ; registre.tsx déclare toutes les routes
-tests/               unit (Vitest) et e2e (Playwright)
+tests/               unit (Vitest), rendu (Vitest + jsdom, mode http) et e2e (Playwright)
 build/               icône de l’app (svg, png, ico)
 ci/                  workflow GitHub Actions à copier dans .github/workflows
 ```
@@ -159,7 +170,6 @@ ci/                  workflow GitHub Actions à copier dans .github/workflows
 ## Côté API
 
 - Existant (Reporting) : `GET /api/reporting/v1/tableau-de-bord?ecoleIds=…` et `GET /api/reporting/v1/comparaison-ecoles`.
-- Les écrans des modules lisent `src/demo/*` : chaque fichier expose un store et des actions dont les noms suivent les cas d’usage des services. Pour brancher un service, remplacez ses actions par des appels à la passerelle.
-- Le jeton (claim `role`) n’est pas encore branché : `creerApi(() => null)` dans `SessionContext`.
+- Les écrans lisent les stores de `src/demo/*` dans les deux modes : en démo ils sont générés, en http ils sont remplis par `src/api/http/synchro/*`. Les écritures passent par `MODE_DEMO ? actions de démo : appel http`.
 - Paiements : `src/demo/paiements.ts` correspond au futur service Paiements. Côté serveur, les secrets vont dans un coffre (jamais renvoyés au client), les notifications des opérateurs arrivent sur `/paiements/notifications/{operateur}[/{ecole}]` et leur signature doit être vérifiée.
 - Comptes : `src/demo/comptes.ts` (`creerCompte`, `actionsComptes`) correspond au service Identité ; la connexion (`ConnexionPage`) appellera l’envoi du code SMS, sa vérification et le changement de mot de passe. La règle « qui peut donner quel rôle » (`rolesAttribuables`) doit aussi être vérifiée côté serveur.

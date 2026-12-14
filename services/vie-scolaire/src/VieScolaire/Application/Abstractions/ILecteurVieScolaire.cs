@@ -1,4 +1,5 @@
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.CahierDeTextes.Queries.ListerCahier;
 using VieScolaire.Application.Discipline.Queries.ListerIncidents;
 using VieScolaire.Application.Discipline.Queries.ListerSanctions;
 using VieScolaire.Application.EmploiDuTemps.Queries.ListerCreneaux;
@@ -22,9 +23,12 @@ public interface ILecteurVieScolaire
 
     Task<IReadOnlyList<CreneauClasseDto>> CreneauxAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, CancellationToken cancellationToken);
+    /// <summary>Absences depuis la date (toutes si nulle), de tous les élèves ou d'un seul.</summary>
+    Task<IReadOnlyList<AbsenceDto>> AbsencesAsync(DateOnly? depuis, Guid? eleve, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<IncidentDto>> IncidentsAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<SanctionDto>> SanctionsAsync(CancellationToken cancellationToken);
+
+    Task<IReadOnlyList<EntreeCahierDto>> CahierAsync(DateOnly du, DateOnly au, CancellationToken cancellationToken);
 }

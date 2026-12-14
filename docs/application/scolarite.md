@@ -10,6 +10,8 @@
 | CreerEleve | fondateur, directeur, secrétaire | Identité plateforme, matricule. Avec le téléphone d'un tuteur : doublons possibles signalés (non bloquant). |
 | ImporterEleves | fondateur, directeur, secrétaire | Fichier Excel déjà stocké. Lignes valides créées ; rapport des lignes en erreur (numéro, message). |
 | RattacherTuteur | fondateur, directeur, secrétaire | Tuteur retrouvé par téléphone dans l'école (fratrie) ou créé. |
+| CorrigerEtatCivil | fondateur, directeur, secrétaire | Âge contrôlé ; `EtatCivilCorrige` (nom, prénoms) suivi par Administratif et Communication. |
+| DesignerContactPrincipal | fondateur, directeur, secrétaire | Un seul contact principal par élève. |
 | DemanderInscription | fondateur, directeur, secrétaire | Type déduit (nouvelle, réinscription). |
 | ValiderInscription | fondateur, directeur, système (FraisInscriptionPayes) | Idempotente. |
 | AnnulerInscription | fondateur, directeur, secrétaire | Motif obligatoire. |

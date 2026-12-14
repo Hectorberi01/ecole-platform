@@ -20,7 +20,10 @@ public sealed class Amorcage(OptionsAmorcage options)
         new EtapeEvaluation(),
         new EtapeVieScolaire(),
         new EtapeCommunication(),
+        new EtapeComptesEleves(),
+        new EtapeDocuments(),
         new EtapeAutresEcoles(),
+        new EtapeCompteTest(),
         new EtapeIdentifiants(),
     ];
 

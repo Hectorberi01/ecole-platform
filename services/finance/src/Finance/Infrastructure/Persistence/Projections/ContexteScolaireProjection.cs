@@ -9,6 +9,7 @@ internal sealed class ContexteScolaireProjection(FinanceDbContext db) :
     IIntegrationEventHandler<ClasseCreee>,
     IIntegrationEventHandler<AnneeScolaireOuverte>,
     IIntegrationEventHandler<EleveInscrit>,
+    IIntegrationEventHandler<EleveReinscrit>,
     IIntegrationEventHandler<EleveChangeDeClasse>,
     IIntegrationEventHandler<TuteurRattache>,
     IIntegrationEventHandler<TuteurDetache>,
@@ -37,6 +38,15 @@ internal sealed class ContexteScolaireProjection(FinanceDbContext db) :
     }
 
     public async Task HandleAsync(EleveInscrit data, IntegrationEventContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        if (await db.Set<InscriptionConnue>().FindAsync([data.InscriptionId], cancellationToken) is null)
+        {
+            db.Set<InscriptionConnue>().Add(new InscriptionConnue(data.InscriptionId, data.EleveId, data.ClasseId));
+        }
+    }
+
+    public async Task HandleAsync(EleveReinscrit data, IntegrationEventContext context, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(data);
         if (await db.Set<InscriptionConnue>().FindAsync([data.InscriptionId], cancellationToken) is null)

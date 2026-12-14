@@ -35,11 +35,20 @@ interface PeriodeApi {
   bulletins: Array<{
     employeId: string;
     salaireBase: number;
-    primes: Array<{ libelle: string; montant: number }>;
-    retenues: Array<{ libelle: string; montant: number }>;
+    primes: Array<{ libelle: string; montant: number; id: string | null }>;
+    retenues: Array<{ libelle: string; montant: number; id: string | null }>;
     avances: Array<{ montant: number; versee: string }>;
     net: number;
   }>;
+}
+
+export interface MaFeuilleApi {
+  annee: number;
+  mois: number;
+  statut: 'Vide' | 'Brouillon' | 'Soumise' | 'Validee';
+  totalMinutes: number;
+  lignes: Array<{ date: string; classeId: string; minutes: number }>;
+  motifRejet: string | null;
 }
 
 interface FeuilleApi {
@@ -126,8 +135,8 @@ const versBulletin = (b: PeriodeApi['bulletins'][number]): Bulletin => ({
   brut: b.salaireBase,
   avances: b.avances.reduce((t, a) => t + a.montant, 0),
   elements: [
-    ...b.primes.map((x, i) => ({ id: `prime-${i}`, type: 'prime' as const, libelle: x.libelle, montant: x.montant })),
-    ...b.retenues.map((x, i) => ({ id: `retenue-${i}`, type: 'retenue' as const, libelle: x.libelle, montant: x.montant })),
+    ...b.primes.map((x, i) => ({ id: x.id ?? `prime-${i}`, type: 'prime' as const, libelle: x.libelle, montant: x.montant })),
+    ...b.retenues.map((x, i) => ({ id: x.id ?? `retenue-${i}`, type: 'retenue' as const, libelle: x.libelle, montant: x.montant })),
   ],
   net: b.net,
 });
@@ -264,6 +273,23 @@ export const rhHttp = {
   async changerStatutPaie(mois: string, statut: 'validee' | 'payee') {
     await passerelle.post(`${BASE}/periodes-paie/${mois}/${statut === 'validee' ? 'validation' : 'paiement'}`);
     await chargerPaie();
+  },
+
+  async ajouterElement(mois: string, employeId: string, el: { type: 'prime' | 'retenue'; libelle: string; montant: number }) {
+    await passerelle.post(`${BASE}/periodes-paie/${mois}/bulletins/${employeId}/elements`, { prime: el.type === 'prime', libelle: el.libelle.trim(), montant: el.montant });
+    await chargerPaie();
+  },
+
+  async retirerElement(mois: string, employeId: string, elementId: string) {
+    await passerelle.delete(`${BASE}/periodes-paie/${mois}/bulletins/${employeId}/elements/${elementId}`);
+    await chargerPaie();
+  },
+
+  /** Feuille du mois (AAAA-MM) de l'employé connecté. */
+  maFeuille: (mois: string) => passerelle.get<MaFeuilleApi>(`${BASE}/moi/heures?mois=${mois}`),
+
+  async soumettreMaFeuille(mois: string) {
+    await passerelle.post(`${BASE}/moi/heures/${mois}/soumission`);
   },
 
   async accorderAvance(employeId: string, montant: number) {

@@ -33,5 +33,15 @@ internal sealed class UtilisateurConfiguration : IEntityTypeConfiguration<Utilis
             e.HasIndex(x => new { x.Ecole, x.Eleve });
         });
         builder.Navigation(u => u.Enfants).HasField("_enfants").UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.OwnsMany(u => u.Eleves, e =>
+        {
+            e.ToTable("eleves_lies");
+            e.WithOwner().HasForeignKey("UtilisateurId");
+            e.Property(x => x.Ecole).HasColumnName("ecole_id");
+            e.Property(x => x.Eleve).HasColumnName("eleve_id");
+            e.HasKey("UtilisateurId", nameof(EleveLie.Ecole));
+        });
+        builder.Navigation(u => u.Eleves).HasField("_eleves").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

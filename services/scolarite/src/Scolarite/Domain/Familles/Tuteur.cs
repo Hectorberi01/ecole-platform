@@ -52,15 +52,25 @@ public sealed class Tuteur : AggregateRoot<TuteurId>, ITenantOwned
         return new Tuteur(TuteurId.Nouveau(), ecole.Value, nom.Trim().ToUpperInvariant(), prenoms.Trim(), telephone);
     }
 
-    public Result ChangerTelephone(Telephone telephone)
+    /// <summary>Le compte parent suit le numéro : l'ancien lien est retiré, Identite rattache le nouveau numéro.</summary>
+    public Result ChangerTelephone(Telephone telephone, TimeProvider temps)
     {
         ArgumentNullException.ThrowIfNull(telephone);
+        ArgumentNullException.ThrowIfNull(temps);
         if (ContactUrgence?.Telephone == telephone)
         {
             return Result.Failure(TuteurErrors.ContactUrgenceIdentique);
         }
 
+        if (telephone == Telephone)
+        {
+            return Result.Success();
+        }
+
+        var ancienCompte = Utilisateur;
         Telephone = telephone;
+        Utilisateur = null;
+        Raise(new TelephoneTuteurChange(Id, ancienCompte, temps.GetUtcNow()));
         return Result.Success();
     }
 

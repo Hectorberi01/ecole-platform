@@ -37,6 +37,17 @@ public sealed class EtapeIdentifiants : IEtape
             md.AppendLine($"| {famille.Nom} | {famille.Telephone} | {string.Join(", ", famille.Enfants)} |");
         }
 
+        var fiches = c.Jeu.Scolarite.GetProperty("eleves").EnumerateArray().ToDictionary(e => JeuLauriers.Texte(e, "id"), StringComparer.Ordinal);
+        md.AppendLine()
+            .AppendLine("## Élèves (onglet Téléphone)")
+            .AppendLine()
+            .AppendLine("| Élève | Téléphone |")
+            .AppendLine("|---|---|");
+        foreach (var (idDemo, telephone) in EtapeComptesEleves.Eleves)
+        {
+            md.AppendLine($"| {JeuLauriers.Texte(fiches[idDemo], "prenoms")} {JeuLauriers.Texte(fiches[idDemo], "nom")} | {telephone} |");
+        }
+
         var fichier = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(c.Options.FichierEtat))!, "comptes-amorcage.md");
         await File.WriteAllTextAsync(fichier, md.ToString(), ct);
         ContexteAmorcage.Journal($"Identifiants écrits dans {fichier}");

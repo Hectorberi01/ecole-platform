@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ban, BellRing, GraduationCap, CheckCircle2, CircleHelp, CloudUpload, Laptop, LogOut, Mail, Phone, RefreshCw, ScanLine, ShieldCheck, Smartphone } from 'lucide-react';
 import { Confirmation, useOuverture } from '../../components/dialogue';
@@ -17,6 +17,8 @@ import { classeDe, nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
 import { useSession } from '../../session/SessionContext';
 import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { chargerPreferences, preferencesHttp } from '../../api/http/synchro/preferences';
 import { ConnexionHttp } from './connexionHttp';
 import type { Route } from '../registre';
 
@@ -71,6 +73,10 @@ export function ComptePage() {
   const naviguer = useNavigate();
   const [onglet, setOnglet] = useState<'compte' | 'preferences' | 'sessions'>('compte');
   const [revocation, ouvrirRevocation, fermerRevocation] = useOuverture<string>();
+  // Mode http : préférences lues sur le serveur à l'ouverture de l'onglet.
+  useEffect(() => {
+    if (!MODE_DEMO && onglet === 'preferences') void executer(chargerPreferences);
+  }, [onglet]);
   return (
     <>
       <PageHeader
@@ -125,7 +131,7 @@ export function ComptePage() {
           <Champ libelle="Langue des messages">
             <Choix
               valeur={id.preferences.langue}
-              onChange={(l) => actionsIdentite.changerLangue(l)}
+              onChange={(l) => (MODE_DEMO ? actionsIdentite.changerLangue(l) : void reussir(() => preferencesHttp.changerLangue(l), 'Langue enregistrée.'))}
               options={[
                 { valeur: 'fr', libelle: 'Français' },
                 { valeur: 'fon', libelle: 'Fon' },
@@ -148,7 +154,8 @@ export function ComptePage() {
                   <td>{TYPES_NOTIF[t]}</td>
                   {(['push', 'sms', 'email'] as const).map((c) => (
                     <td key={c}>
-                      <Interrupteur actif={id.preferences.canaux[t][c]} libelle={`${TYPES_NOTIF[t]} par ${c}`} onChange={() => actionsIdentite.basculerCanal(t, c)} />
+                      <Interrupteur actif={id.preferences.canaux[t][c]} libelle={`${TYPES_NOTIF[t]} par ${c}`} onChange={() => (MODE_DEMO ? actionsIdentite.basculerCanal(t, c) : void reussir(() => preferencesHttp.basculerCanal(t, c)))}
+                      />
                     </td>
                   ))}
                 </tr>

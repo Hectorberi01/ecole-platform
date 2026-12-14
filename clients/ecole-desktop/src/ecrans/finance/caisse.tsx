@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Ban, Banknote, Download, Loader2, Lock, LockOpen, Printer, Search, Send, SearchX, Smartphone } from 'lucide-react';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
@@ -11,12 +11,13 @@ import { AUJOURDHUI, dateCourte, enLettres, entier, fcfa } from '../../domain/fo
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { financeHttp } from '../../api/http/synchro/finance';
+import { fraisDuParent, MOYEN_DE_OPERATEUR, moyensPaiementHttp, type MoyenPaiementApi } from '../../api/http/synchro/moyensPaiement';
 import { moyensDisponibles, paiements } from '../../demo/paiements';
 import { useSession } from '../../session/SessionContext';
 import { actionsFinance, finance, LIBELLE_MODE, soldeEleve, echeancier, type ModePaiement, type Recu } from '../../demo/finance';
 import { classeDe, nomComplet, scolarite } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
-import { Initiales } from '../scolarite/commun';
+import { CelluleEleve, PhotoEleve } from '../scolarite/commun';
 import { TableauTranches } from './echeancier';
 
 // 61. Ouvrir la caisse
@@ -65,7 +66,16 @@ export function CaissePage() {
   const [mode, setMode] = useState<'especes' | 'mm'>('especes');
   const [choixOperateur, setOperateur] = useState<ModePaiement>('mtn-momo');
   const { ecole } = useSession();
-  const disponibles = moyensDisponibles(ecole?.id ?? '', 'caisse', useStore(paiements)).map((x) => x.moyen as ModePaiement);
+  // Mode http : réglage de l'école lu sur le serveur (opérateurs ouverts au guichet).
+  const [reglage, setReglage] = useState<MoyenPaiementApi[]>([]);
+  useEffect(() => {
+    if (!MODE_DEMO) void moyensPaiementHttp.lire().then(setReglage, () => setReglage([]));
+  }, []);
+  const etatPaiements = useStore(paiements);
+  const disponibles = MODE_DEMO
+    ? moyensDisponibles(ecole?.id ?? '', 'caisse', etatPaiements).map((x) => x.moyen as ModePaiement)
+    : reglage.filter((m) => m.ouvertCaisse).map((m) => MOYEN_DE_OPERATEUR[m.operateur] as ModePaiement);
+  const fraisDe = (m: ModePaiement, total: number) => (MODE_DEMO ? 0 : fraisDuParent(reglage.find((x) => MOYEN_DE_OPERATEUR[x.operateur] === m), total));
   const operateur = disponibles.includes(choixOperateur) ? choixOperateur : disponibles[0];
   const [numero, setNumero] = useState('+229 01 ');
   const [mm, ouvrirMM, fermerMM] = useOuverture();
@@ -127,7 +137,7 @@ export function CaissePage() {
               {resultats.map((e) => (
                 <li key={e.id} className={e.id === eleveId ? 'selected' : ''}>
                   <span className="cell-person">
-                    <Initiales nom={nomComplet(e)} />
+                    <PhotoEleve eleve={e} petite />
                     <span>
                       <strong>{nomComplet(e)}</strong>
                       <div className="small muted">
@@ -216,11 +226,18 @@ export function CaissePage() {
       {mm && eleve && operateur && (
         <PaiementMobileMoney
           montant={montant as number}
+          frais={fraisDe(operateur, montant as number)}
           operateur={operateur}
           numero={numero}
           fermer={fermerMM}
-          confirme={() => {
+          lancer={MODE_DEMO ? undefined : () => financeHttp.encaisserMobileMoney(eleve.id, montant as number, operateur, numero)}
+          confirme={(recu) => {
             fermerMM();
+            if (!MODE_DEMO) {
+              notifier(recu ? `Reçu ${recu} émis.` : 'Paiement confirmé.');
+              if (recu) naviguer(`/caisse/recu/${recu}`);
+              return;
+            }
             encaisser(operateur);
           }}
         />
@@ -231,13 +248,54 @@ export function CaissePage() {
 }
 
 // 64. Paiement Mobile Money initié au guichet
-function PaiementMobileMoney({ montant, operateur, numero, fermer, confirme }: { montant: number; operateur: ModePaiement; numero: string; fermer: () => void; confirme: () => void }) {
+function PaiementMobileMoney({
+  montant,
+  frais,
+  operateur,
+  numero,
+  fermer,
+  confirme,
+  lancer,
+}: {
+  montant: number;
+  frais: number;
+  operateur: ModePaiement;
+  numero: string;
+  fermer: () => void;
+  confirme: (recu?: string | null) => void;
+  /** Mode http : envoie la demande et attend l'issue ; absent en démo (confirmation simulée). */
+  lancer?: () => Promise<{ reussi: boolean; recu: string | null }>;
+}) {
   const [etat, setEtat] = useState<'attente' | 'echec'>('attente');
+  const [essai, setEssai] = useState(0);
+  const lance = useRef(-1);
+  // Fenêtre fermée avant l'issue : le reçu éventuel reste visible dans le journal du jour.
+  const ouverte = useRef(true);
+  useEffect(() => {
+    ouverte.current = true;
+    return () => {
+      ouverte.current = false;
+    };
+  }, []);
   useEffect(() => {
     if (etat !== 'attente') return;
-    const t = setTimeout(confirme, 4000);
-    return () => clearTimeout(t);
-  }, [etat, confirme]);
+    if (!lancer) {
+      const t = setTimeout(() => confirme(), 4000);
+      return () => clearTimeout(t);
+    }
+    // Une seule demande par essai (le double rendu de développement ne renvoie rien).
+    if (lance.current === essai) return;
+    lance.current = essai;
+    void executer(lancer).then((issue) => {
+      if (!ouverte.current) return void (issue?.reussi && notifier(`Paiement Mobile Money confirmé${issue.recu ? ` : reçu ${issue.recu}` : ''}.`));
+      if (issue?.reussi) confirme(issue.recu);
+      else setEtat('echec');
+    });
+  }, [etat, confirme, lancer, essai]);
+  const reessayer = () => {
+    setEssai(essai + 1);
+    setEtat('attente');
+  };
   return (
     <Dialogue
       titre={`Paiement ${LIBELLE_MODE[operateur]}`}
@@ -245,15 +303,17 @@ function PaiementMobileMoney({ montant, operateur, numero, fermer, confirme }: {
       actions={
         etat === 'attente' ? (
           <>
-            <Bouton variante="fantome" onClick={() => setEtat('echec')}>
-              Simuler un échec
-            </Bouton>
+            {!lancer && (
+              <Bouton variante="fantome" onClick={() => setEtat('echec')}>
+                Simuler un échec
+              </Bouton>
+            )}
             <Bouton onClick={fermer}>Annuler</Bouton>
           </>
         ) : (
           <>
             <Bouton onClick={fermer}>Fermer</Bouton>
-            <Bouton variante="primaire" onClick={() => setEtat('attente')}>
+            <Bouton variante="primaire" onClick={reessayer}>
               Réessayer
             </Bouton>
           </>
@@ -265,7 +325,8 @@ function PaiementMobileMoney({ montant, operateur, numero, fermer, confirme }: {
           <Loader2 className="spin" size={36} aria-hidden />
           <strong>En attente de confirmation du parent</strong>
           <p className="muted">
-            Une demande de {fcfa(montant)} a été envoyée au {numero}. Le parent valide avec son code secret sur son téléphone.
+            Une demande de {fcfa(montant + frais)}
+            {frais > 0 && ` (dont ${fcfa(frais)} de frais)`} a été envoyée au {numero}. Le parent valide avec son code secret sur son téléphone.
           </p>
         </div>
       ) : (
@@ -488,7 +549,7 @@ export function JournalVue({ base }: { base: string }) {
           colonnes={[
             { cle: 'h', libelle: 'Heure', rendu: (r) => r.heure },
             { cle: 'n', libelle: 'Reçu', rendu: (r) => <code>{r.numero}</code> },
-            { cle: 'e', libelle: 'Élève', rendu: (r) => <strong>{nomComplet(sco.eleves.find((x) => x.id === r.eleveId)!)}</strong> },
+            { cle: 'e', libelle: 'Élève', rendu: (r) => <CelluleEleve eleve={sco.eleves.find((x) => x.id === r.eleveId)} /> },
             { cle: 'm', libelle: 'Mode', rendu: (r) => LIBELLE_MODE[r.mode] },
             { cle: 'mt', libelle: 'Montant', align: 'droite', rendu: (r) => (r.annule ? <s>{fcfa(r.montant)}</s> : fcfa(r.montant)) },
             { cle: 's', libelle: '', rendu: (r) => (r.annule ? <Badge ton="critique">Annulé</Badge> : null) },

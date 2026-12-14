@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
+using Communication.Application;
 using Communication.Application.Abstractions;
 using Communication.Application.Echanges;
 using Communication.Application.Messagerie.Commands.EnvoyerMessage;
@@ -9,6 +10,7 @@ using Communication.Application.Notifications.Commands.PurgerNotifications;
 using Communication.Application.Notifications.Envois;
 using Communication.Application.Preferences.Commands.ModifierPreferences;
 using Communication.Application.Preferences.Commands.RenouvelerQuotaSms;
+using Communication.Application.Preferences.Queries.MesPreferences;
 using Communication.Domain.Notifications;
 using Communication.Tests.Application.Fakes;
 using V1 = Communication.Contracts.V1;
@@ -82,6 +84,8 @@ public sealed class NotificationsTests : IDisposable
         _app.Utilisateur.Devient(Ecole, Roles.Parent);
         _app.Utilisateur.Id = parent;
         (await _app.Envoyer(new ModifierPreferencesCommand(LangueDto.Francais, [new ChoixCanal(CanalDto.Sms, EvenementDeclencheurDto.PaiementRecu, false)]))).IsSuccess.ShouldBeTrue();
+        var lues = (await _app.Envoyer(new MesPreferencesQuery())).Value;
+        lues.Desinscriptions.ShouldHaveSingleItem().ShouldBe(new DesinscriptionDto(CanalDto.Sms, EvenementDeclencheurDto.PaiementRecu));
 
         await Recevoir(new Finance.Contracts.V1.PaiementRecu(
             Guid.CreateVersion7(), Guid.CreateVersion7(), Eleve, 50_000, "XOF", "Especes", null, null, "REC-01-2026-000001", CommunicationDeTest.Maintenant));
@@ -95,6 +99,7 @@ public sealed class NotificationsTests : IDisposable
     {
         var parent = Guid.CreateVersion7();
         var enseignant = Guid.CreateVersion7();
+        _app.Service<PersonnelEnMemoire>().Membres.Add(enseignant);
         _app.Utilisateur.Devient(Ecole, Roles.Parent);
         _app.Utilisateur.Id = parent;
         var conversation = (await _app.Envoyer(new EnvoyerMessageCommand("Bonjour, Afi a-t-elle rendu son devoir ?", Sujet: "Devoir de maths", Destinataires: [enseignant]))).Value;
@@ -104,6 +109,24 @@ public sealed class NotificationsTests : IDisposable
         (await _app.Envoyer(new EnvoyerMessageCommand("Oui, ce matin.", conversation))).Value.ShouldBe(conversation);
 
         _app.Publicateur.De<V1.MessageEnvoye>().Select(m => m.AuteurId).ShouldBe([parent, enseignant]);
+    }
+
+    [Fact]
+    public async Task Un_destinataire_hors_de_l_ecole_est_refuse()
+    {
+        var parent = Guid.CreateVersion7();
+        var autreParent = Guid.CreateVersion7();
+        var eleve = Guid.CreateVersion7();
+        var annuaire = _app.Service<AnnuaireEnMemoire>();
+        annuaire.ParentsParEleve[eleve] = [autreParent];
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        _app.Utilisateur.Id = parent;
+
+        // Un parent n'écrit qu'au personnel ; personne n'écrit à un compte inconnu de l'école.
+        (await _app.Envoyer(new EnvoyerMessageCommand("Bonjour", Sujet: "Sortie", Destinataires: [autreParent]))).Error.ShouldBe(CommunicationErrors.DestinataireHorsEcole);
+        _app.Utilisateur.Devient(Ecole, Roles.Enseignant);
+        (await _app.Envoyer(new EnvoyerMessageCommand("Bonjour", Sujet: "Devoir", Destinataires: [autreParent]))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new EnvoyerMessageCommand("Bonjour", Sujet: "Devoir", Destinataires: [Guid.CreateVersion7()]))).Error.ShouldBe(CommunicationErrors.DestinataireHorsEcole);
     }
 
     [Fact]

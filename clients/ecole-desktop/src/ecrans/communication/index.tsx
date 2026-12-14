@@ -14,8 +14,8 @@ import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
 import { MODE_DEMO } from '../../api/client';
-import { reussir } from '../../api/http/executer';
-import { communicationHttp } from '../../api/http/synchro/communication';
+import { executer, reussir } from '../../api/http/executer';
+import { communicationHttp, type Interlocuteur } from '../../api/http/synchro/communication';
 
 // 138-140. Conversations
 function Conversations() {
@@ -134,7 +134,114 @@ function Fil({ conv }: { conv: Conversation }) {
   );
 }
 
+const ROLES_PERSONNEL: Record<string, string> = { directeur: 'Direction', censeur: 'Censeur', secretaire: 'Secrétariat', surveillant: 'Surveillance', enseignant: 'Enseignant' };
+
+/** Mode http : parents retrouvés par le nom de l'enfant (Communication), personnel de l'école (Identité). */
+function NouvelleConversationHttp({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
+  const { role } = useSession();
+  const famille = role === 'parent';
+  const [type, setType] = useState<'parent' | 'personnel'>(famille ? 'personnel' : 'parent');
+  const [q, setQ] = useState('');
+  const [dest, setDest] = useState<{ id: string; nom: string; role: string } | null>(null);
+  const [sujet, setSujet] = useState('');
+  const [texte, setTexte] = useState('');
+  const [personnel, setPersonnel] = useState<Interlocuteur[]>([]);
+  const [parents, setParents] = useState<Array<{ id: string; nom: string; role: string }>>([]);
+  useEffect(() => {
+    void communicationHttp.interlocuteurs().then(setPersonnel, () => setPersonnel([]));
+  }, []);
+  useEffect(() => {
+    if (type !== 'parent' || q.trim().length < 2) return setParents([]);
+    const t = setTimeout(() => {
+      void communicationHttp.rechercherParents(q.trim()).then(
+        (l) => setParents(l.map((p) => ({ id: p.utilisateurId, nom: p.nom, role: `Parent de ${p.eleve}` }))),
+        () => setParents([]),
+      );
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, type]);
+  const suggestions =
+    type === 'parent'
+      ? parents
+      : personnel
+          .filter((p) => q.trim().length < 2 || p.nom.toLowerCase().includes(q.toLowerCase()) || (ROLES_PERSONNEL[p.role] ?? '').toLowerCase().includes(q.toLowerCase()))
+          .slice(0, 8)
+          .map((p) => ({ id: p.id, nom: p.nom, role: ROLES_PERSONNEL[p.role] ?? p.role }));
+  return (
+    <Dialogue
+      titre="Nouvelle conversation"
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Annuler</Bouton>
+          <Bouton
+            variante="primaire"
+            desactive={!dest || !texte.trim()}
+            onClick={() =>
+              void executer(() => communicationHttp.nouvelleConversation(dest!.id, sujet.trim() || 'Sans objet', texte.trim()), 'Message envoyé.').then((id) => {
+                if (typeof id === 'string') ouverte(id);
+              })
+            }
+          >
+            Envoyer
+          </Bouton>
+        </>
+      }
+    >
+      {!famille && (
+        <div className="radio-list radio-row">
+          {(['parent', 'personnel'] as const).map((t) => (
+            <label key={t} className={`radio-card ${type === t ? 'on' : ''}`}>
+              <input
+                type="radio"
+                checked={type === t}
+                onChange={() => {
+                  setType(t);
+                  setDest(null);
+                }}
+              />
+              <strong>{t === 'parent' ? 'Parent d’un élève' : 'Personnel de l’école'}</strong>
+            </label>
+          ))}
+        </div>
+      )}
+      <Champ libelle="Destinataire">
+        {dest ? (
+          <div className="readonly-field">
+            {dest.nom} · {dest.role}{' '}
+            <button className="link" onClick={() => setDest(null)}>
+              changer
+            </button>
+          </div>
+        ) : (
+          <>
+            <Texte valeur={q} onChange={setQ} placeholder={type === 'parent' ? 'Nom de l’élève' : 'Nom ou fonction'} />
+            <div className="suggestions">
+              {suggestions.map((s) => (
+                <button key={s.id + s.role} onClick={() => setDest(s)}>
+                  {s.nom} · {s.role}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </Champ>
+      <Champ libelle="Objet">
+        <Texte valeur={sujet} onChange={setSujet} />
+      </Champ>
+      <Champ libelle="Message">
+        <Zone valeur={texte} onChange={setTexte} />
+      </Champ>
+    </Dialogue>
+  );
+}
+
 function NouvelleConversation({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
+  if (!MODE_DEMO) return <NouvelleConversationHttp fermer={fermer} ouverte={ouverte} />;
+  return <NouvelleConversationDemo fermer={fermer} ouverte={ouverte} />;
+}
+
+function NouvelleConversationDemo({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
   const sco = scolarite.lire();
   const [type, setType] = useState<'parent' | 'personnel'>('parent');
   const [q, setQ] = useState('');
@@ -161,8 +268,6 @@ function NouvelleConversation({ fermer, ouverte }: { fermer: () => void; ouverte
             variante="primaire"
             desactive={!dest || !texte.trim()}
             onClick={() => {
-              // Mode http : les destinataires du serveur (comptes) ne sont pas encore proposés ici.
-              if (!MODE_DEMO) return notifier('Nouvelle conversation : choix des destinataires pas encore branché.', 'critique');
               ouverte(actionsCommunication.nouvelle(dest!.nom, dest!.role, sujet || 'Sans objet', texte.trim()));
             }}
           >
@@ -376,10 +481,53 @@ function RepondreRdv({ r, fermer }: { r: RendezVous; fermer: () => void }) {
   );
 }
 
+const LIBELLES_ROLE: Record<string, string> = { directeur: 'Direction', censeur: 'Censeur', secretaire: 'Secrétariat', surveillant: 'Surveillance', enseignant: 'Enseignant' };
+
 function DemanderRdv({ fermer }: { fermer: () => void }) {
   const [avec, setAvec] = useState('');
   const [objet, setObjet] = useState('');
   const [creneaux, setCreneaux] = useState(['2026-12-14T16:00', '2026-12-15T17:00']);
+  // Mode http : interlocuteurs lus sur le serveur, un seul créneau, enfant concerné.
+  const [personnel, setPersonnel] = useState<Interlocuteur[]>([]);
+  const enfants = useStore(scolarite).eleves;
+  const [eleve, setEleve] = useState('');
+  useEffect(() => {
+    if (!MODE_DEMO) void communicationHttp.interlocuteurs().then(setPersonnel, () => setPersonnel([]));
+  }, []);
+  if (!MODE_DEMO)
+    return (
+      <Dialogue
+        titre="Demander un rendez-vous"
+        fermer={fermer}
+        actions={
+          <>
+            <Bouton onClick={fermer}>Annuler</Bouton>
+            <Bouton
+              variante="primaire"
+              desactive={!avec || !objet.trim() || !creneaux[0]}
+              onClick={() => void reussir(() => communicationHttp.demanderRdv(avec, objet.trim(), creneaux[0], eleve || undefined), 'Demande de rendez-vous envoyée.').then((ok) => ok && fermer())}
+            >
+              Envoyer
+            </Bouton>
+          </>
+        }
+      >
+        <Champ libelle="Interlocuteur">
+          <Choix valeur={avec} onChange={setAvec} options={[{ valeur: '', libelle: personnel.length ? 'Choisir…' : 'Chargement…' }, ...personnel.map((p) => ({ valeur: p.id, libelle: `${p.nom} — ${LIBELLES_ROLE[p.role] ?? p.role}` }))]} />
+        </Champ>
+        {enfants.length > 0 && (
+          <Champ libelle="Enfant concerné">
+            <Choix valeur={eleve} onChange={setEleve} options={[{ valeur: '', libelle: 'Aucun en particulier' }, ...enfants.map((e) => ({ valeur: e.id, libelle: `${e.prenoms} ${e.nom}` }))]} />
+          </Champ>
+        )}
+        <Champ libelle="Motif">
+          <Texte valeur={objet} onChange={setObjet} />
+        </Champ>
+        <Champ libelle="Créneau souhaité">
+          <input className="input" type="datetime-local" value={creneaux[0]} onChange={(e) => setCreneaux([e.target.value])} />
+        </Champ>
+      </Dialogue>
+    );
   return (
     <Dialogue
       titre="Demander un rendez-vous"

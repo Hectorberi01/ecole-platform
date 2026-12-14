@@ -25,7 +25,7 @@ interface EcheanceApi {
   statut: 'AVenir' | 'EnRetard' | 'Payee';
 }
 
-interface RecuApi {
+export interface RecuApi {
   numero: string;
   emisLe: string;
   eleveId: string;
@@ -54,7 +54,7 @@ interface DepenseApi {
   fournisseurId: string | null;
 }
 
-const STATUTS: Record<EcheanceApi['statut'], Tranche['statut']> = { AVenir: 'a-venir', EnRetard: 'en-retard', Payee: 'payee' };
+export const STATUTS_ECHEANCE: Record<string, Tranche['statut']> = { AVenir: 'a-venir', EnRetard: 'en-retard', Payee: 'payee' };
 const OPERATEURS: Record<string, ModePaiement> = { Mtn: 'mtn-momo', Moov: 'moov-money', Celtiis: 'celtiis-cash' };
 const POSTES: Record<string, string> = { P01: 'Caisse principale (P01)', P02: 'Caisse annexe (P02)' };
 const CATEGORIES: Record<string, string> = {
@@ -127,7 +127,7 @@ function versFrais(g: Grille) {
   return { frais: [...frais.values()], reductions };
 }
 
-const versRecu = (r: RecuApi): Recu => {
+export const versRecu = (r: RecuApi): Recu => {
   const emis = new Date(r.emisLe);
   return {
     numero: r.numero,
@@ -165,7 +165,7 @@ async function chargerEcheances() {
   const parEleve: Record<string, Tranche[]> = {};
   const echeanciers: Record<string, string> = {};
   for (const e of echeances) {
-    (parEleve[e.eleveId] ??= []).push({ libelle: e.libelle, echeance: e.dateLimite, montant: e.montant, paye: e.paye, statut: STATUTS[e.statut] ?? 'a-venir' });
+    (parEleve[e.eleveId] ??= []).push({ libelle: e.libelle, echeance: e.dateLimite, montant: e.montant, paye: e.paye, statut: STATUTS_ECHEANCE[e.statut] ?? 'a-venir' });
     echeanciers[e.eleveId] ??= e.echeancierId;
   }
   finance.modifier((f) => ({ ...f, echeancesApi: parEleve, echeanciers }));
@@ -208,6 +208,18 @@ export async function chargerFinance(role: string) {
   await Promise.all((LECTURES[role] ?? []).map((lire) => lire()));
 }
 
+/** Libellé de frais sans le suffixe de tranche ajouté par versLignes. */
+export const fraisDeLaLigne = (libelle: string) => libelle.split(' — tranche')[0];
+
+/** Frais facultatifs déjà facturés à l'élève : les tranches du serveur portent le libellé du frais. */
+export const facultatifsFactures = (eleveId: string, libelles: string[]) => {
+  const tranches = finance.lire().echeancesApi[eleveId] ?? [];
+  return libelles.filter((l) => {
+    const base = fraisDeLaLigne(l);
+    return tranches.some((t) => t.libelle === base || t.libelle.startsWith(`${base} (`));
+  });
+};
+
 const echeancierDe = (eleveId: string) => {
   const id = finance.lire().echeanciers[eleveId];
   if (!id) throw new ErreurApi(404, 'Aucun échéancier pour cet élève : son inscription n’est pas encore validée.');
@@ -241,6 +253,20 @@ export const financeHttp = {
     return recu.numeroRecu;
   },
 
+  /** Mobile Money au guichet : demande envoyée au téléphone du payeur, suivie jusqu'à l'issue (simulateur local : 3 s). */
+  async encaisserMobileMoney(eleveId: string, montant: number, operateur: ModePaiement, numero: string): Promise<{ reussi: boolean; recu: string | null }> {
+    const api: Partial<Record<ModePaiement, string>> = { 'mtn-momo': 'Mtn', 'moov-money': 'Moov', 'celtiis-cash': 'Celtiis' };
+    const id = await passerelle.post<string>(`${BASE}/paiements/mobile-money`, { echeancierId: echeancierDe(eleveId), montant, operateur: api[operateur] ?? 'Mtn', numeroPayeur: numero });
+    for (let essai = 0; essai < 60; essai++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const p = await passerelle.get<{ statut: string; numeroRecu: string | null }>(`${BASE}/paiements/${id}`);
+      if (p.statut === 'Initie') continue;
+      await Promise.all([chargerRecus(), chargerEcheances()]);
+      return { reussi: p.statut === 'Confirme', recu: p.numeroRecu };
+    }
+    return { reussi: false, recu: null };
+  },
+
   async annulerRecu(numero: string, motif: string) {
     await passerelle.post(`${BASE}/recus/${encodeURIComponent(numero)}/annulation`, { motif });
     await Promise.all([chargerRecus(), chargerEcheances()]);
@@ -262,6 +288,15 @@ export const financeHttp = {
       if (publier) await passerelle.post(`${chemin}/publication`);
     }
     await chargerGrilles();
+  },
+
+  /** Libellés des lignes facultatives choisies ; le serveur ajoute ou annule les tranches. */
+  async choisirFrais(eleveId: string, libelles: string[]) {
+    const classeId = scolarite.lire().eleves.find((e) => e.id === eleveId)?.classeId;
+    if (!classeId) throw new ErreurApi(409, 'L’élève n’a pas de classe.');
+    const types = [...new Set(libelles.map((l) => typeFrais(fraisDeLaLigne(l))))];
+    await passerelle.put(`${BASE}/echeanciers/${echeancierDe(eleveId)}/frais-facultatifs`, { classeId, types });
+    await chargerEcheances();
   },
 
   async accorderReduction(eleveId: string, montant: number, motif: string) {

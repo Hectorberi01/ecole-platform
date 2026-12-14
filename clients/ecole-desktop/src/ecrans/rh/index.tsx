@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BadgeCheck, CalendarPlus, Plus, Trash2, FileText, HandCoins, Printer, SearchX, Send, Signature, UserMinus, UserPlus } from 'lucide-react';
 import { Colonnes } from '../../components/charts';
@@ -46,7 +46,7 @@ import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
-import { rhHttp } from '../../api/http/synchro/rh';
+import { rhHttp, type MaFeuilleApi } from '../../api/http/synchro/rh';
 
 const STATUT_CONGE: Record<Conge['statut'], { ton: Ton; libelle: string }> = {
   demande: { ton: 'attention', libelle: 'En attente' },
@@ -964,7 +964,14 @@ function PrimesRetenues({ periodeId, employeId }: { periodeId: string; employeId
             libelle: '',
             align: 'droite',
             rendu: (x) => (
-              <Bouton variante="fantome" icone={Trash2} titre={`Retirer « ${x.libelle} »`} onClick={() => actionsRh.retirerElementPaie(periodeId, employeId, x.id)}>
+              <Bouton
+                variante="fantome"
+                icone={Trash2}
+                titre={`Retirer « ${x.libelle} »`}
+                onClick={() =>
+                  MODE_DEMO ? actionsRh.retirerElementPaie(periodeId, employeId, x.id) : void reussir(() => rhHttp.retirerElement(periodeId, employeId, x.id), 'Élément retiré.')
+                }
+              >
                 {''}
               </Bouton>
             ),
@@ -987,6 +994,12 @@ function PrimesRetenues({ periodeId, employeId }: { periodeId: string; employeId
           icone={Plus}
           desactive={!valide}
           onClick={() => {
+            if (!MODE_DEMO)
+              return void reussir(() => rhHttp.ajouterElement(periodeId, employeId, { type, libelle, montant: montant as number }), type === 'prime' ? 'Prime ajoutée.' : 'Retenue ajoutée.').then((ok) => {
+                if (!ok) return;
+                setLibelle('');
+                setMontant('');
+              });
             if (actionsRh.ajouterElementPaie(periodeId, employeId, { type, libelle, montant: montant as number })) {
               notifier(type === 'prime' ? 'Prime ajoutée.' : 'Retenue ajoutée.');
               setLibelle('');
@@ -1120,14 +1133,92 @@ function MaFeuilleHeures({ employe }: { employe: Employe }) {
   );
 }
 
+const MOIS_PRECEDENT = (() => {
+  const [a, m] = AUJOURDHUI.slice(0, 7).split('-').map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
+})();
+
+const STATUT_MA_FEUILLE: Record<MaFeuilleApi['statut'], { ton: Ton; libelle: string }> = {
+  Vide: { ton: 'neutre', libelle: 'Aucune séance' },
+  Brouillon: { ton: 'info', libelle: 'Brouillon' },
+  Soumise: { ton: 'attention', libelle: 'À valider par la direction' },
+  Validee: { ton: 'bon', libelle: 'Validée' },
+};
+
+/** Feuille d'heures du vacataire connecté, lue sur le serveur : séances faites, soumission à la direction. */
+function MaFeuilleServeur() {
+  const [mois, setMois] = useState(AUJOURDHUI.slice(0, 7));
+  const [feuille, setFeuille] = useState<MaFeuilleApi | null>(null);
+  const [soumission, ouvrirSoumission, fermerSoumission] = useOuverture();
+  const sco = useStore(scolarite);
+  const charger = (m: string) => void executer(async () => setFeuille(await rhHttp.maFeuille(m)));
+  useEffect(() => charger(mois), [mois]);
+  const heures = (feuille?.totalMinutes ?? 0) / 60;
+  return (
+    <Card
+      titre="Ma feuille d’heures"
+      action={
+        <Choix
+          valeur={mois}
+          onChange={setMois}
+          options={[
+            { valeur: AUJOURDHUI.slice(0, 7), libelle: libelleMois(AUJOURDHUI.slice(0, 7)) },
+            { valeur: MOIS_PRECEDENT, libelle: libelleMois(MOIS_PRECEDENT) },
+          ]}
+        />
+      }
+    >
+      {feuille && <Badge ton={STATUT_MA_FEUILLE[feuille.statut].ton}>{STATUT_MA_FEUILLE[feuille.statut].libelle}</Badge>}
+      {feuille?.motifRejet && feuille.statut === 'Brouillon' && <p className="callout callout-critique mt">Rejetée : {feuille.motifRejet}</p>}
+      <Tableau
+        lignes={feuille?.lignes ?? []}
+        vide="Aucune séance faite ce mois-ci."
+        colonnes={[
+          { cle: 'd', libelle: 'Date', rendu: (x) => dateCourte(x.date) },
+          { cle: 'c', libelle: 'Classe', rendu: (x) => sco.classes.find((c) => c.id === x.classeId)?.nom ?? '—' },
+          { cle: 'h', libelle: 'Heures', align: 'droite', rendu: (x) => `${(x.minutes / 60).toLocaleString('fr-FR')} h` },
+        ]}
+      />
+      <div className="row-actions mt">
+        <span className="muted">
+          Total : <strong>{heures.toLocaleString('fr-FR')} h</strong>
+        </span>
+        {feuille?.statut === 'Brouillon' && (
+          <Bouton variante="primaire" icone={Send} desactive={feuille.lignes.length === 0} onClick={() => ouvrirSoumission(true)}>
+            {feuille.motifRejet ? 'Soumettre à nouveau' : 'Soumettre'}
+          </Bouton>
+        )}
+      </div>
+      {soumission && (
+        <Confirmation
+          titre={`Soumettre la feuille de ${libelleMois(mois).toLowerCase()} ?`}
+          message={`${feuille?.lignes.length ?? 0} séance(s), ${heures.toLocaleString('fr-FR')} h.`}
+          consequences={['La direction la valide ou la rejette avec un motif.', 'Les séances viennent de l’emploi du temps : rien à saisir.']}
+          libelleAction="Soumettre"
+          fermer={fermerSoumission}
+          confirmer={() => void reussir(() => rhHttp.soumettreMaFeuille(mois), 'Feuille d’heures soumise à la direction.').then((ok) => ok && charger(mois))}
+        />
+      )}
+    </Card>
+  );
+}
+
 // 92-94. Espace de l'employé connecté (enseignant)
 export function MesHeuresPage() {
   const etat = useStore(rh);
   const [onglet, setOnglet] = useState<'heures' | 'feuille' | 'bulletins' | 'conges'>('heures');
   const [demande, ouvrirDemande, fermerDemande] = useOuverture();
   const moi = employeParId(MOI_ENSEIGNANT, etat);
-  // Mode http : le dossier de l'employé connecté n'est pas encore chargé.
-  if (!moi) return <Vide icone={SearchX} titre="Dossier du personnel indisponible" texte="Vos heures, bulletins et congés s’afficheront ici." />;
+  // Mode http : le dossier de l'employé connecté n'est pas chargé ; sa feuille du mois l'est.
+  if (!moi)
+    return MODE_DEMO ? (
+      <Vide icone={SearchX} titre="Dossier du personnel indisponible" texte="Vos heures, bulletins et congés s’afficheront ici." />
+    ) : (
+      <>
+        <PageHeader titre="Mes heures" />
+        <MaFeuilleServeur />
+      </>
+    );
   const semaines = heuresParSemaine(moi.id);
   const total = semaines.reduce((s, x) => s + x.heures, 0);
   return (

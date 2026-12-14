@@ -2,6 +2,7 @@ using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Rh.Application.Temps.Commands.DeciderConge;
 using Rh.Application.Temps.Commands.DemanderConge;
+using Rh.Application.Temps.Commands.SoumettreMaFeuille;
 using Rh.Application.Temps.Commands.ValiderFeuilleDHeures;
 using Rh.Application.Temps.Queries.FeuillesHeures;
 using Rh.Application.Temps.Queries.ListeConges;
@@ -39,5 +40,12 @@ internal static class TempsEndpoints
                     return sender.Send(new MesHeuresQuery(annee, numero), ct).Ok();
                 })
             .Pour<MesHeuresQuery>();
+
+        temps.MapPost("/moi/heures/{mois}/soumission", (string mois, ISender sender, CancellationToken ct) =>
+                {
+                    var (annee, numero) = MoisDePaie.Lire(mois);
+                    return sender.Send(new SoumettreMaFeuilleCommand(annee, numero), ct).SansContenu();
+                })
+            .Pour<SoumettreMaFeuilleCommand>();
     }
 }

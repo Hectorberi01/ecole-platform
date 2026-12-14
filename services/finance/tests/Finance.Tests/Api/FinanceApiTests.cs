@@ -4,6 +4,8 @@ using System.Text.Json;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using BuildingBlocks.Web.Webhooks;
+using Finance.Api.Webhooks;
+using Finance.Tests.Application.Fakes;
 
 namespace Finance.Tests.Api;
 
@@ -59,6 +61,29 @@ public sealed class FinanceApiTests(FinanceApi api) : IClassFixture<FinanceApi>
     }
 
     [Fact]
+    public async Task Le_webhook_fedapay_verifie_signature_et_horodatage()
+    {
+        const string Secret = "wh_sandbox_secret-de-test";
+        using var hote = api.WithWebHostBuilder(b => b.UseSetting("MobileMoney:FedaPay:SecretWebhook", Secret));
+        var client = hote.CreateClient();
+        var corps = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            name = "transaction.approved",
+            entity = new { id = 4321, reference = "trx_abc", status = "approved", custom_metadata = new { paiement_id = Guid.CreateVersion7() } },
+        });
+        var maintenant = FinanceDeTest.Maintenant.ToUnixTimeSeconds();
+        var ancien = maintenant - 600;
+
+        var valide = await NotifierFedaPay(client, corps, $"t={maintenant},s={SignatureFedaPay.Calculer(Secret, maintenant, corps)}");
+        var falsifiee = await NotifierFedaPay(client, corps, $"t={maintenant},s={SignatureFedaPay.Calculer("autre", maintenant, corps)}");
+        var perimee = await NotifierFedaPay(client, corps, $"t={ancien},s={SignatureFedaPay.Calculer(Secret, ancien, corps)}");
+
+        valide.StatusCode.ShouldBe(HttpStatusCode.OK);
+        falsifiee.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        perimee.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task La_verification_d_un_recu_est_publique()
     {
         var reponse = await api.Anonyme().GetAsync(new Uri($"{Base}/recus/verification/jeton-inconnu", UriKind.Relative), Ct);
@@ -75,6 +100,14 @@ public sealed class FinanceApiTests(FinanceApi api) : IClassFixture<FinanceApi>
         var reponse = await parent.GetAsync(new Uri($"{Base}/eleves/{Guid.CreateVersion7()}/solde", UriKind.Relative), Ct);
 
         reponse.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    private static Task<HttpResponseMessage> NotifierFedaPay(HttpClient client, byte[] corps, string signature)
+    {
+        var requete = new HttpRequestMessage(HttpMethod.Post, $"{Base}/webhooks/fedapay") { Content = new ByteArrayContent(corps) };
+        requete.Content.Headers.ContentType = new("application/json");
+        requete.Headers.Add(SignatureFedaPay.EnTete, signature);
+        return client.SendAsync(requete, Ct);
     }
 
     private static Task<HttpResponseMessage> Notifier(HttpClient client, string operateur, byte[] corps, string signature)

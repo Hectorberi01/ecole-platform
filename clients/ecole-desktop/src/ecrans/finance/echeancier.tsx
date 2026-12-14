@@ -7,7 +7,7 @@ import { Badge, Bouton, Grille, StatTile, Tableau, type Ton } from '../../compon
 import { dateCourte, entier, fcfa } from '../../domain/format';
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
-import { financeHttp } from '../../api/http/synchro/finance';
+import { facultatifsFactures, financeHttp, fraisDeLaLigne } from '../../api/http/synchro/finance';
 import { actionsFinance, echeancier, finance, LIBELLE_MODE, soldeEleve, type Tranche } from '../../demo/finance';
 import type { Eleve } from '../../demo/scolarite';
 import { useStore } from '../../demo/store';
@@ -42,7 +42,7 @@ export function EcheancierEleve({ eleve }: { eleve: Eleve }) {
   const [reduction, ouvrirReduction, fermerReduction] = useOuverture();
   const [frais, ouvrirFrais, fermerFrais] = useOuverture();
   const facultatifs = grilleEleve(eleve)?.lignes.filter((l) => !l.obligatoire) ?? [];
-  const choisis = etat.fraisChoisis[eleve.id] ?? [];
+  const choisis = MODE_DEMO ? (etat.fraisChoisis[eleve.id] ?? []) : [...new Set(facultatifsFactures(eleve.id, facultatifs.map((l) => l.libelle)).map(fraisDeLaLigne))];
   const tranches = echeancier(eleve.id, etat);
   const solde = soldeEleve(eleve.id, etat);
   const recus = etat.recus.filter((r) => r.eleveId === eleve.id);

@@ -34,6 +34,7 @@ internal sealed class EmetteurJetons(IOptions<AuthOptions> auth, IOptionsMonitor
         {
             claims.Add(new Claim(EcoleClaims.TenantId, tenant.Value.ToString()));
             claims.AddRange(utilisateur.Enfants.Where(e => e.Ecole == tenant).Select(e => new Claim(EcoleClaims.Eleve, e.Eleve.ToString())));
+            claims.AddRange(utilisateur.Eleves.Where(e => e.Ecole == tenant).Select(e => new Claim(EcoleClaims.Eleve, e.Eleve.ToString())));
         }
 
         claims.AddRange(roles.Select(r => new Claim(EcoleClaims.Role, r)));

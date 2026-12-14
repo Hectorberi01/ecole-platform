@@ -11,6 +11,7 @@ internal sealed class FinancePublications(IIntegrationEventPublisher publicateur
     IDomainEventHandler<D.Facturation.EcheancierCree>,
     IDomainEventHandler<D.Facturation.EcheanceEnRetard>,
     IDomainEventHandler<D.Facturation.EcheancesAnnulees>,
+    IDomainEventHandler<D.Facturation.FraisAjoutes>,
     IDomainEventHandler<D.Encaissement.FraisInscriptionPayes>,
     IDomainEventHandler<D.Encaissement.PaiementRecu>,
     IDomainEventHandler<D.Encaissement.PaiementEchoue>,
@@ -36,6 +37,9 @@ internal sealed class FinancePublications(IIntegrationEventPublisher publicateur
     public Task Handle(D.Facturation.EcheancesAnnulees e, CancellationToken cancellationToken) =>
         Publier(FinanceEvenements.EcheancesAnnulees, e.EcheancierId.Value, new V1.EcheancesAnnulees(
             e.EcheancierId.Value, e.EleveId, e.Nombre, e.MontantAnnule.Amount, e.MontantAnnule.Currency, e.OccurredAt));
+
+    public Task Handle(D.Facturation.FraisAjoutes e, CancellationToken cancellationToken) =>
+        Publier(FinanceEvenements.FraisAjoutes, e.EcheancierId.Value, new V1.FraisAjoutes(e.EcheancierId.Value, e.EleveId, e.Montant.Amount, e.Montant.Currency, e.NombreEcheances, e.OccurredAt));
 
     public Task Handle(D.Encaissement.FraisInscriptionPayes e, CancellationToken cancellationToken) =>
         Publier(FinanceEvenements.FraisInscriptionPayes, e.EcheancierId.Value, new V1.FraisInscriptionPayes(e.EcheancierId.Value, e.EleveId, e.InscriptionId, e.OccurredAt));

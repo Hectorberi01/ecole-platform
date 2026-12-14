@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Web.Webhooks;
 using Finance.Application.Abstractions;
@@ -26,12 +25,10 @@ internal sealed class SimulateurMobileMoney(ITraitementsDifferes traitements, Ti
             Reussies[paiement.Value] = (DateOnly.FromDateTime(temps.GetUtcNow().UtcDateTime), new TransactionOperateur(paiement.Value, reference, montant.Amount));
         }
 
-        traitements.Planifier($"mobile-money-simule:{paiement.Value}", async (services, jeton) =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(3), jeton);
-            await services.GetRequiredService<ISender>().Send(
-                new ConfirmerPaiementMobileMoneyCommand(paiement.Value, reussi, reussi ? reference : null, reussi ? null : "Refusé par le payeur (simulé)."), jeton);
-        });
+        traitements.PlanifierConfirmation(
+            $"mobile-money-simule:{paiement.Value}",
+            new ConfirmerPaiementMobileMoneyCommand(paiement.Value, reussi, reussi ? reference : null, reussi ? null : "Refusé par le payeur (simulé)."),
+            TimeSpan.FromSeconds(3));
         return Task.FromResult(true);
     }
 

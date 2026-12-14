@@ -3,6 +3,7 @@ using BuildingBlocks.Web;
 using BuildingBlocks.Web.Auth;
 using Ecole.Gateway;
 using Ecole.Gateway.Tenancy;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,7 +52,24 @@ builder.Services.AddReverseProxy()
     .AddTransforms(ProxyConfiguration.AddTenantTransform)
     .AddServiceDiscoveryDestinationResolver();
 
+if (gateway.DerriereProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.ForwardLimit = 1;
+        o.KnownIPNetworks.Clear();
+        o.KnownProxies.Clear();
+    });
+}
+
 var app = builder.Build();
+
+// En premier : le débit par IP doit voir l'adresse du client, pas celle du proxy.
+if (gateway.DerriereProxy)
+{
+    app.UseForwardedHeaders();
+}
 
 app.UseExceptionHandler();
 if (gateway.OriginesAutorisees.Count > 0)

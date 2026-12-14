@@ -454,9 +454,19 @@ namespace Identite.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<string>("Adresse")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("adresse");
+
                     b.Property<DateTimeOffset>("CreeeLe")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("creee_le");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("email");
 
                     b.Property<Guid?>("Groupe")
                         .HasColumnType("uniqueidentifier")
@@ -478,6 +488,11 @@ namespace Identite.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
+
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("telephone");
 
                     b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()
@@ -833,6 +848,30 @@ namespace Identite.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Identite.Domain.Comptes.Utilisateur", b =>
                 {
+                    b.OwnsMany("Identite.Domain.Comptes.EleveLie", "Eleves", b1 =>
+                        {
+                            b1.Property<Guid>("UtilisateurId")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("utilisateur_id");
+
+                            b1.Property<Guid>("Ecole")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("ecole_id");
+
+                            b1.Property<Guid>("Eleve")
+                                .HasColumnType("uniqueidentifier")
+                                .HasColumnName("eleve_id");
+
+                            b1.HasKey("UtilisateurId", "Ecole")
+                                .HasName("pk_eleves_lies");
+
+                            b1.ToTable("eleves_lies", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("UtilisateurId")
+                                .HasConstraintName("fk_eleves_lies_utilisateurs_utilisateur_id");
+                        });
+
                     b.OwnsMany("Identite.Domain.Comptes.EnfantSuivi", "Enfants", b1 =>
                         {
                             b1.Property<Guid>("UtilisateurId")
@@ -859,6 +898,8 @@ namespace Identite.Infrastructure.Persistence.Migrations
                                 .HasForeignKey("UtilisateurId")
                                 .HasConstraintName("fk_enfants_suivis_utilisateurs_utilisateur_id");
                         });
+
+                    b.Navigation("Eleves");
 
                     b.Navigation("Enfants");
                 });
