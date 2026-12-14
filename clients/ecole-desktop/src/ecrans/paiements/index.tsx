@@ -1,4 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { moyensPaiementHttp, type MoyenPaiementApi } from '../../api/http/synchro/moyensPaiement';
 import { CheckCircle2, Copy, PlugZap, Power, Save, Settings2, Wrench, XCircle } from 'lucide-react';
 import { Confirmation, PanneauLateral, useOuverture } from '../../components/dialogue';
 import { Case, Champ, Choix, Formulaire, Interrupteur, Nombre, Texte } from '../../components/formulaire';
@@ -436,7 +439,59 @@ function raisonIndisponible(ecoleId: string, moyen: MoyenMobile, etat: ReturnTyp
 }
 
 // École : opérateurs de l'école, moyen par opérateur, historique
+const LIBELLES_OPERATEUR: Record<MoyenPaiementApi['operateur'], string> = { Mtn: 'MTN MoMo', Moov: 'Moov Money', Celtiis: 'Celtiis Cash' };
+
+/** Mode http : réglage simple de l'école (paiements via l'agrégateur de la plateforme). */
+function MoyensPaiementEcoleHttp({ dansParametres }: { dansParametres?: boolean }) {
+  const { ecole, role } = useSession();
+  const peutModifier = role === 'fondateur' || role === 'directeur' || role === 'comptable';
+  const [moyens, setMoyens] = useState<MoyenPaiementApi[] | null>(null);
+  useEffect(() => {
+    void moyensPaiementHttp.lire().then(setMoyens, () => setMoyens([]));
+  }, []);
+  const maj = (op: MoyenPaiementApi['operateur'], v: Partial<MoyenPaiementApi>) => setMoyens((l) => (l ?? []).map((m) => (m.operateur === op ? { ...m, ...v } : m)));
+  const titre = 'Moyens de paiement';
+  return (
+    <>
+      {dansParametres ? <EnteteParametres titre={titre} /> : <PageHeader titre={titre} sousTitre={ecole?.nom} />}
+      {!peutModifier && <p className="callout callout-info">Lecture seule : le fondateur, la direction ou la comptabilité modifient ce réglage.</p>}
+      <Card titre="Mobile Money" sousTitre="Paiements traités par l’agrégateur de la plateforme ; le reçu garde le montant imputé">
+        <Tableau
+          lignes={moyens ?? []}
+          vide={moyens === null ? 'Chargement…' : 'Aucun opérateur.'}
+          colonnes={[
+            { cle: 'o', libelle: 'Opérateur', rendu: (m) => <strong>{LIBELLES_OPERATEUR[m.operateur]}</strong> },
+            { cle: 'p', libelle: 'Parents', rendu: (m) => <Interrupteur actif={m.ouvertParents} onChange={(v) => peutModifier && maj(m.operateur, { ouvertParents: v })} libelle={`Ouvert aux parents : ${LIBELLES_OPERATEUR[m.operateur]}`} /> },
+            { cle: 'c', libelle: 'Caisse', rendu: (m) => <Interrupteur actif={m.ouvertCaisse} onChange={(v) => peutModifier && maj(m.operateur, { ouvertCaisse: v })} libelle={`Ouvert à la caisse : ${LIBELLES_OPERATEUR[m.operateur]}`} /> },
+            { cle: 't', libelle: 'Frais (%)', rendu: (m) => (peutModifier ? <Nombre valeur={m.tauxFrais} onChange={(v) => maj(m.operateur, { tauxFrais: v === '' ? 0 : v })} min={0} max={10} etape={0.5} /> : `${m.tauxFrais} %`) },
+            {
+              cle: 'f',
+              libelle: 'Frais payés par',
+              rendu: (m) =>
+                peutModifier ? (
+                  <Choix valeur={m.fraisAuParent ? 'parent' : 'ecole'} onChange={(v) => maj(m.operateur, { fraisAuParent: v === 'parent' })} options={[{ valeur: 'ecole', libelle: 'L’école' }, { valeur: 'parent', libelle: 'Le parent' }]} />
+                ) : m.fraisAuParent ? 'Le parent' : 'L’école',
+            },
+          ]}
+        />
+        {peutModifier && moyens && (
+          <div className="row-actions mt">
+            <Bouton variante="primaire" icone={Save} onClick={() => void reussir(() => moyensPaiementHttp.regler(moyens), 'Moyens de paiement enregistrés.')}>
+              Enregistrer
+            </Bouton>
+          </div>
+        )}
+      </Card>
+    </>
+  );
+}
+
 export function PaiementsEcolePage({ dansParametres }: { dansParametres?: boolean }) {
+  if (!MODE_DEMO) return <MoyensPaiementEcoleHttp dansParametres={dansParametres} />;
+  return <PaiementsEcoleDemo dansParametres={dansParametres} />;
+}
+
+function PaiementsEcoleDemo({ dansParametres }: { dansParametres?: boolean }) {
   const etat = useStore(paiements);
   const { ecole, role, utilisateur } = useSession();
   const ecoleId = ecole?.id ?? '';

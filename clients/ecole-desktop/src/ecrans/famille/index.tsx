@@ -4,6 +4,7 @@ import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2,
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
 import { ecolesAccueil, familleHttp, TYPES_DOCUMENT_API } from '../../api/http/synchro/famille';
+import { fraisDuParent, MOYEN_DE_OPERATEUR, moyensPaiementHttp, type MoyenPaiementApi } from '../../api/http/synchro/moyensPaiement';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { QrVerification } from '../../components/document';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
@@ -129,10 +130,18 @@ function PayerMobileMoney({ eleveId, fermer }: { eleveId: string; fermer: () => 
   const { ecole } = useSession();
   const ecoleId = ecole?.id ?? '';
   const etatPaiements = useStore(paiements);
-  // Mode http : les trois opérateurs ; l'école n'a pas encore de réglage des moyens de paiement côté serveur.
-  const disponibles = MODE_DEMO ? moyensDisponibles(ecoleId, 'parent', etatPaiements).map((x) => x.moyen as ModePaiement) : (['mtn-momo', 'moov-money', 'celtiis-cash'] as ModePaiement[]);
+  // Mode http : opérateurs ouverts aux parents et frais selon le réglage de l'école (Finance).
+  const [reglage, setReglage] = useState<MoyenPaiementApi[] | null>(null);
+  useEffect(() => {
+    if (!MODE_DEMO) void moyensPaiementHttp.lire().then(setReglage, () => setReglage([]));
+  }, []);
+  const reglageDe = (m: ModePaiement) => reglage?.find((x) => MOYEN_DE_OPERATEUR[x.operateur] === m);
+  const disponibles = MODE_DEMO
+    ? moyensDisponibles(ecoleId, 'parent', etatPaiements).map((x) => x.moyen as ModePaiement)
+    : (reglage ?? []).filter((x) => x.ouvertParents).map((x) => MOYEN_DE_OPERATEUR[x.operateur] as ModePaiement);
   const operateur = (disponibles.includes(choixOperateur) ? choixOperateur : disponibles[0]) as MoyenMobile | undefined;
-  const frais = MODE_DEMO && operateur && typeof montant === 'number' ? fraisParent(ecoleId, operateur, montant, etatPaiements) : 0;
+  const frais =
+    operateur && typeof montant === 'number' ? (MODE_DEMO ? fraisParent(ecoleId, operateur, montant, etatPaiements) : fraisDuParent(reglageDe(operateur), montant)) : 0;
   const [numero, setNumero] = useState('+229 01 97 12 34 56');
   const [etat, setEtat] = useState<'saisie' | 'attente' | 'reussi' | 'echec'>('saisie');
   const [recu, setRecu] = useState<Pick<Recu, 'numero' | 'montant'> | null>(null);
