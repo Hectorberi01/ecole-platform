@@ -22,4 +22,5 @@ public enum EvenementDeclencheurDto
     FactureSaasEnRetard,
     BudgetDepasse,
     AccesAssistanceAccorde,
+    ReinitialisationMotDePasse,
 }

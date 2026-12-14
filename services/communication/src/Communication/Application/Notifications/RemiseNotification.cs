@@ -16,8 +16,8 @@ internal sealed class RemiseNotification(IQuotaSmsRepository quotas, IEnumerable
 {
     public async Task RemettreAsync(Notification notification, PreferencesContact? preferences, CancellationToken cancellationToken)
     {
-        // Les codes OTP sont à la charge de la plateforme : hors quota de l'école.
-        var horsQuota = notification.Evenement == EvenementDeclencheur.CodeOtp;
+        // Codes de connexion et de mot de passe : à la charge de la plateforme, hors quota de l'école.
+        var horsQuota = EvenementsSecurite.Concerne(notification.Evenement);
         var quota = horsQuota ? null : await quotas.DeLEcoleAsync(cancellationToken);
         var segments = notification.SegmentsSms.Valeur;
         while (SelecteurCanal.Choisir(notification, preferences, horsQuota || (quota?.Solde.PermetDEnvoyer(segments) ?? false)) is { } canal)

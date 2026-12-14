@@ -49,6 +49,7 @@ public static class ConversionsEchanges
             EvenementDeclencheurDto.FactureSaasEnRetard => EvenementDeclencheur.FactureSaasEnRetard,
             EvenementDeclencheurDto.BudgetDepasse => EvenementDeclencheur.BudgetDepasse,
             EvenementDeclencheurDto.AccesAssistanceAccorde => EvenementDeclencheur.AccesAssistanceAccorde,
+            EvenementDeclencheurDto.ReinitialisationMotDePasse => EvenementDeclencheur.ReinitialisationMotDePasse,
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 
@@ -74,6 +75,7 @@ public static class ConversionsEchanges
             EvenementDeclencheur.FactureSaasEnRetard => EvenementDeclencheurDto.FactureSaasEnRetard,
             EvenementDeclencheur.BudgetDepasse => EvenementDeclencheurDto.BudgetDepasse,
             EvenementDeclencheur.AccesAssistanceAccorde => EvenementDeclencheurDto.AccesAssistanceAccorde,
+            EvenementDeclencheur.ReinitialisationMotDePasse => EvenementDeclencheurDto.ReinitialisationMotDePasse,
             _ => throw new ArgumentOutOfRangeException(nameof(valeur), valeur, null),
         };
 

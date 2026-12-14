@@ -19,6 +19,7 @@ namespace Communication.Application.IntegrationEvents;
 /// <summary>Événements des autres services : une notification par parent ou membre de la direction concerné, ou un crédit de quota.</summary>
 internal sealed class EvenementsEntrants(ISender sender, IAnnuaireContacts annuaire) :
     IIntegrationEventHandler<OtpDemande>,
+    IIntegrationEventHandler<ReinitialisationMotDePasseDemandee>,
     IIntegrationEventHandler<AbsenceSignalee>,
     IIntegrationEventHandler<RetardSignale>,
     IIntegrationEventHandler<PaiementEchoue>,
@@ -45,6 +46,13 @@ internal sealed class EvenementsEntrants(ISender sender, IAnnuaireContacts annua
         ArgumentNullException.ThrowIfNull(data);
         var commande = new EnvoyerNotificationCommand(EvenementDeclencheurDto.CodeOtp, new Dictionary<string, string> { ["code"] = data.Code }, Telephone: data.Telephone);
         (await sender.Send(commande, cancellationToken)).LeverSiEchec(nameof(OtpDemande));
+    }
+
+    public async Task HandleAsync(ReinitialisationMotDePasseDemandee data, IntegrationEventContext context, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        var commande = new EnvoyerNotificationCommand(EvenementDeclencheurDto.ReinitialisationMotDePasse, new Dictionary<string, string> { ["code"] = data.Code }, Email: data.Email);
+        (await sender.Send(commande, cancellationToken)).LeverSiEchec(nameof(ReinitialisationMotDePasseDemandee));
     }
 
     public Task HandleAsync(AbsenceSignalee data, IntegrationEventContext context, CancellationToken cancellationToken) =>

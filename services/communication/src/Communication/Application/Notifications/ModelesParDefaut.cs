@@ -25,6 +25,7 @@ public static class ModelesParDefaut
         EvenementDeclencheur.FactureSaasEmise => "Facture {{numero}} de la plateforme : {{montant}}, à régler avant le {{date}}.",
         EvenementDeclencheur.FactureSaasEnRetard => "Facture de la plateforme en retard : reste {{montant}}. Réglez-la pour éviter la suspension du service.",
         EvenementDeclencheur.BudgetDepasse => "Budget « {{categorie}} » dépassé : {{consomme}} engagés pour un plafond de {{plafond}}.",
+        EvenementDeclencheur.ReinitialisationMotDePasse => "Code pour choisir un nouveau mot de passe : {{code}}. Il expire dans 15 minutes. Si vous n'avez rien demandé, ignorez ce message.",
         EvenementDeclencheur.AccesAssistanceAccorde => "Le support de la plateforme a un accès temporaire aux données de l'école, jusqu'au {{fin}}, pour traiter votre demande.",
         _ => throw new ArgumentOutOfRangeException(nameof(evenement), evenement, null),
     };

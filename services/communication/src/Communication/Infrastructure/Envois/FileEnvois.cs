@@ -18,7 +18,7 @@ internal sealed class FileEnvois(CommunicationDbContext db, TimeProvider temps) 
         {
             NotificationId = notification.Id.Value,
             TenantId = notification.TenantId,
-            Priorite = notification.Evenement == EvenementDeclencheur.CodeOtp ? PrioriteOtp : PrioriteNormale,
+            Priorite = EvenementsSecurite.Concerne(notification.Evenement) ? PrioriteOtp : PrioriteNormale,
             DisponibleLe = temps.GetUtcNow(),
         });
     }

@@ -8,6 +8,6 @@ internal sealed class EnvoyerNotificationValidator : AbstractValidator<EnvoyerNo
     {
         RuleFor(c => c.Evenement).IsInEnum();
         RuleFor(c => c.Variables).NotNull();
-        RuleFor(c => c).Must(c => c.Utilisateur is not null || !string.IsNullOrWhiteSpace(c.Telephone)).WithMessage("Utilisateur ou téléphone obligatoire.");
+        RuleFor(c => c).Must(c => c.Utilisateur is not null || !string.IsNullOrWhiteSpace(c.Telephone) || !string.IsNullOrWhiteSpace(c.Email)).WithMessage("Utilisateur, téléphone ou e-mail obligatoire.");
     }
 }

@@ -14,7 +14,7 @@ internal sealed class ListerModelesHandler(IModeleMessageRepository modeles) : I
         var enregistres = (await modeles.DeLEcoleAsync(cancellationToken)).Select(m => (m.Evenement, m.Langue, m.Contenu.Texte)).ToList();
         var francais = Langue.Francais;
         var liste = Enum.GetValues<EvenementDeclencheur>()
-            .Where(e => e != EvenementDeclencheur.CodeOtp)
+            .Where(e => !EvenementsSecurite.Concerne(e))
             .SelectMany(e =>
             {
                 var propres = enregistres.Where(m => m.Evenement == e).ToList();

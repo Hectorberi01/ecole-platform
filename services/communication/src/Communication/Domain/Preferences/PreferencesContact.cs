@@ -30,7 +30,7 @@ public sealed class PreferencesContact : AggregateRoot<PreferencesContactId>, IT
         new(PreferencesContactId.Nouveau(), ecole.Value, utilisateur, langue);
 
     public bool Accepte(Canal canal, EvenementDeclencheur evenement) =>
-        evenement == EvenementDeclencheur.CodeOtp || !_desinscriptions.Any(d => d.Couvre(canal, evenement));
+        EvenementsSecurite.Concerne(evenement) || !_desinscriptions.Any(d => d.Couvre(canal, evenement));
 
     public void ChangerLangue(Langue langue, TimeProvider temps)
     {
@@ -45,7 +45,7 @@ public sealed class PreferencesContact : AggregateRoot<PreferencesContactId>, IT
     public Result SeDesinscrire(Canal canal, EvenementDeclencheur? evenement, TimeProvider temps)
     {
         ArgumentNullException.ThrowIfNull(temps);
-        if (evenement == EvenementDeclencheur.CodeOtp)
+        if (evenement is { } e && EvenementsSecurite.Concerne(e))
         {
             return Result.Failure(PreferencesErrors.EvenementObligatoire);
         }

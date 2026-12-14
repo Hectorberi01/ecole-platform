@@ -36,6 +36,16 @@ public sealed class NotificationsTests : IDisposable
     }
 
     [Fact]
+    public async Task Le_code_de_mot_de_passe_part_par_e_mail_a_l_adresse_du_compte()
+    {
+        await Recevoir(new Identite.Contracts.V1.ReinitialisationMotDePasseDemandee(Guid.CreateVersion7(), "awa@lesetoiles.bj", "654321", CommunicationDeTest.Maintenant));
+
+        var envoi = _app.Fournisseur(Canal.Email).Envois.ShouldHaveSingleItem();
+        envoi.Contenu.ShouldContain("654321");
+        _app.Fournisseur(Canal.Sms).Envois.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Une_absence_previent_les_parents_par_push_ou_par_sms_sur_le_quota()
     {
         var avecApp = Parent(aLApplication: true);

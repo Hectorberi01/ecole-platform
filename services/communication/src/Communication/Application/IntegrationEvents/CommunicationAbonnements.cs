@@ -12,6 +12,7 @@ namespace Communication.Application.IntegrationEvents;
 public static class CommunicationAbonnements
 {
     public static readonly IntegrationEventDescriptor OtpDemande = new(IdentiteTopics.Otp, IdentiteTypesEvenements.OtpDemande, IdentiteTypesEvenements.Version);
+    public static readonly IntegrationEventDescriptor ReinitialisationMotDePasseDemandee = new(IdentiteTopics.Otp, IdentiteTypesEvenements.ReinitialisationMotDePasseDemandee, IdentiteTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor AbsenceSignalee = new(VieScolaireTopics.Absence, VieScolaireTypesEvenements.AbsenceSignalee, VieScolaireTypesEvenements.Version);
 
     public static readonly IntegrationEventDescriptor RetardSignale = new(VieScolaireTopics.Seance, VieScolaireTypesEvenements.RetardSignale, VieScolaireTypesEvenements.Version);

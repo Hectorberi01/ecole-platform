@@ -57,9 +57,9 @@ internal sealed class EnvoyerNotificationHandler(
                 : Destinataire.Depuis(contact.Utilisateur, contact.ALApplication, contact.Telephone, contact.Email);
         }
 
-        // Code OTP : seul le numéro est connu ; identifiant stable dérivé du numéro.
-        var derive = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(request.Telephone!))[..16]);
-        return Destinataire.Depuis(derive, false, request.Telephone, null);
+        // Code SMS ou code de mot de passe : seul le numéro ou l'adresse est connu ; identifiant stable dérivé de celui-ci.
+        var derive = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(request.Telephone ?? request.Email!))[..16]);
+        return Destinataire.Depuis(derive, false, request.Telephone, request.Email);
     }
 
     private async Task<Result<string>> RendreAsync(EnvoyerNotificationCommand request, Langue langue, CancellationToken cancellationToken)
