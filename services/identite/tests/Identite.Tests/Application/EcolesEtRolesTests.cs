@@ -9,6 +9,7 @@ using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
 using Identite.Application.Echanges;
 using Identite.Application.Ecoles.Commands.CreerEcole;
 using Identite.Application.Ecoles.Commands.ModifierParametresEcole;
+using Identite.Application.Ecoles.Queries.ParametresEcole;
 using Identite.Application;
 using Identite.Domain.Autorisations;
 using Identite.Tests.Application.Fakes;
@@ -44,6 +45,20 @@ public sealed class EcolesEtRolesTests : IDisposable
         (await _app.Envoyer(new ModifierParametresEcoleCommand(TypePeriodeDto.Semestre, 20, "XOF"))).IsSuccess.ShouldBeTrue();
 
         _app.Publicateur.De<V1.ParametresEcoleModifies>().ShouldHaveSingleItem().TypePeriode.ShouldBe("Semestre");
+    }
+
+    [Fact]
+    public async Task Le_fondateur_lit_les_parametres_de_son_ecole()
+    {
+        _app.AjouterEcole(Ecoles.LesEtoiles);
+        _app.Utilisateur.Devient(Ecoles.LesEtoiles.Value, Roles.Fondateur);
+        (await _app.Envoyer(new ModifierParametresEcoleCommand(TypePeriodeDto.Semestre, 20, "XOF"))).IsSuccess.ShouldBeTrue();
+
+        var lus = await _app.Envoyer(new ParametresEcoleQuery());
+
+        lus.Value.TypePeriode.ShouldBe(TypePeriodeDto.Semestre);
+        lus.Value.Bareme.ShouldBe(20);
+        lus.Value.Devise.ShouldBe("XOF");
     }
 
     [Fact]
