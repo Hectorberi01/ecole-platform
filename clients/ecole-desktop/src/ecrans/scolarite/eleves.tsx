@@ -662,7 +662,12 @@ function ApercuPiece({ eleve, nom, fermer }: { eleve: Eleve; nom: string; fermer
 // 42. Importer des élèves depuis Excel
 export function ImportElevesPage() {
   const [fichier, setFichier] = useState<string | null>(null);
+  const [contenu, setContenu] = useState<File | null>(null);
   const [etape, setEtape] = useState(0);
+  // Mode http : rapport du serveur ; démo : rapport fictif.
+  const [rapport, setRapport] = useState<{ crees: number; erreurs: Array<{ ligne: number; message: string }> } | null>(null);
+  const crees = MODE_DEMO ? 184 : (rapport?.crees ?? 0);
+  const erreurs = MODE_DEMO ? ERREURS_IMPORT : (rapport?.erreurs ?? []);
   return (
     <>
       <PageHeader titre="Importer des élèves depuis Excel" retour="/eleves" />
@@ -670,15 +675,24 @@ export function ImportElevesPage() {
         <Etapes etapes={['Fichier', 'Rapport']} courante={etape} />
         {etape === 0 ? (
           <>
-            <Depot fichier={fichier} onChange={setFichier} accepte=".xlsx,.xls,.csv" texte="Déposez le fichier Excel des élèves" />
+            <Depot fichier={fichier} onChange={setFichier} onFichier={setContenu} accepte={MODE_DEMO ? '.xlsx,.xls,.csv' : '.xlsx'} texte="Déposez le fichier Excel des élèves" />
+            {!MODE_DEMO && <p className="small muted mt">Colonnes : Nom, Prenoms, Sexe (M ou F), DateNaissance (JJ/MM/AAAA), LieuNaissance, TelephoneTuteur. Enregistrez le modèle au format Excel (.xlsx) avant l’import.</p>}
             <div className="wizard-actions">
               <Bouton
                 icone={Download}
                 onClick={() =>
-                  telechargerCsv('modele-import-eleves.csv', [
+                  telechargerCsv(
+                    'modele-import-eleves.csv',
+                    MODE_DEMO
+                      ? [
                     ['Nom', 'Prénoms', 'Date de naissance (JJ/MM/AAAA)', 'Lieu de naissance', 'Sexe (M ou F)', 'Classe', 'Nom du tuteur', 'Lien (père, mère, tuteur)', 'Téléphone du tuteur'],
                     ['HOUÉNOU', 'Koffi', '12/03/2014', 'Cotonou', 'M', '6e A', 'Afiavi Houénou', 'mère', '+229 01 97 12 34 56'],
-                  ])
+                        ]
+                      : [
+                          ['Nom', 'Prenoms', 'Sexe', 'DateNaissance', 'LieuNaissance', 'TelephoneTuteur'],
+                          ['HOUÉNOU', 'Koffi', 'M', '12/03/2014', 'Cotonou', '+229 01 97 12 34 56'],
+                        ],
+                  )
                 }
               >
                 Télécharger le modèle
@@ -688,6 +702,14 @@ export function ImportElevesPage() {
                 icone={FileSpreadsheet}
                 desactive={!fichier}
                 onClick={() => {
+                  if (!MODE_DEMO) {
+                    if (!contenu) return;
+                    return void executer(async () => {
+                      const r = await scolariteHttp.importerEleves(contenu);
+                      setRapport({ crees: r.crees, erreurs: r.erreurs.map((e) => ({ ligne: e.ligne, message: e.erreur })) });
+                      setEtape(1);
+                    });
+                  }
                   actionsScolarite.importer(184);
                   setEtape(1);
                 }}
@@ -699,11 +721,11 @@ export function ImportElevesPage() {
         ) : (
           <>
             <div className="report">
-              <Badge ton="bon">184 élèves créés</Badge>
-              <Badge ton="critique">6 lignes en erreur</Badge>
+              <Badge ton="bon">{crees} élève(s) créé(s)</Badge>
+              {erreurs.length > 0 && <Badge ton="critique">{erreurs.length} ligne(s) en erreur</Badge>}
             </div>
             <Tableau
-              lignes={ERREURS_IMPORT}
+              lignes={erreurs}
               colonnes={[
                 { cle: 'l', libelle: 'Ligne', rendu: (e) => e.ligne },
                 { cle: 'm', libelle: 'Message', rendu: (e) => e.message },
@@ -712,7 +734,7 @@ export function ImportElevesPage() {
             <div className="wizard-actions">
               <Bouton
                 icone={Download}
-                onClick={() => telechargerCsv('import-eleves-lignes-en-erreur.csv', [['Ligne', 'Message'], ...ERREURS_IMPORT.map((e) => [e.ligne, e.message])])}
+                onClick={() => telechargerCsv('import-eleves-lignes-en-erreur.csv', [['Ligne', 'Message'], ...erreurs.map((e) => [e.ligne, e.message])])}
               >
                 Télécharger les lignes en erreur
               </Bouton>

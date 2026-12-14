@@ -249,6 +249,13 @@ export const vieScolaireHttp = {
     await Promise.all([chargerEmploisDuTemps(), chargerSeances()]);
   },
 
+  /** Séances de la semaine du lundi, d'après les emplois du temps publiés. Renvoie le nombre créé. */
+  async genererSeances(lundi: string): Promise<number> {
+    const n = await passerelle.post<number>(`${BASE}/seances/planification`, { lundi });
+    await chargerSeances();
+    return n;
+  },
+
   async signalerIncident(i: Omit<Incident, 'id'>) {
     const id = await passerelle.post<string>(`${BASE}/incidents`, { date: i.date, description: i.lieu ? `${i.description} (${i.lieu})` : i.description, gravite: GRAVITES[i.gravite], eleves: i.eleves });
     await chargerDiscipline();

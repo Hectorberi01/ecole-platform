@@ -93,10 +93,30 @@ export function Formulaire({ children, colonnes = 2 }: { children: ReactNode; co
 }
 
 /** Zone de dépôt de fichier (démo : le fichier n'est pas lu). */
-export function Depot({ fichier, onChange, accepte, texte }: { fichier: string | null; onChange: (nom: string | null) => void; accepte?: string; texte: string }) {
+export function Depot({
+  fichier,
+  onChange,
+  onFichier,
+  accepte,
+  texte,
+}: {
+  fichier: string | null;
+  onChange: (nom: string | null) => void;
+  /** Le fichier lui-même, pour l'envoyer au serveur. */
+  onFichier?: (f: File | null) => void;
+  accepte?: string;
+  texte: string;
+}) {
   return (
     <label className={`dropzone ${fichier ? 'filled' : ''}`}>
-      <input type="file" accept={accepte} onChange={(e) => onChange(e.target.files?.[0]?.name ?? null)} />
+      <input
+        type="file"
+        accept={accepte}
+        onChange={(e) => {
+          onChange(e.target.files?.[0]?.name ?? null);
+          onFichier?.(e.target.files?.[0] ?? null);
+        }}
+      />
       {fichier ? <strong>{fichier}</strong> : <span>{texte}</span>}
       <span className="small muted">{fichier ? 'Cliquer pour remplacer' : 'Glisser-déposer ou cliquer pour choisir'}</span>
     </label>

@@ -270,6 +270,12 @@ function GenererSeances({ fermer }: { fermer: () => void }) {
             variante="primaire"
             desactive={new Date(lundi).getDay() !== 1}
             onClick={() => {
+              if (!MODE_DEMO)
+                return void executer(async () => {
+                  const crees = await vieScolaireHttp.genererSeances(lundi);
+                  notifier(crees ? `${crees} séance(s) générée(s) pour la semaine du ${dateCourte(lundi)}.` : 'Séances déjà planifiées pour cette semaine.');
+                  fermer();
+                });
               actionsVieScolaire.genererSeances(lundi);
               notifier(`${n} séances générées pour la semaine du ${dateCourte(lundi)}.`);
               fermer();

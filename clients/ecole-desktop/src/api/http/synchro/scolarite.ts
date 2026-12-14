@@ -180,7 +180,22 @@ const decouper = (nomComplet: string) => {
 };
 
 /** Actions de Scolarité sur la passerelle ; le store est rechargé après chaque écriture. */
+export interface RapportImportApi {
+  id: string;
+  crees: number;
+  erreurs: Array<{ ligne: number; erreur: string }>;
+}
+
 export const scolariteHttp = {
+  /** Import Excel (.xlsx) : les lignes valides sont créées, le rapport liste les autres. */
+  async importerEleves(fichier: File): Promise<RapportImportApi> {
+    const corps = new FormData();
+    corps.append('fichier', fichier);
+    const rapport = await passerelle.formulaire<RapportImportApi>(`${BASE}/imports/eleves`, corps);
+    await chargerScolarite();
+    return rapport;
+  },
+
   async creerClasse(c: Omit<Classe, 'id' | 'statut'>) {
     const annee = scolarite.lire().annees.find((a) => a.statut === 'ouverte');
     if (!annee) throw new Error('Aucune année scolaire ouverte.');

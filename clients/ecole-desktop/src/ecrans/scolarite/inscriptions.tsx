@@ -30,6 +30,7 @@ import { CelluleEleve, OngletsRoutes, STATUT_INSCRIPTION, statutTransfert, TYPE_
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { scolariteHttp } from '../../api/http/synchro/scolarite';
+import { transfertsHttp } from '../../api/http/synchro/transferts';
 
 const ONGLETS_INSCRIPTIONS = [
   { chemin: '/inscriptions', libelle: 'Inscriptions' },
@@ -371,9 +372,12 @@ export function TransfertsPage() {
       <PageHeader
         titre="Transferts"
         actions={
-          <Bouton variante="primaire" icone={ArrowRightLeft} onClick={() => naviguer('/transferts/nouveau')}>
-            Demander un transfert
-          </Bouton>
+          // Mode http : le transfert est demandé par le parent, depuis son application.
+          MODE_DEMO && (
+            <Bouton variante="primaire" icone={ArrowRightLeft} onClick={() => naviguer('/transferts/nouveau')}>
+              Demander un transfert
+            </Bouton>
+          )
         }
       />
       <Onglets
@@ -507,9 +511,11 @@ export function TransfertDetailPage() {
             <>
               {t.sens === 'entrant' && t.etape === 1 && (
                 <>
-                  <Bouton variante="danger" onClick={() => ouvrirRefus(true)}>
-                    Refuser
-                  </Bouton>
+                  {MODE_DEMO && (
+                    <Bouton variante="danger" onClick={() => ouvrirRefus(true)}>
+                      Refuser
+                    </Bouton>
+                  )}
                   <Bouton variante="primaire" onClick={() => ouvrirAcceptation(true)}>
                     Accepter
                   </Bouton>
@@ -523,6 +529,7 @@ export function TransfertDetailPage() {
                   <Bouton
                     variante="primaire"
                     onClick={() => {
+                      if (!MODE_DEMO) return void reussir(() => transfertsHttp.liberer(t.id), 'Élève libéré, dossier transféré.');
                       actionsScolarite.avancerTransfert(t.id, 5);
                       notifier('Élève libéré, dossier transféré.');
                     }}
@@ -531,7 +538,7 @@ export function TransfertDetailPage() {
                   </Bouton>
                 </>
               )}
-              {t.sens === 'entrant' && t.etape === 5 && (
+              {MODE_DEMO && t.sens === 'entrant' && t.etape === 5 && (
                 <Bouton
                   variante="primaire"
                   onClick={() => {
@@ -606,6 +613,7 @@ export function TransfertDetailPage() {
           libelleAction="Différer"
           fermer={fermerReport}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => transfertsHttp.differer(t.id, m), 'Libération différée.');
             actionsScolarite.differerTransfert(t.id, m);
             notifier('Libération différée.');
           }}
@@ -631,6 +639,7 @@ function AccepterTransfert({ t, fermer }: { t: Transfert; fermer: () => void }) 
             variante="primaire"
             desactive={!classeId}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => transfertsHttp.accepter(t.id, classeId), 'Transfert accepté : l’école d’origine doit libérer l’élève.').then((ok) => ok && fermer());
               actionsScolarite.avancerTransfert(t.id, 2);
               notifier('Transfert accepté : l’école d’origine doit libérer l’élève.');
               fermer();
@@ -642,7 +651,13 @@ function AccepterTransfert({ t, fermer }: { t: Transfert; fermer: () => void }) 
       }
     >
       <p>
-        {t.eleveNom} demande une place en <strong>{t.classeSouhaitee}</strong>.
+        {t.classeSouhaitee ? (
+          <>
+            {t.eleveNom} demande une place en <strong>{t.classeSouhaitee}</strong>.
+          </>
+        ) : (
+          <>Choisissez la classe qui accueillera l’élève venant de {t.ecoleAutre}.</>
+        )}
       </p>
       <Champ libelle="Classe d’accueil">
         <Choix
