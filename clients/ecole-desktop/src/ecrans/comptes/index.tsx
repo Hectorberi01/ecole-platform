@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, KeyRound, MessageSquareText, ShieldCheck, ShieldOff, UserPlus, Users } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { comptesHttp } from '../../api/http/synchro/comptes';
 import { Confirmation, Dialogue, PanneauLateral, useOuverture } from '../../components/dialogue';
 import { Champ, Choix, Formulaire, Texte } from '../../components/formulaire';
 import { TableauDonnees } from '../../components/tableau';
@@ -95,7 +98,9 @@ export function CreerComptePage({ mode }: { mode: 'plateforme' | 'ecole' }) {
   const retour = mode === 'plateforme' ? '/comptes' : '/parametres/utilisateurs';
   const [f, setF] = useState({ nom: '', telephone: '+229 01 ', email: '', ecoleId: mode === 'ecole' ? (ecole?.id ?? '') : '', roles: [] as Role[], eleves: [] as string[], envoi: 'sms' as 'sms' | 'provisoire' });
   const [resultat, setResultat] = useState<Resultat | null>(null);
-  const autorises = f.ecoleId ? rolesAttribuables(role, f.ecoleId) : [];
+  // Mode http : comptes du personnel seulement (parents et élèves : à l'inscription, depuis la fiche élève).
+  const autorises = f.ecoleId ? rolesAttribuables(role, f.ecoleId).filter((r) => MODE_DEMO || (r !== 'parent' && r !== 'eleve')) : [];
+  const envoi = MODE_DEMO ? f.envoi : 'provisoire';
   const existant = compteParTelephone(f.telephone);
   const parent = f.roles.includes('parent');
   const eleve = f.roles.includes('eleve');
@@ -110,12 +115,19 @@ export function CreerComptePage({ mode }: { mode: 'plateforme' | 'ecole' }) {
     parent && f.eleves.length === 0 && 'Un parent doit être rattaché à au moins un enfant.',
     eleve && f.eleves.length !== 1 && 'Un compte élève est rattaché à une seule fiche élève.',
     parent && eleve && 'Un même compte ne peut pas être parent et élève.',
-    f.envoi === 'provisoire' && !f.email && !existant && 'Le mot de passe provisoire demande une adresse e-mail (identifiant de connexion).',
+    envoi === 'provisoire' && !f.email && !existant && 'Le mot de passe provisoire demande une adresse e-mail (identifiant de connexion).',
   ].filter(Boolean) as string[];
 
   const basculerRole = (r: Role) => setF({ ...f, roles: f.roles.includes(r) ? f.roles.filter((x) => x !== r) : [...f.roles, r] });
 
   const creer = () => {
+    if (!MODE_DEMO) {
+      void reussir(async () => {
+        const motDePasse = await comptesHttp.creer(f.ecoleId, { nom: f.nom, email: f.email, telephone: f.telephone, roles: f.roles }, existant);
+        setResultat({ nom: existant?.nom ?? f.nom.trim(), identifiant: existant?.email ?? f.email.trim(), existant: !!existant, motDePasse, sms: false });
+      });
+      return;
+    }
     const poste = f.roles.map((r) => ROLES[r].libelle).join(', ');
     const res = creerCompte({ nom: f.nom, telephone: f.telephone, email: f.email, poste, ecoleId: f.ecoleId, roles: f.roles, eleves: parent || eleve ? f.eleves : undefined, envoi: f.envoi, creePar: auteur?.nom ?? 'Plateforme' });
     setResultat({ nom: res.compte.nom, identifiant: res.compte.email ?? res.compte.telephone, existant: res.existant, motDePasse: res.motDePasse, sms: f.envoi === 'sms' || res.existant });
@@ -145,13 +157,15 @@ export function CreerComptePage({ mode }: { mode: 'plateforme' | 'ecole' }) {
         </Card>
         <Card titre="Accès">
           <div className="radio-list">
+            {MODE_DEMO && (
             <label className={`radio-card ${f.envoi === 'sms' ? 'on' : ''}`}>
               <input type="radio" checked={f.envoi === 'sms'} onChange={() => setF({ ...f, envoi: 'sms' })} />
               <strong>Invitation par SMS</strong>
               <span className="small muted">La personne se connecte avec son numéro et un code reçu par SMS.</span>
             </label>
-            <label className={`radio-card ${f.envoi === 'provisoire' ? 'on' : ''}`}>
-              <input type="radio" checked={f.envoi === 'provisoire'} onChange={() => setF({ ...f, envoi: 'provisoire' })} />
+            )}
+            <label className={`radio-card ${envoi === 'provisoire' ? 'on' : ''}`}>
+              <input type="radio" checked={envoi === 'provisoire'} onChange={() => setF({ ...f, envoi: 'provisoire' })} />
               <strong>Mot de passe provisoire</strong>
               <span className="small muted">Affiché une seule fois, à changer à la première connexion par e-mail.</span>
             </label>
@@ -185,6 +199,7 @@ export function CreerComptePage({ mode }: { mode: 'plateforme' | 'ecole' }) {
           <p className="muted mt">Choisissez d’abord l’école.</p>
         )}
         {mode === 'ecole' && role === 'directeur' && <p className="small muted mt">Seul le fondateur peut créer un compte Fondateur ou Directeur.</p>}
+        {!MODE_DEMO && <p className="small muted mt">Les comptes Parent et Élève se créent à l’inscription, depuis la fiche de l’élève.</p>}
         {(parent || eleve) && (
           <div className="mt">
             <Champ libelle={parent ? 'Enfants rattachés' : 'Fiche élève'} aide={parent ? 'Le parent verra les notes, absences et paiements de ces enfants.' : 'L’élève verra ses notes, devoirs et son emploi du temps.'}>
@@ -266,6 +281,7 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
               variante="primaire"
               icone={ShieldCheck}
               onClick={() => {
+                if (!MODE_DEMO && ecoleId) return void reussir(() => comptesHttp.debloquer(ecoleId, c.id), `${c.nom} est débloqué.`);
                 actionsComptes.debloquer(c.id);
                 notifier(`${c.nom} est débloqué.`);
               }}
@@ -273,12 +289,13 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
               Débloquer
             </Bouton>
           )}
-          {c.email && (
+          {MODE_DEMO && c.email && (
             <Bouton icone={KeyRound} onClick={() => setMdp(actionsComptes.reinitialiserMotDePasse(c.id))}>
               Réinitialiser le mot de passe
             </Bouton>
           )}
-          {!moiMeme &&
+          {MODE_DEMO &&
+            !moiMeme &&
             (c.statut === 'desactive' ? (
               <Bouton
                 onClick={() => {
@@ -301,7 +318,7 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
           ['Téléphone', c.telephone],
           ['E-mail', c.email ?? '—'],
           ['Statut', <Badge ton={STATUT_COMPTE[c.statut].ton}>{STATUT_COMPTE[c.statut].libelle}</Badge>],
-          ['Créé', `${dateCourte(c.creeLe)} par ${c.creePar}`],
+          ...(c.creeLe ? [['Créé', `${dateCourte(c.creeLe)} par ${c.creePar}`] as [string, string]] : []),
         ]}
       />
       {c.statut === 'bloque' && <p className="callout callout-critique">Compte bloqué après 3 codes erronés. Le débloquer permet une nouvelle connexion.</p>}
@@ -351,6 +368,7 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
           danger
           fermer={fermerRetrait}
           confirmer={() => {
+            if (!MODE_DEMO) return void reussir(() => comptesHttp.retirerRole(retrait.ecoleId, c.id, retrait.role), 'Rôle retiré.');
             actionsComptes.retirerRole(c.id, retrait.ecoleId, retrait.role);
             notifier('Rôle retiré.');
           }}
@@ -388,6 +406,8 @@ function AttribuerRole({ c, ecoleId, fermer }: { c: Compte; ecoleId: string; fer
             variante="primaire"
             desactive={!choix}
             onClick={() => {
+              if (!MODE_DEMO)
+                return void reussir(() => comptesHttp.attribuerRole(ecoleId, c.id, choix as Role), `Rôle ${ROLES[choix as Role].libelle} attribué à ${c.nom}.`).then((ok) => ok && fermer());
               actionsComptes.attribuerRole(c.id, ecoleId, choix as Role);
               notifier(`Rôle ${ROLES[choix as Role].libelle} attribué à ${c.nom}.`);
               fermer();
