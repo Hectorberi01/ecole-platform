@@ -1,9 +1,11 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
+using Evaluation.Application.Bulletins.Commands.ApprecierBulletin;
 using Evaluation.Application.Bulletins.Commands.GenererBulletinsClasse;
 using Evaluation.Application.Bulletins.Commands.PublierBulletins;
 using Evaluation.Application.Bulletins.Commands.ValiderBulletins;
+using Evaluation.Application.Bulletins.Queries.AppreciationsClasse;
 using Evaluation.Application.Bulletins.Queries.ObtenirBulletin;
 using Evaluation.Application.Conseil.Commands.EnregistrerDecisionsConseil;
 using Evaluation.Application.Echanges;
@@ -11,8 +13,8 @@ using Evaluation.Application.Notes.Commands.CreerEvaluation;
 using Evaluation.Application.Notes.Commands.PublierNotes;
 using Evaluation.Application.Notes.Commands.SaisirNotes;
 using Evaluation.Application.Programme.Commands.DefinirPlanEvaluation;
-using static Evaluation.Tests.Application.Fakes.EvaluationDeTest;
 using V1 = Evaluation.Contracts.V1;
+using static Evaluation.Tests.Application.Fakes.EvaluationDeTest;
 
 namespace Evaluation.Tests.Application;
 
@@ -53,8 +55,13 @@ public sealed class TrimestreTests : IDisposable
         _app.Utilisateur.Devient(Ecole, Roles.Censeur);
         (await _app.Envoyer(new GenererBulletinsClasseCommand(Classe, Trimestre))).Value.ShouldBe(2);
         (await _app.Envoyer(new GenererBulletinsClasseCommand(Classe, Trimestre))).Value.ShouldBe(0);
+        var appreciation = new ApprecierBulletinCommand(Afi, Trimestre, [new AppreciationMatiereSaisie("MATHS", "Très bon trimestre"), new AppreciationMatiereSaisie("MATHS", " ")], "Félicitations");
+        (await _app.Envoyer(appreciation)).IsSuccess.ShouldBeTrue();
+        var lues = (await _app.Envoyer(new AppreciationsClasseQuery(Classe, Trimestre))).Value.Single(a => a.EleveId == Afi);
+        (lues.Generale, lues.Matieres["MATHS"]).ShouldBe(("Félicitations", "Très bon trimestre"));
         (await _app.Envoyer(new ValiderBulletinsCommand(Classe, Trimestre))).Value.ShouldBe(2);
         (await _app.Envoyer(new PublierBulletinsCommand(Classe, Trimestre))).Value.ShouldBe(2);
+        (await _app.Envoyer(appreciation)).IsFailure.ShouldBeTrue(); // bulletin verrouillé après validation
 
         var afi = _app.Publicateur.De<V1.BulletinPublie>().Single(b => b.EleveId == Afi);
         (afi.MoyenneCentiemes, afi.Rang, afi.Effectif).ShouldBe((1550, 1, 2));
