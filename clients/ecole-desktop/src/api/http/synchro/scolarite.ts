@@ -211,6 +211,24 @@ export const scolariteHttp = {
     await chargerFiche(eleveId);
   },
 
+  /** Nom et prénoms suivent dans les autres services. */
+  async corrigerEtatCivil(eleveId: string, ec: Pick<Eleve, 'nom' | 'prenoms' | 'sexe' | 'naissance' | 'lieu'>) {
+    await passerelle.put(`${BASE}/eleves/${eleveId}/etat-civil`, {
+      nom: ec.nom,
+      prenoms: ec.prenoms,
+      sexe: ec.sexe === 'F' ? 'Feminin' : 'Masculin',
+      dateNaissance: ec.naissance,
+      lieuNaissance: ec.lieu || null,
+    });
+    await chargerScolarite();
+  },
+
+  /** Un seul contact principal par élève. */
+  async designerContactPrincipal(eleveId: string, tuteurId: string) {
+    await passerelle.put(`${BASE}/eleves/${eleveId}/contact-principal/${tuteurId}`, {});
+    await chargerFiche(eleveId);
+  },
+
   /** Vaut pour tous les enfants du tuteur ; le compte parent passe au nouveau numéro. */
   async modifierTelephoneTuteur(eleveId: string, tuteurId: string, telephone: string) {
     await passerelle.put(`${BASE}/tuteurs/${tuteurId}/telephone`, { telephone });

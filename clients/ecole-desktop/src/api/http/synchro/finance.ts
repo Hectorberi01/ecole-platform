@@ -241,6 +241,20 @@ export const financeHttp = {
     return recu.numeroRecu;
   },
 
+  /** Mobile Money au guichet : demande envoyée au téléphone du payeur, suivie jusqu'à l'issue (simulateur local : 3 s). */
+  async encaisserMobileMoney(eleveId: string, montant: number, operateur: ModePaiement, numero: string): Promise<{ reussi: boolean; recu: string | null }> {
+    const api: Partial<Record<ModePaiement, string>> = { 'mtn-momo': 'Mtn', 'moov-money': 'Moov', 'celtiis-cash': 'Celtiis' };
+    const id = await passerelle.post<string>(`${BASE}/paiements/mobile-money`, { echeancierId: echeancierDe(eleveId), montant, operateur: api[operateur] ?? 'Mtn', numeroPayeur: numero });
+    for (let essai = 0; essai < 60; essai++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      const p = await passerelle.get<{ statut: string; numeroRecu: string | null }>(`${BASE}/paiements/${id}`);
+      if (p.statut === 'Initie') continue;
+      await Promise.all([chargerRecus(), chargerEcheances()]);
+      return { reussi: p.statut === 'Confirme', recu: p.numeroRecu };
+    }
+    return { reussi: false, recu: null };
+  },
+
   async annulerRecu(numero: string, motif: string) {
     await passerelle.post(`${BASE}/recus/${encodeURIComponent(numero)}/annulation`, { motif });
     await Promise.all([chargerRecus(), chargerEcheances()]);

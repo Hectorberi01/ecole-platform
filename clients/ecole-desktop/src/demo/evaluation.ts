@@ -41,6 +41,9 @@ export interface DemandeModification {
 
 export type StatutBulletins = 'non-genere' | 'genere' | 'valide' | 'publie';
 export type Decision = 'passage' | 'redoublement' | 'exclusion' | 'passage-conditionnel';
+/** Décisions de période : une distinction et une sanction au plus par élève et par conseil. */
+export type Distinction = 'felicitations' | 'encouragements' | 'tableau-honneur';
+export type Sanction = 'avertissement' | 'blame';
 
 const NIVEAUX_SECONDAIRE: Niveau[] = ['6e', '5e', '4e', '3e', '2nde', '1ère', 'Tle'];
 
@@ -201,6 +204,8 @@ export const evaluation = creerStore({
   ] as DemandeModification[],
   bulletins: Object.fromEntries(classesSecondaires.map((c, i) => [c.id, (i < 2 ? 'publie' : i < 4 ? 'valide' : i < 6 ? 'genere' : 'non-genere') as StatutBulletins])) as Record<string, StatutBulletins>,
   decisions: {} as Record<string, Decision>,
+  distinctions: {} as Record<string, Distinction>,
+  sanctions: {} as Record<string, Sanction>,
   conseilsClos: [] as string[],
   /** Appréciations saisies, par élève ; à défaut, celle proposée d'après la moyenne. */
   appreciations: {} as Record<string, Appreciations>,
@@ -271,6 +276,12 @@ export function classement(classeId: string, etat: EtatEvaluation = evaluation.l
   const lignes = eleves.map((e) => ({ eleve: e, moyenne: moyenneGenerale(e.id, classeId, etat) }));
   const tries = [...lignes].sort((a, b) => (b.moyenne ?? -1) - (a.moyenne ?? -1));
   return tries.map((l, i) => ({ ...l, rang: i + 1 }));
+}
+
+/** Distinction suggérée d'après la moyenne : tableau d'honneur dès 12, encouragements dès 14, félicitations dès 16. */
+export function distinctionSuggeree(moyenne: number | null): Distinction | null {
+  if (moyenne === null || moyenne < 12) return null;
+  return moyenne >= 16 ? 'felicitations' : moyenne >= 14 ? 'encouragements' : 'tableau-honneur';
 }
 
 export function decisionProposee(moyenne: number | null): Decision {
@@ -380,6 +391,18 @@ export const actionsEvaluation = {
   },
   decider(eleveId: string, d: Decision) {
     evaluation.modifier((s) => ({ ...s, decisions: { ...s.decisions, [eleveId]: d } }));
+  },
+  distinguer(eleveId: string, d: Distinction | null) {
+    evaluation.modifier((s) => {
+      const { [eleveId]: _retiree, ...autres } = s.distinctions;
+      return { ...s, distinctions: d ? { ...autres, [eleveId]: d } : autres };
+    });
+  },
+  sanctionner(eleveId: string, x: Sanction | null) {
+    evaluation.modifier((s) => {
+      const { [eleveId]: _retiree, ...autres } = s.sanctions;
+      return { ...s, sanctions: x ? { ...autres, [eleveId]: x } : autres };
+    });
   },
   cloturerConseil(classeId: string) {
     evaluation.modifier((s) => ({ ...s, conseilsClos: [...s.conseilsClos, classeId] }));

@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
-import { reussir } from '../../api/http/executer';
+import { executer, reussir } from '../../api/http/executer';
+import { chargerBulletinsExternes } from '../../api/http/synchro/bulletinsExternes';
 import { ecolesAccueil, familleHttp, TYPES_DOCUMENT_API } from '../../api/http/synchro/famille';
 import { fraisDuParent, MOYEN_DE_OPERATEUR, moyensPaiementHttp, type MoyenPaiementApi } from '../../api/http/synchro/moyensPaiement';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
@@ -822,6 +823,9 @@ export function BulletinsFamillePage() {
   const [id, setId] = useState(enfants.find((x) => x.id === params.get('enfant'))?.id ?? enfants[0].id);
   const [detail, ouvrirDetail, fermerDetail] = useOuverture<BulletinExterne>();
   const e = enfants.find((x) => x.id === id)!;
+  useEffect(() => {
+    if (!MODE_DEMO) void executer(() => chargerBulletinsExternes(id));
+  }, [id]);
   const classe = classeDe(sco, e.classeId);
   const secondaire = !!classe && SECONDAIRE.includes(classe.niveau);
   const publie = secondaire && bulletinPublie(classe.id, ev);
@@ -974,7 +978,7 @@ export function FicheEnfantPage() {
                   <strong>{t.nom}</strong> <span className="muted">· {t.lien}</span>
                 </span>
                 <span className="small">
-                  {t.telephone} {t.urgence && <Badge ton="info">Contact d’urgence</Badge>}
+                  {t.telephone} {t.urgence && <Badge ton="info">Contact principal</Badge>}
                 </span>
               </li>
             ))}

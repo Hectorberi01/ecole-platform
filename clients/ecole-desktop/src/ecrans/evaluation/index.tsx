@@ -8,7 +8,7 @@ import { Champ, Choix, Formulaire, Nombre, Texte, Zone } from '../../components/
 import { Onglets } from '../../components/navigation';
 import { TableauDonnees } from '../../components/tableau';
 import { notifier } from '../../components/toast';
-import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide, type Ton } from '../../components/ui';
+import { Badge, Bouton, Card, Grille, PageHeader, StatTile, Tableau, Vide, type Colonne, type Ton } from '../../components/ui';
 import { dateCourte } from '../../domain/format';
 import {
   actionsEvaluation,
@@ -17,6 +17,7 @@ import {
   LONGUEUR_APPRECIATION,
   classement,
   decisionProposee,
+  distinctionSuggeree,
   evaluation,
   LIBELLE_TYPE,
   moyenneGenerale,
@@ -24,6 +25,8 @@ import {
   planDe,
   tauxSaisie,
   type Decision,
+  type Distinction,
+  type Sanction,
   type Evaluation,
   type Note,
   type PlanEvaluation,
@@ -37,7 +40,7 @@ import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
-import { evaluationHttp } from '../../api/http/synchro/evaluation';
+import { evaluationHttp, finDAnnee } from '../../api/http/synchro/evaluation';
 
 const fmt = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toFixed(2).replace('.', ','));
 const fmtNote = (n: Note) => (n === null ? '—' : n === 'abs' ? 'Abs.' : String(n).replace('.', ','));
@@ -902,6 +905,9 @@ const DECISIONS: Record<Decision, { ton: Ton; libelle: string }> = {
   exclusion: { ton: 'critique', libelle: 'Exclusion' },
 };
 
+const DISTINCTIONS: Record<Distinction, string> = { felicitations: 'Félicitations', encouragements: 'Encouragements', 'tableau-honneur': 'Tableau d’honneur' };
+const SANCTIONS: Record<Sanction, string> = { avertissement: 'Avertissement', blame: 'Blâme' };
+
 // 106. Conseils de classe
 export function ConseilsPage() {
   const ev = useStore(evaluation);
@@ -945,6 +951,12 @@ export function ConseilClassePage() {
   const lignes = useMemo(() => (classe ? classement(classe.id, ev) : []), [classe, ev]);
   if (!classe) return <Vide icone={SearchX} titre="Classe introuvable" />;
   const clos = ev.conseilsClos.includes(classe.id);
+  // Passage, redoublement et exclusion : conseil de la dernière période seulement.
+  const orientation = MODE_DEMO || finDAnnee();
+  const distinguer = (eleveId: string, d: Distinction | null) =>
+    MODE_DEMO ? actionsEvaluation.distinguer(eleveId, d) : void executer(() => evaluationHttp.decisionDePeriode(classe.id, eleveId, 'Distinction', d));
+  const sanctionner = (eleveId: string, x: Sanction | null) =>
+    MODE_DEMO ? actionsEvaluation.sanctionner(eleveId, x) : void executer(() => evaluationHttp.decisionDePeriode(classe.id, eleveId, 'Sanction', x));
   const moyennes = lignes.map((l) => l.moyenne).filter((m): m is number => m !== null);
   const repartition = [
     { tranche: '< 8', n: moyennes.filter((m) => m < 8).length },
@@ -973,29 +985,71 @@ export function ConseilClassePage() {
         <Card titre="Décisions">
           <Tableau
             lignes={lignes}
-            colonnes={[
-              { cle: 'r', libelle: 'Rang', align: 'droite', rendu: (l) => l.rang },
-              { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
-              { cle: 'm', libelle: 'Moyenne', align: 'droite', rendu: (l) => fmt(l.moyenne) },
-              {
-                cle: 'd',
-                libelle: 'Décision',
-                rendu: (l) => {
-                  const d = ev.decisions[l.eleve.id] ?? decisionProposee(l.moyenne);
-                  return clos ? (
-                    <Badge ton={DECISIONS[d].ton}>{DECISIONS[d].libelle}</Badge>
-                  ) : (
-                    <select className="input input-cell" value={d} aria-label="Décision" onChange={(e) => (MODE_DEMO ? actionsEvaluation.decider(l.eleve.id, e.target.value as Decision) : void executer(() => evaluationHttp.decider(classe.id, l.eleve.id, e.target.value as Decision)))}>
-                      {(Object.keys(DECISIONS) as Decision[]).map((k) => (
-                        <option key={k} value={k}>
-                          {DECISIONS[k].libelle}
-                        </option>
-                      ))}
-                    </select>
-                  );
+            colonnes={(
+              [
+                { cle: 'r', libelle: 'Rang', align: 'droite', rendu: (l) => l.rang },
+                { cle: 'e', libelle: 'Élève', rendu: (l) => <strong>{nomComplet(l.eleve)}</strong> },
+                { cle: 'm', libelle: 'Moyenne', align: 'droite', rendu: (l) => fmt(l.moyenne) },
+                {
+                  cle: 'x',
+                  libelle: 'Distinction',
+                  rendu: (l) => {
+                    const d = ev.distinctions[l.eleve.id];
+                    const suggeree = distinctionSuggeree(l.moyenne);
+                    if (clos) return d ? <Badge ton="bon">{DISTINCTIONS[d]}</Badge> : '—';
+                    return (
+                      <span className="cell-person">
+                        <select className="input input-cell" value={d ?? ''} aria-label={`Distinction de ${nomComplet(l.eleve)}`} onChange={(e) => distinguer(l.eleve.id, (e.target.value || null) as Distinction | null)}>
+                          <option value="">Aucune</option>
+                          {(Object.keys(DISTINCTIONS) as Distinction[]).map((k) => (
+                            <option key={k} value={k}>
+                              {DISTINCTIONS[k]}
+                            </option>
+                          ))}
+                        </select>
+                        {!d && suggeree && <span className="small muted">suggérée : {DISTINCTIONS[suggeree]}</span>}
+                      </span>
+                    );
+                  },
                 },
-              },
-            ]}
+                {
+                  cle: 's',
+                  libelle: 'Sanction',
+                  rendu: (l) => {
+                    const x = ev.sanctions[l.eleve.id];
+                    if (clos) return x ? <Badge ton="critique">{SANCTIONS[x]}</Badge> : '—';
+                    return (
+                      <select className="input input-cell" value={x ?? ''} aria-label={`Sanction de ${nomComplet(l.eleve)}`} onChange={(e) => sanctionner(l.eleve.id, (e.target.value || null) as Sanction | null)}>
+                        <option value="">Aucune</option>
+                        {(Object.keys(SANCTIONS) as Sanction[]).map((k) => (
+                          <option key={k} value={k}>
+                            {SANCTIONS[k]}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  },
+                },
+                {
+                  cle: 'd',
+                  libelle: 'Orientation',
+                  rendu: (l) => {
+                    const d = ev.decisions[l.eleve.id] ?? decisionProposee(l.moyenne);
+                    return clos ? (
+                      <Badge ton={DECISIONS[d].ton}>{DECISIONS[d].libelle}</Badge>
+                    ) : (
+                      <select className="input input-cell" value={d} aria-label="Décision" onChange={(e) => (MODE_DEMO ? actionsEvaluation.decider(l.eleve.id, e.target.value as Decision) : void executer(() => evaluationHttp.decider(classe.id, l.eleve.id, e.target.value as Decision)))}>
+                        {(Object.keys(DECISIONS) as Decision[]).map((k) => (
+                          <option key={k} value={k}>
+                            {DECISIONS[k].libelle}
+                          </option>
+                        ))}
+                      </select>
+                    );
+                  },
+                },
+              ] as Array<Colonne<(typeof lignes)[number]>>
+            ).filter((c) => orientation || c.cle !== 'd')}
           />
         </Card>
         <Card titre="Répartition des moyennes" sousTitre="Nombre d’élèves">
@@ -1006,13 +1060,17 @@ export function ConseilClassePage() {
       {cloture && (
         <Confirmation
           titre="Clôturer le conseil de classe"
-          message="Les décisions seront enregistrées et proposées en réinscription au secrétariat."
+          message={
+            orientation
+              ? 'Les décisions seront enregistrées et proposées en réinscription au secrétariat.'
+              : 'Distinctions et sanctions seront enregistrées au dossier des élèves ; elles ne se modifient plus ensuite.'
+          }
           libelleAction="Clôturer"
           fermer={fermerCloture}
           confirmer={() => {
             if (!MODE_DEMO)
               return void reussir(async () => {
-                for (const l of lignes) if (!ev.decisions[l.eleve.id]) await evaluationHttp.decider(classe.id, l.eleve.id, decisionProposee(l.moyenne));
+                if (orientation) for (const l of lignes) if (!ev.decisions[l.eleve.id]) await evaluationHttp.decider(classe.id, l.eleve.id, decisionProposee(l.moyenne));
                 await evaluationHttp.cloturerConseil(classe.id);
               }, 'Conseil clôturé.');
             lignes.forEach((l) => !ev.decisions[l.eleve.id] && actionsEvaluation.decider(l.eleve.id, decisionProposee(l.moyenne)));

@@ -136,7 +136,7 @@ export function FicheElevePage() {
             { cle: 'nom', libelle: 'Nom', rendu: (t) => <strong>{t.nom}</strong> },
             { cle: 'lien', libelle: 'Lien', rendu: (t) => t.lien },
             { cle: 'tel', libelle: 'Téléphone', rendu: (t) => t.telephone },
-            { cle: 'urg', libelle: 'Urgence', rendu: (t) => (t.urgence ? <Badge ton="info">Contact d’urgence</Badge> : '') },
+            { cle: 'urg', libelle: 'Contact', rendu: (t) => (t.urgence ? <Badge ton="info">Contact principal</Badge> : '') },
           ]}
         />
         {fratrie.length > 0 && (
@@ -460,9 +460,11 @@ export function ModifierElevePage() {
   const erreurTuteurs = actifs.some((t) => !telephoneBeninValide(t.telephone))
     ? 'Téléphone d’un tuteur invalide : 01 suivi de 8 chiffres.'
     : actifs.length && !actifs.some((t) => t.urgence)
-      ? 'Gardez au moins un contact d’urgence.'
+      ? 'Choisissez le contact principal.'
       : null;
-  const majTuteur = (tid: string, v: Partial<{ telephone: string; urgence: boolean }>) => setTuteurs(tuteurs.map((t) => (t.id === tid ? { ...t, ...v } : t)));
+  // Un seul contact principal : le cocher le retire aux autres tuteurs.
+  const majTuteur = (tid: string, v: Partial<{ telephone: string; urgence: boolean }>) =>
+    setTuteurs(tuteurs.map((t) => (t.id === tid ? { ...t, ...v } : v.urgence ? { ...t, urgence: false } : t)));
   return (
     <>
       <PageHeader titre={`Modifier le dossier de ${nomComplet(eleve)}`} sousTitre={`Matricule ${eleve.matricule} · identifiant ${eleve.identifiant}`} retour={`/eleves/${eleve.id}`} />
@@ -516,10 +518,10 @@ export function ModifierElevePage() {
             },
             {
               cle: 'u',
-              libelle: 'Urgence',
+              libelle: 'Contact principal',
               rendu: (t) => (
                 <Case coche={tuteurs.find((x) => x.id === t.id)?.urgence ?? t.urgence} onChange={(urgence) => majTuteur(t.id, { urgence })}>
-                  <span className="sr-only">Contact d’urgence : {t.nom}</span>
+                  <span className="sr-only">Contact principal : {t.nom}</span>
                 </Case>
               ),
             },
@@ -560,16 +562,14 @@ export function ModifierElevePage() {
             setTente(true);
             if (erreurEc || erreurTuteurs) return;
             if (!MODE_DEMO) {
-              // Serveur : seuls les numéros des tuteurs se modifient ici (état civil et contact d'urgence : pas encore de commande).
               const changes = actifs.filter((t) => t.telephone.replace(/\s/g, '') !== eleve.tuteurs.find((x) => x.id === t.id)?.telephone.replace(/\s/g, ''));
-              const autres = JSON.stringify(ec) !== JSON.stringify({ nom: eleve.nom, prenoms: eleve.prenoms, sexe: eleve.sexe, naissance: eleve.naissance, lieu: eleve.lieu }) || actifs.some((t) => t.urgence !== eleve.tuteurs.find((x) => x.id === t.id)?.urgence);
+              const ecChange = JSON.stringify(ec) !== JSON.stringify({ nom: eleve.nom, prenoms: eleve.prenoms, sexe: eleve.sexe, naissance: eleve.naissance, lieu: eleve.lieu });
+              const principal = actifs.find((t) => t.urgence && !eleve.tuteurs.find((x) => x.id === t.id)?.urgence);
               void reussir(async () => {
+                if (ecChange) await scolariteHttp.corrigerEtatCivil(eleve.id, ec);
                 for (const t of changes) await scolariteHttp.modifierTelephoneTuteur(eleve.id, t.id, t.telephone);
-              }, changes.length ? 'Numéros mis à jour : les comptes parents suivent.' : undefined).then((ok) => {
-                if (!ok) return;
-                if (autres) notifier('État civil et contact d’urgence : modification pas encore enregistrée sur le serveur.', 'critique');
-                naviguer(`/eleves/${eleve.id}`);
-              });
+                if (principal) await scolariteHttp.designerContactPrincipal(eleve.id, principal.id);
+              }, changes.length ? 'Dossier mis à jour : les comptes parents suivent les nouveaux numéros.' : 'Dossier mis à jour.').then((ok) => ok && naviguer(`/eleves/${eleve.id}`));
               return;
             }
             actionsScolarite.modifierEtatCivil(eleve.id, ec);
@@ -585,7 +585,7 @@ export function ModifierElevePage() {
         <Confirmation
           titre={`Détacher ${detacher.nom} ?`}
           message="Ce tuteur ne recevra plus les notifications et ne verra plus l’élève dans son application."
-          consequences={detacher.urgence && eleve.tuteurs.filter((t) => t.urgence).length === 1 ? ['Le contact d’urgence passera au premier tuteur restant.'] : undefined}
+          consequences={detacher.urgence && eleve.tuteurs.filter((t) => t.urgence).length === 1 ? ['Le contact principal passera au premier tuteur restant.'] : undefined}
           libelleAction="Détacher"
           danger
           fermer={fermerDetacher}
@@ -599,7 +599,7 @@ export function ModifierElevePage() {
               return;
             }
             if (!actionsScolarite.detacherTuteur(eleve.id, detacher.id)) return;
-            // Le contact d'urgence a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
+            // Le contact principal a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
             const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
             setTuteurs(restants.map((t) => ({ id: t.id, telephone: tuteurs.find((x) => x.id === t.id)?.telephone ?? t.telephone, urgence: t.urgence })));
             notifier(`${detacher.nom} détaché(e) du dossier.`);

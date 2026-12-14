@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, FilePlus2, Trash2, Upload } from 'lucide-react';
+import { MODE_DEMO } from '../../api/client';
+import { executer, reussir } from '../../api/http/executer';
+import { bulletinsExternesHttp, chargerBulletinsExternes } from '../../api/http/synchro/bulletinsExternes';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { blobDepuisDataUrl, lireFichier, telecharger } from '../../components/export';
 import { BoutonFichier, Champ, Choix, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
@@ -75,7 +78,19 @@ export function DetailBulletinExterne({ b, fermer }: { b: BulletinExterne; ferme
       actions={
         <>
           <Bouton onClick={fermer}>Fermer</Bouton>
-          {scan && b.fichier && (
+          {!MODE_DEMO && b.fichier && (
+            <Bouton
+              variante="primaire"
+              icone={Download}
+              onClick={() => void executer(async () => {
+                const { nom, blob } = await bulletinsExternesHttp.scan(b);
+                telecharger(nom, blob);
+              })}
+            >
+              Télécharger le scan
+            </Bouton>
+          )}
+          {MODE_DEMO && scan && b.fichier && (
             <Bouton variante="primaire" icone={Download} onClick={() => telecharger(b.fichier!, blobDepuisDataUrl(scan))}>
               Télécharger le scan
             </Bouton>
@@ -113,7 +128,7 @@ function EnregistrerBulletinExterne({ eleve, fermer }: { eleve: Eleve; fermer: (
     effectif: '' as number | '',
     appreciation: '',
   });
-  const [scan, setScan] = useState<{ nom: string; contenu: string } | null>(null);
+  const [scan, setScan] = useState<{ nom: string; contenu: string; fichier: File } | null>(null);
   const [tente, setTente] = useState(false);
   const saisie = {
     eleveId: eleve.id,
@@ -140,6 +155,11 @@ function EnregistrerBulletinExterne({ eleve, fermer }: { eleve: Eleve; fermer: (
             variante="primaire"
             onClick={() => {
               setTente(true);
+              if (!MODE_DEMO) {
+                if (erreur || !scan) return;
+                void reussir(() => bulletinsExternesHttp.enregistrer(saisie, scan.fichier), `Bulletin du ${f.periode} ${f.annee} enregistré.`).then((ok) => ok && fermer());
+                return;
+              }
               if (!actionsEvaluation.enregistrerBulletinExterne(saisie, scan?.contenu)) return;
               notifier(`Bulletin du ${f.periode} ${f.annee} enregistré.`);
               fermer();
@@ -184,7 +204,7 @@ function EnregistrerBulletinExterne({ eleve, fermer }: { eleve: Eleve; fermer: (
           onFichier={async (fichier) => {
             if (fichier.size > 5 * 1024 * 1024) return notifier('Fichier trop lourd : 5 Mo au plus.', 'critique');
             if (!/\.(pdf|jpe?g|png)$/i.test(fichier.name)) return notifier('Format accepté : PDF, JPG ou PNG.', 'critique');
-            setScan({ nom: fichier.name, contenu: await lireFichier(fichier) });
+            setScan({ nom: fichier.name, contenu: MODE_DEMO ? await lireFichier(fichier) : '', fichier });
           }}
         >
           Joindre le scan
@@ -207,6 +227,9 @@ export function BulletinsEleve({ eleve }: { eleve: Eleve }) {
   const classe = classeDe(sco, eleve.classeId);
   const statut = classe ? ev.bulletins[classe.id] : undefined;
   const externes = ev.bulletinsExternes.filter((b) => b.eleveId === eleve.id);
+  useEffect(() => {
+    if (!MODE_DEMO) void executer(() => chargerBulletinsExternes(eleve.id));
+  }, [eleve.id]);
   return (
     <div className="stack">
       <div className="section-head">
@@ -237,6 +260,7 @@ export function BulletinsEleve({ eleve }: { eleve: Eleve }) {
           danger
           fermer={fermerRetrait}
           confirmer={() => {
+            if (!MODE_DEMO) return void executer(() => bulletinsExternesHttp.retirer(retrait), 'Bulletin retiré du dossier.');
             actionsEvaluation.retirerBulletinExterne(retrait.id);
             notifier('Bulletin retiré du dossier.');
           }}
