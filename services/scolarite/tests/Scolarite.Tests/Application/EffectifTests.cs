@@ -3,6 +3,9 @@ using BuildingBlocks.Testing;
 using Scolarite.Application.Inscriptions.Commands.AnnulerInscription;
 using Scolarite.Application.Inscriptions.Commands.ConstaterEffectif;
 using Scolarite.Application.Inscriptions.Commands.ValiderInscription;
+using Scolarite.Application.Referentiel.Commands.FermerClasse;
+using Scolarite.Application.Referentiel.Commands.ModifierCapaciteClasse;
+using Scolarite.Domain.Referentiel;
 using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
 using V1 = Scolarite.Contracts.V1;
 
@@ -41,6 +44,18 @@ public sealed class EffectifTests : IDisposable
         (await _app.Envoyer(new ConstaterEffectifCommand(new DateOnly(2027, 8, 1)))).IsSuccess.ShouldBeTrue();
 
         _app.Publicateur.De<V1.EffectifConstate>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task La_capacite_ne_descend_pas_sous_l_effectif_et_une_classe_non_vide_reste_ouverte()
+    {
+        var classe = await _app.Rentree(LesEtoiles);
+        await InscriptionDe("Afi", classe);
+        await InscriptionDe("Rita", classe);
+
+        (await _app.Envoyer(new ModifierCapaciteClasseCommand(classe, 1))).Error.ShouldBe(ClasseErrors.CapaciteInferieureAEffectif);
+        (await _app.Envoyer(new ModifierCapaciteClasseCommand(classe, 2))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new FermerClasseCommand(classe))).Error.ShouldBe(ClasseErrors.ClasseNonVide);
     }
 
     private async Task<(Guid Eleve, Guid Inscription)> InscriptionDe(string prenoms, Guid classe, bool valider = true)

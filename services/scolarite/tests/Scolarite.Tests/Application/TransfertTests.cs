@@ -7,6 +7,7 @@ using Scolarite.Application.Mobilite.Commands.ConsentirTransfert;
 using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
+using Scolarite.Application.Mobilite.Commands.RefuserTransfert;
 using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 using Scolarite.Application.Mobilite.Queries.TransfertsEcole;
 using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
@@ -74,6 +75,23 @@ public sealed class TransfertTests : IDisposable
         var annulee = _app.Service<DemandesTransfertEnMemoire>().Tous.Single();
         (annulee.Statut, annulee.MotifAnnulation).ShouldBe((StatutTransfert.Annule, "Nous restons à Calavi"));
         (await _app.Envoyer(new AnnulerTransfertCommand(demande, "Encore"))).IsFailure.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task L_ecole_d_accueil_refuse_avant_d_accepter()
+    {
+        var (eleve, classeAccueil) = await Preparer();
+        var demande = (await _app.Envoyer(new DemanderTransfertCommand(eleve, LePhare.Value))).Value;
+        (await _app.Envoyer(new ConsentirTransfertCommand(demande, ConfirmationOtpDeTest.Code))).IsSuccess.ShouldBeTrue();
+
+        _app.Utilisateur.Devient(LesEtoiles.Value, Roles.Secretaire);
+        (await _app.Envoyer(new RefuserTransfertCommand(demande, "Classe complète"))).Error.ShouldBe(ScolariteErrors.TransfertIntrouvable);
+        _app.Utilisateur.Devient(LePhare.Value, Roles.Secretaire);
+        (await _app.Envoyer(new RefuserTransfertCommand(demande, "Classe complète"))).IsSuccess.ShouldBeTrue();
+
+        var refusee = _app.Service<DemandesTransfertEnMemoire>().Tous.Single();
+        (refusee.Statut, refusee.MotifAnnulation).ShouldBe((StatutTransfert.Annule, "Refusé par l'école d'accueil : Classe complète"));
+        (await _app.Envoyer(new AccepterTransfertCommand(demande, classeAccueil))).IsFailure.ShouldBeTrue();
     }
 
     [Fact]

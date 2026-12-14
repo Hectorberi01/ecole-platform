@@ -183,6 +183,26 @@ public sealed class DemandeTransfert : AggregateRoot<DemandeTransfertId>
         return Result.Success();
     }
 
+    /// <summary>L'école d'accueil refuse avant d'avoir accepté ; le motif est visible du parent.</summary>
+    public Result Refuser(string motif, TimeProvider temps)
+    {
+        ArgumentNullException.ThrowIfNull(temps);
+        if (Statut is not (StatutTransfert.Demande or StatutTransfert.Consenti))
+        {
+            return Result.Failure(TransfertErrors.TransitionInterdite(Statut, StatutTransfert.Annule));
+        }
+
+        if (string.IsNullOrWhiteSpace(motif))
+        {
+            return Result.Failure(TransfertErrors.MotifAnnulationObligatoire);
+        }
+
+        MotifAnnulation = $"Refusé par l'école d'accueil : {motif.Trim()}";
+        Passer(StatutTransfert.Annule);
+        Raise(new TransfertAnnule(Id, MotifAnnulation, temps.GetUtcNow()));
+        return Result.Success();
+    }
+
     private Result Transition(StatutTransfert attendu, StatutTransfert suivant, TimeProvider temps, Func<DateTimeOffset, IDomainEvent> evenement)
     {
         ArgumentNullException.ThrowIfNull(temps);

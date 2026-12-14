@@ -6,6 +6,7 @@ using Scolarite.Application.Mobilite.Commands.ConsentirTransfert;
 using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
+using Scolarite.Application.Mobilite.Commands.RefuserTransfert;
 using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 using Scolarite.Application.Mobilite.Queries.ObtenirTransfert;
 using Scolarite.Application.Mobilite.Queries.TransfertsEcole;
@@ -47,6 +48,10 @@ internal static class MobiliteEndpoints
         transferts.MapPost("/{id:guid}/acceptation", (Guid id, AcceptationRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new AccepterTransfertCommand(id, body.ClasseId), ct).SansContenu())
             .Pour<AccepterTransfertCommand>();
+
+        transferts.MapPost("/{id:guid}/refus", (Guid id, MotifRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new RefuserTransfertCommand(id, body.Motif), ct).SansContenu())
+            .Pour<RefuserTransfertCommand>();
 
         transferts.MapPost("/{id:guid}/liberation", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new LibererEleveCommand(id), ct).SansContenu())
             .Pour<LibererEleveCommand>();
