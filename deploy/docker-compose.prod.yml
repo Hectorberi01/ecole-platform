@@ -325,8 +325,13 @@ services:
       OTEL_SERVICE_NAME: communication-migration
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_proprietaire;Password=${ECOLE_PROPRIETAIRE_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
-      Communication__Email__Hote: mailpit
-      Communication__Email__Port: "1025"
+      # Mailpit par défaut ; Postal ou Postfix : EMAIL_HOTE, EMAIL_PORT, identifiants SMTP et EMAIL_SECURITE=StartTls.
+      Communication__Email__Hote: ${EMAIL_HOTE:-mailpit}
+      Communication__Email__Port: "${EMAIL_PORT:-1025}"
+      Communication__Email__Utilisateur: ${EMAIL_UTILISATEUR:-}
+      Communication__Email__MotDePasse: ${EMAIL_MOT_DE_PASSE:-}
+      Communication__Email__Expediteur: ${EMAIL_EXPEDITEUR:-ne-pas-repondre@ecole.local}
+      Communication__Email__Securite: ${EMAIL_SECURITE:-Auto}
       Communication__Fournisseurs__Sms: Simulateur
       Communication__Fournisseurs__WhatsApp: Simulateur
       Communication__Fournisseurs__Push: Simulateur
@@ -342,8 +347,13 @@ services:
       Services__Identite: http://identite:8080
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
-      Communication__Email__Hote: mailpit
-      Communication__Email__Port: "1025"
+      # Mailpit par défaut ; Postal ou Postfix : EMAIL_HOTE, EMAIL_PORT, identifiants SMTP et EMAIL_SECURITE=StartTls.
+      Communication__Email__Hote: ${EMAIL_HOTE:-mailpit}
+      Communication__Email__Port: "${EMAIL_PORT:-1025}"
+      Communication__Email__Utilisateur: ${EMAIL_UTILISATEUR:-}
+      Communication__Email__MotDePasse: ${EMAIL_MOT_DE_PASSE:-}
+      Communication__Email__Expediteur: ${EMAIL_EXPEDITEUR:-ne-pas-repondre@ecole.local}
+      Communication__Email__Securite: ${EMAIL_SECURITE:-Auto}
       Communication__Fournisseurs__Sms: Simulateur
       Communication__Fournisseurs__WhatsApp: Simulateur
       Communication__Fournisseurs__Push: Simulateur

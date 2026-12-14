@@ -85,7 +85,7 @@ Chaque fournisseur est un adaptateur derrière le port du service, choisi par co
 | SMS (Communication) | Simulateur ; passerelle HTTP générique (POST JSON, clé en Bearer) | `Communication:Fournisseurs:Sms` = `Simulateur` ou `Http` ; `Communication:Sms:Url`, `CleApi`, `Expediteur` |
 | WhatsApp | Simulateur ; WhatsApp Business Cloud API (message texte) | `Communication:Fournisseurs:WhatsApp` = `CloudApi` ; `Communication:WhatsApp:PhoneNumberId`, `Jeton`, `Version` |
 | Push | Simulateur ; Firebase Cloud Messaging, sujet `utilisateur-{id}` | `Communication:Fournisseurs:Push` = `Fcm` ; `Communication:Push:CredentialsJson` |
-| E-mail | Simulateur ; SMTP (MailKit) | `Communication:Fournisseurs:Email` = `Smtp` ; `Communication:Email:Hote`, `Port`, `Utilisateur`, `MotDePasse`, `Expediteur` |
+| E-mail | Simulateur ; SMTP (MailKit) : Mailpit en local, Postal ou Postfix en production | `Communication:Fournisseurs:Email` = `Smtp` ; `Communication:Email:Hote`, `Port`, `Utilisateur`, `MotDePasse`, `Expediteur`, `Securite` (`Auto` par défaut, `StartTls` pour exiger le chiffrement, `Tls` pour le port 465, `Aucune` pour un relais local) |
 | Mobile Money (Finance) | Simulateur (confirmation 3 s plus tard, numéro finissant par 99 = refus) ; FedaPay (transaction, jeton, envoi direct au téléphone ; webhook `/webhooks/fedapay` signé `t=…,s=…`, 5 min de tolérance ; relevé par la liste des transactions) ; agrégateur HTTP générique | `MobileMoney:Mode` = `Simulateur`, `FedaPay` ou `Agregateur` (défaut) ; `MobileMoney:FedaPay:Environnement` (`sandbox`, `live`), `CleSecrete`, `SecretWebhook`, `UrlRetour`, `Modes:{Mtn,Moov,Celtiis}` (défauts `mtn_open`, `moov`, `celtiis_bj`, à confirmer en sandbox) ; `MobileMoney:Agregateur:Url`, `CleApi`, `UrlNotification` |
 | Confirmation OTP (Scolarité) | Appel à Identité `POST /auth/otp/confirmation` avec le jeton de l'utilisateur relayé | `Services:Identite` (défaut : découverte de service `https+http://identite`) |
 | Destinataires de message (Communication) | Appel à Identité `GET /utilisateurs/interlocuteurs` avec le jeton relayé : un parent écrit au personnel, le personnel au personnel et aux parents de l'école | `Services:Identite` (même défaut) |
@@ -170,3 +170,10 @@ Lot 2 : `BuildingBlocks.IntegrationTests/AdaptateursTests` (SQL Server, Redis, S
 10. Rappel des absences non justifiées (Vie scolaire) : délai et destinataires à définir ; tâche non créée.
 11. Licence QuestPDF au regard du chiffre d'affaires de l'éditeur.
 12. Durée de conservation des notifications (un an supposé) et des documents verrouillés (10 ans supposés).
+
+## E-mails en production (Postal ou Postfix)
+
+- Postal (recommandé : interface, suivi des envois, clés DKIM) : créer une organisation, un serveur de messagerie et un identifiant SMTP (Credentials > SMTP). Renseigner `EMAIL_HOTE`, `EMAIL_PORT` (25 ou 587), `EMAIL_UTILISATEUR` (nom de l'identifiant), `EMAIL_MOT_DE_PASSE` (sa clé), `EMAIL_EXPEDITEUR` (adresse du domaine vérifié) et `EMAIL_SECURITE=StartTls`.
+- Postfix : un relais SMTP authentifié sur le même modèle ; sur le même hôte, `EMAIL_SECURITE=Aucune` est admis.
+- DNS du domaine expéditeur, sans quoi les messages finissent en spam : SPF (inclure le serveur), DKIM (clé fournie par Postal ou opendkim), DMARC, et un reverse DNS (PTR) sur l'IP du serveur. Beaucoup d'hébergeurs bloquent le port 25 sortant par défaut : demander son ouverture.
+- Les SMS (codes de connexion des familles) restent sur la passerelle SMS générique (`Communication:Sms`) tant qu'aucun fournisseur SMS n'est choisi.
