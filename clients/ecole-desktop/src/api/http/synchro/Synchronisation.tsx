@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ErreurApi } from '../erreurs';
 import { useSession } from '../../../session/SessionContext';
+import { chargerAdministratif } from './administratif';
 import { chargerCommunication } from './communication';
 import { chargerEvaluation } from './evaluation';
 import { chargerFamille } from './famille';
@@ -15,6 +16,7 @@ const PERSONNEL = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'c
 const FAMILLE = new Set(['parent', 'eleve']);
 /** Rôles autorisés à lister les inscriptions (ListerInscriptionsQuery). */
 const INSCRIPTIONS = new Set(['fondateur', 'directeur', 'censeur', 'secretaire', 'caissier', 'comptable']);
+const ADMINISTRATIF = new Set(['fondateur', 'directeur', 'censeur', 'secretaire']);
 
 /** Mode http : recharge les données des modules branchés quand l'école ou le rôle change. */
 export function Synchronisation() {
@@ -35,7 +37,7 @@ export function Synchronisation() {
     chargerScolarite()
       .then(() => Promise.all([INSCRIPTIONS.has(role) ? chargerInscriptions() : null, chargerFinance(role), chargerRh(role), chargerCommunication(role)]))
       // Évaluation et Vie scolaire nomment les enseignants d'après les dossiers RH.
-      .then(() => Promise.all([chargerEvaluation(role), chargerVieScolaire(role)]))
+      .then(() => Promise.all([chargerEvaluation(role), chargerVieScolaire(role), ADMINISTRATIF.has(role) ? chargerAdministratif() : null]))
       .catch((e: unknown) => setErreur(e instanceof ErreurApi ? e.message : 'Passerelle injoignable.'));
   }, [ecole, role]);
 
