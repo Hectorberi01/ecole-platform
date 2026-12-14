@@ -275,7 +275,11 @@ services:
       <<: *env-commun
       OTEL_SERVICE_NAME: finance
       ConnectionStrings__finance-db: Server=sqlserver,1433;Database=finance_db;User Id=finance_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
-      MobileMoney__Mode: Simulateur   # pas d'agrégateur Mobile Money en local
+      # Simulateur par défaut ; FedaPay : MOBILE_MONEY_MODE=FedaPay et les clés du tableau de bord FedaPay (webhook : /api/finance/v1/webhooks/fedapay).
+      MobileMoney__Mode: ${MOBILE_MONEY_MODE:-Simulateur}
+      MobileMoney__FedaPay__Environnement: ${FEDAPAY_ENVIRONNEMENT:-sandbox}
+      MobileMoney__FedaPay__CleSecrete: ${FEDAPAY_CLE_SECRETE:-}
+      MobileMoney__FedaPay__SecretWebhook: ${FEDAPAY_SECRET_WEBHOOK:-}
     depends_on:
       finance-migration: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }

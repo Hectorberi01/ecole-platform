@@ -86,7 +86,7 @@ Chaque fournisseur est un adaptateur derrière le port du service, choisi par co
 | WhatsApp | Simulateur ; WhatsApp Business Cloud API (message texte) | `Communication:Fournisseurs:WhatsApp` = `CloudApi` ; `Communication:WhatsApp:PhoneNumberId`, `Jeton`, `Version` |
 | Push | Simulateur ; Firebase Cloud Messaging, sujet `utilisateur-{id}` | `Communication:Fournisseurs:Push` = `Fcm` ; `Communication:Push:CredentialsJson` |
 | E-mail | Simulateur ; SMTP (MailKit) | `Communication:Fournisseurs:Email` = `Smtp` ; `Communication:Email:Hote`, `Port`, `Utilisateur`, `MotDePasse`, `Expediteur` |
-| Mobile Money (Finance) | Simulateur (confirmation 3 s plus tard, numéro finissant par 99 = refus) ; agrégateur HTTP unique pour MTN, Moov et Celtiis | `MobileMoney:Mode` = `Simulateur` ou `Agregateur` (défaut) ; `MobileMoney:Agregateur:Url`, `CleApi`, `UrlNotification` |
+| Mobile Money (Finance) | Simulateur (confirmation 3 s plus tard, numéro finissant par 99 = refus) ; FedaPay (transaction, jeton, envoi direct au téléphone ; webhook `/webhooks/fedapay` signé `t=…,s=…`, 5 min de tolérance ; relevé par la liste des transactions) ; agrégateur HTTP générique | `MobileMoney:Mode` = `Simulateur`, `FedaPay` ou `Agregateur` (défaut) ; `MobileMoney:FedaPay:Environnement` (`sandbox`, `live`), `CleSecrete`, `SecretWebhook`, `UrlRetour`, `Modes:{Mtn,Moov,Celtiis}` (défauts `mtn_open`, `moov`, `celtiis_bj`, à confirmer en sandbox) ; `MobileMoney:Agregateur:Url`, `CleApi`, `UrlNotification` |
 | Confirmation OTP (Scolarité) | Appel à Identité `POST /auth/otp/confirmation` avec le jeton de l'utilisateur relayé | `Services:Identite` (défaut : découverte de service `https+http://identite`) |
 | Destinataires de message (Communication) | Appel à Identité `GET /utilisateurs/interlocuteurs` avec le jeton relayé : un parent écrit au personnel, le personnel au personnel et aux parents de l'école | `Services:Identite` (même défaut) |
 
@@ -126,6 +126,7 @@ Aucun secret dans le dépôt : user-secrets en développement, secrets chiffrés
 | `Webhooks:MobileMoney:{operateur}:Secret` | Finance | HMAC des webhooks. |
 | `Stockage:CleAcces`, `Stockage:CleSecrete` | services à fichiers | Accès MinIO (développement : mot de passe généré par l'AppHost). |
 | `MobileMoney:Agregateur:CleApi` | Finance | Clé de l'agrégateur Mobile Money. |
+| `MobileMoney:FedaPay:CleSecrete` / `SecretWebhook` | Finance | Clé secrète de l'API FedaPay ; secret du webhook (signature X-FEDAPAY-SIGNATURE). |
 | `Communication:Sms:CleApi`, `Communication:WhatsApp:Jeton`, `Communication:Push:CredentialsJson`, `Communication:Email:MotDePasse` | Communication | Fournisseurs de messages. |
 | `QuestPdf:Licence` | services à PDF | `Community` par défaut : à revoir selon le chiffre d'affaires (licence payante au-delà du seuil QuestPDF). |
 

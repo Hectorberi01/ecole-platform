@@ -26,6 +26,7 @@ public static class FinanceEndpoints
         api.MapEncaissementEndpoints();
         api.MapDepensesEndpoints();
         api.MapMobileMoneyWebhooks();
+        api.MapFedaPayWebhook();
         return endpoints;
     }
 }

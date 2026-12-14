@@ -14,7 +14,7 @@ replicaCount: 2
 #   tous          ConnectionStrings__<slug>-db (utilisateur <slug>_app), ConnectionStrings__kafka, ConnectionStrings__redis
 #   à fichiers    Stockage__Url, Stockage__CleAcces, Stockage__CleSecrete
 #   identite      Identite__CleEmpreinte, Identite__Signature__Cle (+ Identite__Signature__ClePrecedente en rotation)      rh  Rh__CleChiffrementMontants
-#   finance       MobileMoney__Agregateur__CleApi, Webhooks__MobileMoney__<operateur>__Secret
+#   finance       MobileMoney__FedaPay__CleSecrete, MobileMoney__FedaPay__SecretWebhook (ou, avec l'agrégateur générique, MobileMoney__Agregateur__CleApi, Webhooks__MobileMoney__<operateur>__Secret)
 #   communication Communication__Sms__CleApi, Communication__WhatsApp__Jeton, Communication__Push__CredentialsJson, Communication__Email__MotDePasse
 existingSecret: ""
 
