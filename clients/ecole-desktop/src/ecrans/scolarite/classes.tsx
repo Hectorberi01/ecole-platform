@@ -192,6 +192,7 @@ export function ClasseDetailPage() {
           danger
           fermer={fermerFermeture}
           confirmer={() => {
+            if (!MODE_DEMO) return void reussir(() => scolariteHttp.fermerClasse(classe.id), `${classe.nom} fermée.`);
             actionsScolarite.fermerClasse(classe.id);
             notifier(`${classe.nom} fermée.`);
           }}
@@ -215,6 +216,7 @@ function ModifierCapacite({ id, actuelle, minimum, fermer }: { id: string; actue
             variante="primaire"
             desactive={!ok}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => scolariteHttp.modifierCapacite(id, v as number), 'Capacité mise à jour.').then((ok) => ok && fermer());
               actionsScolarite.modifierCapacite(id, v as number);
               notifier('Capacité mise à jour.');
               fermer();

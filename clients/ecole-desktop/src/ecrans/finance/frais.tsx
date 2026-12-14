@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { MODE_DEMO } from '../../api/client';
+import { reussir } from '../../api/http/executer';
+import { facultatifsFactures, financeHttp } from '../../api/http/synchro/finance';
 import { Dialogue } from '../../components/dialogue';
 import { Case } from '../../components/formulaire';
 import { notifier } from '../../components/toast';
@@ -107,7 +110,9 @@ export function grilleEleve(eleve: Eleve) {
 export function ModifierFraisFacultatifs({ eleve, fermer }: { eleve: Eleve; fermer: () => void }) {
   const etat = finance.lire();
   const grille = grilleEleve(eleve);
-  const [choisis, setChoisis] = useState<string[]>(etat.fraisChoisis[eleve.id] ?? []);
+  const [choisis, setChoisis] = useState<string[]>(() =>
+    MODE_DEMO || !grille ? (etat.fraisChoisis[eleve.id] ?? []) : facultatifsFactures(eleve.id, fraisFacultatifs(grille).map((l) => l.libelle)),
+  );
   if (!grille) return null;
   const avant = echeancier(eleve.id, etat).reduce((t, x) => t + x.montant, 0);
   const apres = echeancier(eleve.id, { ...etat, fraisChoisis: { ...etat.fraisChoisis, [eleve.id]: choisis } }).reduce((t, x) => t + x.montant, 0);
@@ -121,6 +126,7 @@ export function ModifierFraisFacultatifs({ eleve, fermer }: { eleve: Eleve; ferm
           <Bouton
             variante="primaire"
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => financeHttp.choisirFrais(eleve.id, choisis), 'Frais facultatifs mis à jour, échéancier recalculé.').then((ok) => ok && fermer());
               actionsFinance.choisirFrais(eleve.id, choisis);
               notifier('Frais facultatifs mis à jour, échéancier recalculé.');
               fermer();
@@ -136,9 +142,13 @@ export function ModifierFraisFacultatifs({ eleve, fermer }: { eleve: Eleve; ferm
           {l.libelle} — {fcfa(l.montant)} <span className="muted small">(échéance {dateCourte(l.echeance)})</span>
         </Case>
       ))}
-      <p className="small">
-        Total de l’année : {fcfa(avant)} → <strong>{fcfa(apres)}</strong>
-      </p>
+      {MODE_DEMO ? (
+        <p className="small">
+          Total de l’année : {fcfa(avant)} → <strong>{fcfa(apres)}</strong>
+        </p>
+      ) : (
+        <p className="small muted">Un frais retiré garde ce qui est déjà payé ; un frais ajouté est facturé à partir d’aujourd’hui, réductions comprises.</p>
+      )}
     </Dialogue>
   );
 }

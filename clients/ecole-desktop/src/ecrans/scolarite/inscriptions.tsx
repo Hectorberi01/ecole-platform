@@ -511,11 +511,9 @@ export function TransfertDetailPage() {
             <>
               {t.sens === 'entrant' && t.etape === 1 && (
                 <>
-                  {MODE_DEMO && (
-                    <Bouton variante="danger" onClick={() => ouvrirRefus(true)}>
-                      Refuser
-                    </Bouton>
-                  )}
+                  <Bouton variante="danger" onClick={() => ouvrirRefus(true)}>
+                    Refuser
+                  </Bouton>
                   <Bouton variante="primaire" onClick={() => ouvrirAcceptation(true)}>
                     Accepter
                   </Bouton>
@@ -594,11 +592,13 @@ export function TransfertDetailPage() {
       {refus && (
         <Confirmation
           titre="Refuser le transfert"
+          message="Le motif est visible du parent dans l’application."
           motif="obligatoire"
           libelleAction="Refuser"
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
+            if (!MODE_DEMO) return void reussir(() => transfertsHttp.refuser(t.id, m), 'Transfert refusé, le parent est prévenu.');
             actionsScolarite.refuserTransfert(t.id, m);
             notifier('Transfert refusé.');
           }}

@@ -187,6 +187,16 @@ export interface RapportImportApi {
 }
 
 export const scolariteHttp = {
+  async modifierCapacite(classeId: string, capacite: number) {
+    await passerelle.put(`${BASE}/classes/${classeId}/capacite`, { capacite });
+    await chargerScolarite();
+  },
+
+  async fermerClasse(classeId: string) {
+    await passerelle.post(`${BASE}/classes/${classeId}/fermeture`);
+    await chargerScolarite();
+  },
+
   /** Import Excel (.xlsx) : les lignes valides sont créées, le rapport liste les autres. */
   async importerEleves(fichier: File): Promise<RapportImportApi> {
     const corps = new FormData();

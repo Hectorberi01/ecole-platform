@@ -208,6 +208,18 @@ export async function chargerFinance(role: string) {
   await Promise.all((LECTURES[role] ?? []).map((lire) => lire()));
 }
 
+/** Libellé de frais sans le suffixe de tranche ajouté par versLignes. */
+export const fraisDeLaLigne = (libelle: string) => libelle.split(' — tranche')[0];
+
+/** Frais facultatifs déjà facturés à l'élève : les tranches du serveur portent le libellé du frais. */
+export const facultatifsFactures = (eleveId: string, libelles: string[]) => {
+  const tranches = finance.lire().echeancesApi[eleveId] ?? [];
+  return libelles.filter((l) => {
+    const base = fraisDeLaLigne(l);
+    return tranches.some((t) => t.libelle === base || t.libelle.startsWith(`${base} (`));
+  });
+};
+
 const echeancierDe = (eleveId: string) => {
   const id = finance.lire().echeanciers[eleveId];
   if (!id) throw new ErreurApi(404, 'Aucun échéancier pour cet élève : son inscription n’est pas encore validée.');
@@ -276,6 +288,15 @@ export const financeHttp = {
       if (publier) await passerelle.post(`${chemin}/publication`);
     }
     await chargerGrilles();
+  },
+
+  /** Libellés des lignes facultatives choisies ; le serveur ajoute ou annule les tranches. */
+  async choisirFrais(eleveId: string, libelles: string[]) {
+    const classeId = scolarite.lire().eleves.find((e) => e.id === eleveId)?.classeId;
+    if (!classeId) throw new ErreurApi(409, 'L’élève n’a pas de classe.');
+    const types = [...new Set(libelles.map((l) => typeFrais(fraisDeLaLigne(l))))];
+    await passerelle.put(`${BASE}/echeanciers/${echeancierDe(eleveId)}/frais-facultatifs`, { classeId, types });
+    await chargerEcheances();
   },
 
   async accorderReduction(eleveId: string, montant: number, motif: string) {

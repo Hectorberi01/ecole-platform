@@ -49,6 +49,10 @@ export const transfertsHttp = {
     await passerelle.post(`${BASE}/${id}/acceptation`, { classeId });
     await chargerTransfertsEcole();
   },
+  async refuser(id: string, motif: string) {
+    await passerelle.post(`${BASE}/${id}/refus`, { motif });
+    await chargerTransfertsEcole();
+  },
   async liberer(id: string) {
     await passerelle.post(`${BASE}/${id}/liberation`);
     await chargerTransfertsEcole();
