@@ -1,6 +1,8 @@
 using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Securite;
+using BuildingBlocks.Domain;
 using BuildingBlocks.Testing;
+using Finance.Application;
 using Finance.Application.Caisse.Commands.OuvrirCaisse;
 using Finance.Application.Echanges;
 using Finance.Application.Encaissement.Commands.AnnulerRecu;
@@ -9,12 +11,13 @@ using Finance.Application.Encaissement.Commands.EncaisserEspeces;
 using Finance.Application.Encaissement.Commands.ExpirerPaiementsMobileMoney;
 using Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
 using Finance.Application.Encaissement.Commands.RapprocherMobileMoney;
+using Finance.Application.Encaissement.Commands.ReglerMoyensPaiement;
+using Finance.Application.Encaissement.Queries.MoyensPaiement;
 using Finance.Application.Facturation.Commands.AccorderReduction;
-using Finance.Application;
 using Finance.Domain.Encaissement;
 using Finance.Tests.Application.Fakes;
-using static Finance.Tests.Application.Fakes.FinanceDeTest;
 using V1 = Finance.Contracts.V1;
+using static Finance.Tests.Application.Fakes.FinanceDeTest;
 
 namespace Finance.Tests.Application;
 
@@ -64,6 +67,31 @@ public sealed class EncaissementTests : IDisposable
         _app.Utilisateur.Devient(Ecole, Roles.Caissier);
 
         (await _app.Envoyer(new EncaisserEspecesCommand(Guid.CreateVersion7(), Maintenant, echeancier, 25_000))).Error.ShouldBe(FinanceErrors.CaisseFermee);
+    }
+
+    [Fact]
+    public async Task L_ecole_ferme_un_operateur_et_fait_payer_les_frais_au_parent()
+    {
+        var echeancier = await Echeancier();
+        _app.Utilisateur.Devient(Ecole, Roles.Directeur);
+        var reglage = new ReglerMoyensPaiementCommand([
+            new MoyenPaiementDto(OperateurDto.Moov, false, true, 0, false),
+            new MoyenPaiementDto(OperateurDto.Mtn, true, true, 1.5m, true),
+        ]);
+        (await _app.Envoyer(reglage)).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(reglage)).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new ReglerMoyensPaiementCommand([new MoyenPaiementDto(OperateurDto.Celtiis, true, true, 12, true)]))).Error.ShouldBe(EncaissementErrors.TauxFraisInvalide);
+        var lus = (await _app.Envoyer(new MoyensPaiementQuery())).Value;
+        lus.Select(m => (m.Operateur, m.OuvertParents, m.TauxFrais)).ShouldBe([(OperateurDto.Mtn, true, 1.5m), (OperateurDto.Moov, false, 0m), (OperateurDto.Celtiis, true, 0m)]);
+
+        _app.Utilisateur.Devient(Ecole, Roles.Parent);
+        (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Moov, "0196000001"))).Error.ShouldBe(EncaissementErrors.MoyenFerme);
+        var id = (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Value;
+
+        // 1,5 % de 25 000 = 375 FCFA, ajoutés au débit ; le paiement (et le reçu) garde 25 000.
+        _app.Service<PasserelleDeTest>().Montants.Last().ShouldBe(Money.FromXof(25_375));
+        var paiement = _app.Service<PaiementsEnMemoire>().Tous.Single(p => p.Id.Value == id);
+        (paiement.Montant, paiement.FraisPayeur).ShouldBe((Money.FromXof(25_000), Money.FromXof(375)));
     }
 
     [Fact]

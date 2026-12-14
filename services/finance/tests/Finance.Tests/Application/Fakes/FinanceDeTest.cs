@@ -23,6 +23,7 @@ public static class FinanceDeTest
         Depot<GrillesEnMemoire, IGrilleTarifaireRepository>(s);
         Depot<EcheanciersEnMemoire, IEcheancierRepository>(s);
         Depot<PaiementsEnMemoire, IPaiementRepository>(s);
+        Depot<MoyensPaiementEnMemoire, IMoyenPaiementRepository>(s);
         Depot<SessionsEnMemoire, ISessionCaisseRepository>(s);
         Depot<DepensesEnMemoire, IDepenseRepository>(s);
         s.AddSingleton<IGenerateurNumeroRecu, NumerosEnMemoire>();

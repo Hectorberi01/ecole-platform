@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IGrilleTarifaireRepository, GrilleTarifaireRepository>();
         services.AddScoped<IEcheancierRepository, EcheancierRepository>();
         services.AddScoped<IPaiementRepository, PaiementRepository>();
+        services.AddScoped<IMoyenPaiementRepository, MoyenPaiementRepository>();
         services.AddScoped<ISessionCaisseRepository, SessionCaisseRepository>();
         services.AddScoped<IDepenseRepository, DepenseRepository>();
         services.AddScoped<IGenerateurNumeroRecu, GenerateurNumeroRecu>();

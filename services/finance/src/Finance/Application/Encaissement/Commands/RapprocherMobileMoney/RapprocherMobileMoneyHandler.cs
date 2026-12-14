@@ -19,7 +19,7 @@ internal sealed class RapprocherMobileMoneyHandler(
         foreach (var transaction in await passerelle.ReleveAsync(request.Jour, cancellationToken))
         {
             var paiement = await paiements.GetAsync(new PaiementId(transaction.Paiement), cancellationToken);
-            if (paiement is null || paiement.TenantId != courant.RequireEcoleId() || paiement.Montant.Amount != transaction.Montant)
+            if (paiement is null || paiement.TenantId != courant.RequireEcoleId() || paiement.MontantDebite.Amount != transaction.Montant)
             {
                 inconnus.Add(transaction.ReferenceOperateur);
             }

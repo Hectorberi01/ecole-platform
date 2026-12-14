@@ -14,6 +14,8 @@ internal sealed class PaiementConfiguration : IEntityTypeConfiguration<Paiement>
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Property(p => p.Eleve).HasColumnName("eleve_id");
         builder.Argent(p => p.Montant, "montant");
+        builder.Argent(p => p.FraisPayeur, "frais_payeur");
+        builder.Ignore(p => p.MontantDebite);
         builder.Property(p => p.NumeroPayeur).EnValeur(20);
         builder.Property(p => p.Reference).EnValeur(100).HasColumnName("reference_operateur");
         builder.HasIndex(p => new { p.TenantId, p.Eleve });

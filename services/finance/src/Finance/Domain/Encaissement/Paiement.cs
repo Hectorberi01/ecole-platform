@@ -56,6 +56,12 @@ public sealed class Paiement : AggregateRoot<PaiementId>, ITenantOwned
 
     public IReadOnlyCollection<Imputation> Imputations => _imputations.AsReadOnly();
 
+    /// <summary>Frais Mobile Money à la charge du parent (zéro par défaut).</summary>
+    public Money FraisPayeur { get; private set; } = Money.Zero(Money.Xof);
+
+    /// <summary>Montant débité au payeur : rapproché avec le relevé de l'opérateur.</summary>
+    public Money MontantDebite => Montant + FraisPayeur;
+
     public static Result<Paiement> EncaisserEspeces(
         EcoleId ecole, Guid eleve, EcheancierId echeancier, Money montant, SessionDeCaisseId session, NumeroRecu numero, TimeProvider temps)
     {
@@ -71,8 +77,9 @@ public sealed class Paiement : AggregateRoot<PaiementId>, ITenantOwned
         return paiement;
     }
 
+    /// <summary>FraisPayeur : frais ajoutés au montant débité (le reçu et l'imputation gardent Montant).</summary>
     public static Result<Paiement> InitierMobileMoney(
-        EcoleId ecole, Guid eleve, EcheancierId echeancier, Money montant, Operateur operateur, NumeroMobileMoney numeroPayeur, TimeProvider temps)
+        EcoleId ecole, Guid eleve, EcheancierId echeancier, Money montant, Operateur operateur, NumeroMobileMoney numeroPayeur, TimeProvider temps, Money? fraisPayeur = null)
     {
         ArgumentNullException.ThrowIfNull(numeroPayeur);
         ArgumentNullException.ThrowIfNull(temps);
@@ -85,6 +92,7 @@ public sealed class Paiement : AggregateRoot<PaiementId>, ITenantOwned
         {
             Operateur = operateur,
             NumeroPayeur = numeroPayeur,
+            FraisPayeur = fraisPayeur ?? Money.Zero(montant.Currency),
         };
     }
 

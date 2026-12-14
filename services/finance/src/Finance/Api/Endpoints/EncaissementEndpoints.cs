@@ -4,7 +4,9 @@ using Finance.Application.Encaissement.Commands.AnnulerRecu;
 using Finance.Application.Encaissement.Commands.EncaisserEspeces;
 using Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
 using Finance.Application.Encaissement.Commands.RapprocherMobileMoney;
+using Finance.Application.Encaissement.Commands.ReglerMoyensPaiement;
 using Finance.Application.Encaissement.Queries.ListerRecus;
+using Finance.Application.Encaissement.Queries.MoyensPaiement;
 using Finance.Application.Encaissement.Queries.ObtenirPaiement;
 using Finance.Application.Encaissement.Queries.RecusEleve;
 using Finance.Application.Encaissement.Queries.VerifierRecu;
@@ -28,6 +30,12 @@ internal static class EncaissementEndpoints
                 sender.Send(new EncaisserEspecesCommand(cle.Valeur, body.SaisieLe, body.EcheancierId, body.Montant), ct)
                     .Cree(recu => $"/api/finance/v1/paiements/{recu.PaiementId}"))
             .Pour<EncaisserEspecesCommand>();
+
+        encaissement.MapGet("/moyens-paiement", (ISender sender, CancellationToken ct) => sender.Send(new MoyensPaiementQuery(), ct).Ok())
+            .Pour<MoyensPaiementQuery>();
+
+        encaissement.MapPut("/moyens-paiement", (ReglerMoyensPaiementCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).SansContenu())
+            .Pour<ReglerMoyensPaiementCommand>();
 
         // 202 : la confirmation arrive par le webhook de l'opérateur ; suivi sur /paiements/{id}.
         encaissement.MapPost("/paiements/mobile-money", (InitierPaiementMobileMoneyCommand body, ISender sender, CancellationToken ct) =>

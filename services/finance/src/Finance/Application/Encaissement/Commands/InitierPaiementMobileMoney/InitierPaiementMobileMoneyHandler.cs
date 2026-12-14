@@ -13,6 +13,7 @@ internal sealed class InitierPaiementMobileMoneyHandler(
     IEcheancierRepository echeanciers,
     IPaiementRepository paiements,
     IPasserelleMobileMoney passerelle,
+    IMoyenPaiementRepository moyens,
     IUtilisateurCourant courant,
     TimeProvider temps) : ICommandHandler<InitierPaiementMobileMoneyCommand, Result<Guid>>
 {
@@ -31,14 +32,22 @@ internal sealed class InitierPaiementMobileMoneyHandler(
             return numero.Error;
         }
 
+        var ecole = new EcoleId(echeancier.TenantId);
+        var operateur = request.Operateur.VersDomaine();
+        var moyen = (await moyens.DeLEcoleAsync(cancellationToken)).SingleOrDefault(m => m.Operateur == operateur) ?? MoyenPaiement.ParDefaut(ecole, operateur);
+        if (!moyen.OuvertParents)
+        {
+            return EncaissementErrors.MoyenFerme;
+        }
+
         var montant = Money.FromXof(request.Montant);
-        var paiement = Paiement.InitierMobileMoney(new EcoleId(echeancier.TenantId), echeancier.Eleve, echeancier.Id, montant, request.Operateur.VersDomaine(), numero.Value, temps);
+        var paiement = Paiement.InitierMobileMoney(ecole, echeancier.Eleve, echeancier.Id, montant, operateur, numero.Value, temps, moyen.FraisPayeur(montant));
         if (paiement.IsFailure)
         {
             return paiement.Error;
         }
 
-        if (!await passerelle.DemanderPaiementAsync(paiement.Value.Id, request.Operateur.VersDomaine(), numero.Value, montant, cancellationToken))
+        if (!await passerelle.DemanderPaiementAsync(paiement.Value.Id, operateur, numero.Value, paiement.Value.MontantDebite, cancellationToken))
         {
             return FinanceErrors.PasserelleIndisponible;
         }

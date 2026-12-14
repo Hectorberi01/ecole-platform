@@ -8,11 +8,14 @@ public sealed class PasserelleDeTest : IPasserelleMobileMoney
 {
     public List<PaiementId> Demandes { get; } = [];
 
+    public List<Money> Montants { get; } = [];
+
     public List<TransactionOperateur> Releve { get; } = [];
 
     public Task<bool> DemanderPaiementAsync(PaiementId paiement, Operateur operateur, NumeroMobileMoney payeur, Money montant, CancellationToken cancellationToken)
     {
         Demandes.Add(paiement);
+        Montants.Add(montant);
         return Task.FromResult(true);
     }
 
