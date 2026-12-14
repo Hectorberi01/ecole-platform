@@ -367,6 +367,7 @@ function AnnulerSeance({ seance, fermer }: { seance: Seance; fermer: () => void 
       danger
       fermer={fermer}
       confirmer={(motif) => {
+        if (!MODE_DEMO) return void reussir(() => vieScolaireHttp.annulerSeance(seance.id, motif), 'Séance annulée, les familles sont prévenues.');
         const n = actionsVieScolaire.annulerSeance(seance.id, motif, role === 'surveillant' ? 'Surveillant général' : 'Direction', heureCourante());
         notifier(`Séance annulée, ${n} famille(s) prévenue(s) par SMS.`);
       }}
@@ -1049,6 +1050,11 @@ function RemplirCahier({ seance, fermer }: { seance: Seance; fermer: () => void 
             variante="primaire"
             desactive={contenu.trim().length < 5 || (devoir && enonce.trim().length < 3)}
             onClick={() => {
+              if (!MODE_DEMO)
+                return void reussir(
+                  () => vieScolaireHttp.remplirCahier(seance.id, contenu, devoir ? { enonce, pour } : undefined),
+                  devoir ? 'Cahier rempli, devoir visible des élèves et des parents.' : 'Cahier de textes rempli.',
+                ).then((ok) => ok && fermer());
               actionsVieScolaire.remplirCahier({ seanceId: seance.id, contenu, devoir: devoir ? { enonce, pour, piece: piece ?? undefined } : undefined });
               notifier(devoir ? 'Cahier rempli, devoir visible des élèves et des parents.' : 'Cahier de textes rempli.');
               fermer();

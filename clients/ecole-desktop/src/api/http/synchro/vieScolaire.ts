@@ -183,7 +183,21 @@ const AVEC_SEANCES = new Set(['fondateur', 'directeur', 'censeur', 'surveillant'
 /** À appeler après chargerScolarite et chargerRh (noms des enseignants). */
 export async function chargerVieScolaire(role: string) {
   await Promise.all((LECTURES[role] ?? []).map((lire) => lire()));
-  if (AVEC_SEANCES.has(role)) await chargerSeances();
+  if (AVEC_SEANCES.has(role)) await Promise.all([chargerSeances(), chargerCahier()]);
+}
+
+/** Cahier de textes de la semaine en cours, rattaché aux séances. */
+async function chargerCahier() {
+  const lundi = lundiDe(new Date());
+  const dimanche = new Date(lundi);
+  dimanche.setDate(lundi.getDate() + 6);
+  const entrees = await passerelle.get<Array<{ id: string; seanceId: string | null; contenu: string; consigne: string | null; remise: string | null }>>(`${BASE}/cahier-de-textes?du=${iso(lundi)}&au=${iso(dimanche)}`);
+  vieScolaire.modifier((s) => ({
+    ...s,
+    cahier: entrees
+      .filter((e) => e.seanceId)
+      .map((e) => ({ id: e.id, seanceId: e.seanceId!, contenu: e.contenu, ...(e.consigne && e.remise ? { devoir: { enonce: e.consigne, pour: e.remise } } : {}) })),
+  }));
 }
 
 const ETATS: Record<Presence, string> = { present: 'Present', absent: 'Absent', retard: 'Retard' };
@@ -191,6 +205,25 @@ const premierNombre = (texte?: string) => (texte && /\d+/.exec(texte) ? Number(/
 
 /** Écritures Vie scolaire sur la passerelle ; les données touchées sont relues après chaque écriture. */
 export const vieScolaireHttp = {
+  /** Plus d'appel pour cette séance ; les familles sont prévenues par le serveur. */
+  async annulerSeance(seanceId: string, motif: string) {
+    await passerelle.post(`${BASE}/seances/${seanceId}/annulation`, { motif });
+    await chargerSeances();
+  },
+
+  async remplirCahier(seanceId: string, contenu: string, devoir?: { enonce: string; pour: string }) {
+    const se = vieScolaire.lire().seances.find((x) => x.id === seanceId);
+    if (!se) throw new ErreurApi(404, 'Séance introuvable.');
+    await passerelle.put(`${BASE}/seances/${seanceId}/cahier-de-textes`, {
+      classeId: se.classeId,
+      matiere: codeMatiere(se.matiere),
+      date: se.date,
+      contenu,
+      devoir: devoir ? { consigne: devoir.enonce, remise: devoir.pour } : null,
+    });
+    await chargerCahier();
+  },
+
   async validerAppel(seanceId: string, presences: Record<string, { statut: Presence; minutes?: number }>) {
     await passerelle.post(
       `${BASE}/seances/${seanceId}/appel`,

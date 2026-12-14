@@ -863,6 +863,7 @@ function SaisieAppreciations({ classeId, eleve, moyenne, matieres, fermer }: { c
             icone={Save}
             desactive={trop}
             onClick={() => {
+              if (!MODE_DEMO) return void reussir(() => evaluationHttp.ecrireAppreciations(eleve.id, { generale, matieres: parMatiere }), 'Appréciations enregistrées.').then((ok) => ok && fermer());
               actionsEvaluation.ecrireAppreciations(classeId, eleve.id, { generale, matieres: parMatiere });
               notifier('Appréciations enregistrées.');
               fermer();
@@ -984,7 +985,7 @@ export function ConseilClassePage() {
                   return clos ? (
                     <Badge ton={DECISIONS[d].ton}>{DECISIONS[d].libelle}</Badge>
                   ) : (
-                    <select className="input input-cell" value={d} aria-label="Décision" onChange={(e) => actionsEvaluation.decider(l.eleve.id, e.target.value as Decision)}>
+                    <select className="input input-cell" value={d} aria-label="Décision" onChange={(e) => (MODE_DEMO ? actionsEvaluation.decider(l.eleve.id, e.target.value as Decision) : void executer(() => evaluationHttp.decider(classe.id, l.eleve.id, e.target.value as Decision)))}>
                       {(Object.keys(DECISIONS) as Decision[]).map((k) => (
                         <option key={k} value={k}>
                           {DECISIONS[k].libelle}
@@ -1009,6 +1010,11 @@ export function ConseilClassePage() {
           libelleAction="Clôturer"
           fermer={fermerCloture}
           confirmer={() => {
+            if (!MODE_DEMO)
+              return void reussir(async () => {
+                for (const l of lignes) if (!ev.decisions[l.eleve.id]) await evaluationHttp.decider(classe.id, l.eleve.id, decisionProposee(l.moyenne));
+                await evaluationHttp.cloturerConseil(classe.id);
+              }, 'Conseil clôturé.');
             lignes.forEach((l) => !ev.decisions[l.eleve.id] && actionsEvaluation.decider(l.eleve.id, decisionProposee(l.moyenne)));
             actionsEvaluation.cloturerConseil(classe.id);
             notifier('Conseil clôturé.');
