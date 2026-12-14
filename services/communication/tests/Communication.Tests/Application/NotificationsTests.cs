@@ -10,6 +10,7 @@ using Communication.Application.Notifications.Commands.PurgerNotifications;
 using Communication.Application.Notifications.Envois;
 using Communication.Application.Preferences.Commands.ModifierPreferences;
 using Communication.Application.Preferences.Commands.RenouvelerQuotaSms;
+using Communication.Application.Preferences.Queries.MesPreferences;
 using Communication.Domain.Notifications;
 using Communication.Tests.Application.Fakes;
 using V1 = Communication.Contracts.V1;
@@ -83,6 +84,8 @@ public sealed class NotificationsTests : IDisposable
         _app.Utilisateur.Devient(Ecole, Roles.Parent);
         _app.Utilisateur.Id = parent;
         (await _app.Envoyer(new ModifierPreferencesCommand(LangueDto.Francais, [new ChoixCanal(CanalDto.Sms, EvenementDeclencheurDto.PaiementRecu, false)]))).IsSuccess.ShouldBeTrue();
+        var lues = (await _app.Envoyer(new MesPreferencesQuery())).Value;
+        lues.Desinscriptions.ShouldHaveSingleItem().ShouldBe(new DesinscriptionDto(CanalDto.Sms, EvenementDeclencheurDto.PaiementRecu));
 
         await Recevoir(new Finance.Contracts.V1.PaiementRecu(
             Guid.CreateVersion7(), Guid.CreateVersion7(), Eleve, 50_000, "XOF", "Especes", null, null, "REC-01-2026-000001", CommunicationDeTest.Maintenant));
