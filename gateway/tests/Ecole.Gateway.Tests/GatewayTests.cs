@@ -113,6 +113,25 @@ public sealed class GatewayTests(EchoServiceFixture echo) : IClassFixture<EchoSe
     }
 
     [Fact]
+    public async Task Derriere_le_proxy_le_debit_public_suit_l_ip_du_client()
+    {
+        var factory = Gateway(services: ["scolarite", "finance"], publicPermitLimit: 2).WithWebHostBuilder(b => b.UseSetting("Gateway:DerriereProxy", "true"));
+        using var client = Client(factory);
+
+        async Task<HttpStatusCode> Verifier(string ip)
+        {
+            using var requete = new HttpRequestMessage(HttpMethod.Get, "/api/finance/v1/recus/verification/abc");
+            requete.Headers.Add("X-Forwarded-For", ip);
+            requete.Headers.Add("X-Forwarded-Proto", "https");
+            return (await client.SendAsync(requete, TestContext.Current.CancellationToken)).StatusCode;
+        }
+
+        HttpStatusCode[] statuts = [await Verifier("41.85.1.1"), await Verifier("41.85.1.1"), await Verifier("41.85.1.1"), await Verifier("41.85.2.2")];
+
+        statuts.ShouldBe([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.OK]);
+    }
+
+    [Fact]
     public async Task Une_ecole_suspendue_est_refusee_avec_un_code_explicite()
     {
         var factory = Gateway().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEtatEcoles>(new EcolesSuspenduesDeTest(LesEtoiles))));
