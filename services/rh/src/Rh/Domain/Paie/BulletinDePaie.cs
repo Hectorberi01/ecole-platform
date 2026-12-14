@@ -47,5 +47,9 @@ public sealed class BulletinDePaie : Entity<BulletinDePaieId>
 
     internal void AjouterRetenue(string libelle, Money montant) => _retenues.Add(Retenue.Creer(libelle, montant));
 
+    /// <summary>Retire la prime ou la retenue ; faux si l'identifiant n'est ni l'une ni l'autre.</summary>
+    internal bool RetirerElement(Guid element) =>
+        _primes.RemoveAll(p => p.Id.Value == element) + _retenues.RemoveAll(r => r.Id.Value == element) > 0;
+
     internal void AjouterAvance(Money montant, DateOnly versee) => _avances.Add(Avance.Creer(montant, versee));
 }

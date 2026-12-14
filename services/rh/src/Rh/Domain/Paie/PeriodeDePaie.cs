@@ -75,6 +75,24 @@ public sealed class PeriodeDePaie : AggregateRoot<PeriodeDePaieId>, ITenantOwned
     public Result AjouterRetenue(EmployeId employe, string libelle, Money montant) =>
         Modifier(employe, libelle, montant, (bulletin, l, m) => bulletin.AjouterRetenue(l, m));
 
+    /// <summary>Prime ou retenue retirée tant que la paie n'est pas validée.</summary>
+    public Result RetirerElement(EmployeId employe, Guid element)
+    {
+        var verification = VerifierModifiable();
+        if (verification.IsFailure)
+        {
+            return verification;
+        }
+
+        var bulletin = _bulletins.SingleOrDefault(b => b.Employe == employe);
+        if (bulletin is null)
+        {
+            return Result.Failure(PaieErrors.BulletinIntrouvable);
+        }
+
+        return bulletin.RetirerElement(element) ? Result.Success() : Result.Failure(PaieErrors.ElementIntrouvable);
+    }
+
     /// <summary>Le cumul des avances du mois ne dépasse pas le plafond (par défaut la moitié du salaire de base).</summary>
     public Result AccorderAvance(EmployeId employe, Money montant, DateOnly versee)
     {

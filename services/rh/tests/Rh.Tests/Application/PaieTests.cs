@@ -5,7 +5,9 @@ using Rh.Application.Affectations.Commands.AffecterEnseignant;
 using Rh.Application.Contrats.Commands.SignerContrat;
 using Rh.Application.Echanges;
 using Rh.Application.Paie.Commands.AccorderAvance;
+using Rh.Application.Paie.Commands.AjouterElementPaie;
 using Rh.Application.Paie.Commands.PreparerPaie;
+using Rh.Application.Paie.Commands.RetirerElementPaie;
 using Rh.Application.Paie.Commands.ValiderPaie;
 using Rh.Application.Paie.Queries.MonBulletinDePaie;
 using Rh.Application.Personnel.Commands.EmbaucherEmploye;
@@ -13,7 +15,9 @@ using Rh.Application.Personnel.Commands.EnregistrerSortie;
 using Rh.Application.Temps.Commands.CloturerFeuillesDHeures;
 using Rh.Application.Temps.Commands.DeciderConge;
 using Rh.Application.Temps.Commands.DemanderConge;
+using Rh.Application.Temps.Commands.SoumettreMaFeuille;
 using Rh.Application.Temps.Commands.ValiderFeuilleDHeures;
+using Rh.Application;
 using Rh.Domain.Contrats;
 using Rh.Domain.Paie;
 using Rh.Domain.Temps;
@@ -58,6 +62,32 @@ public sealed class PaieTests : IDisposable
         _app.Utilisateur.Devient(Ecole, Roles.Enseignant);
         _app.Utilisateur.Id = _compte;
         (await _app.Envoyer(new MonBulletinDePaieQuery(2026, 10))).Value.Nom.ShouldBe("bulletin-2026-10.pdf");
+    }
+
+    [Fact]
+    public async Task Le_vacataire_soumet_sa_feuille_puis_les_primes_et_retenues_se_retirent_avant_validation()
+    {
+        var vacataire = await Embaucher(TypeContrat.Vacataire, taux: 3_000);
+        await Recevoir(new VieScolaire.Contracts.V1.SeanceEffectuee(Guid.CreateVersion7(), Guid.CreateVersion7(), vacataire, "MATHS", new DateOnly(2026, 10, 5), 120));
+        _app.Utilisateur.Devient(Ecole, Roles.Enseignant);
+        _app.Utilisateur.Id = _compte;
+
+        (await _app.Envoyer(new SoumettreMaFeuilleCommand(2026, 10))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new SoumettreMaFeuilleCommand(2026, 11))).Error.ShouldBe(RhErrors.FeuilleIntrouvable);
+        _app.Service<FeuillesEnMemoire>().Tous.Single().Statut.ShouldBe(StatutFeuille.Soumise);
+
+        _app.Utilisateur.Devient(Ecole, Roles.Directeur);
+        (await _app.Envoyer(new ValiderFeuilleDHeuresCommand(_app.Service<FeuillesEnMemoire>().Tous.Single().Id.Value))).IsSuccess.ShouldBeTrue();
+        _app.Utilisateur.Devient(Ecole, Roles.Comptable);
+        (await _app.Envoyer(new PreparerPaieCommand(2026, 10))).Value.ShouldBe(1);
+        (await _app.Envoyer(new AjouterElementPaieCommand(2026, 10, vacataire, true, "Prime d'examen", 5_000))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new AjouterElementPaieCommand(2026, 10, vacataire, false, "Retard", 1_000))).IsSuccess.ShouldBeTrue();
+
+        var bulletin = _app.Service<PeriodesEnMemoire>().Tous.Single().Bulletins.Single();
+        bulletin.Net.Amount.ShouldBe(10_000);
+        (await _app.Envoyer(new RetirerElementPaieCommand(2026, 10, vacataire, bulletin.Retenues.Single().Id.Value))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new RetirerElementPaieCommand(2026, 10, vacataire, Guid.CreateVersion7()))).Error.ShouldBe(PaieErrors.ElementIntrouvable);
+        bulletin.Net.Amount.ShouldBe(11_000);
     }
 
     [Fact]
