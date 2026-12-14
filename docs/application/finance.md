@@ -9,7 +9,7 @@
 | AccorderReduction | fondateur, directeur | Montant et motif ; échéancier recalculé. |
 | OuvrirCaisse / CloturerCaisse | caissier, intendant | Un poste n'a qu'une session ouverte ; écart enregistré à la clôture. |
 | EncaisserEspeces | caissier, intendant | Hors ligne (rejouée : une seule fois). Caisse ouverte obligatoire. Reçu `REC-{poste}-{année}-{n}` avec jeton de vérification. |
-| InitierPaiementMobileMoney | caissier, intendant, parent | Demande envoyée à la passerelle. |
+| InitierPaiementMobileMoney | parent (ses enfants), caissier | Demande envoyée à la passerelle, frais selon le réglage de l'école. Au guichet : caisse ouverte, opérateur ouvert à la caisse, paiement rattaché à la session (hors espèces du tiroir) ; suivi par ObtenirPaiement. |
 | ConfirmerPaiementMobileMoney | webhook (public, signature vérifiée par l'Api) | Idempotente ; reçu `REC-MM-…`, imputation. |
 | AnnulerRecu | intendant, directeur, fondateur | Motif ; imputations retirées, encaissement sorti de la caisse. |
 | DetecterEcheancesEnRetard | tâche quotidienne (système) | |

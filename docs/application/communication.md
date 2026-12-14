@@ -7,7 +7,7 @@
 | EnvoyerNotification | fondateur, directeur, système | Modèle de l'école (langue du destinataire, puis français) ou modèle par défaut. Canal : push, SMS (si quota), e-mail ; un canal en échec passe au suivant ; sinon abandon. |
 | ModifierModeleMessage | fondateur, directeur | Crée ou modifie le texte d'un événement pour une langue. |
 | ModifierPreferences | tout utilisateur connecté | Langue ; désinscription ou réinscription par canal et événement. |
-| EnvoyerMessage | personnel, parent | Ouvre une conversation ou y répond. |
+| EnvoyerMessage | personnel, parent | Ouvre une conversation ou y répond. Destinataires de l'école seulement : un parent écrit au personnel (liste lue chez Identité), le personnel au personnel et aux parents des élèves. |
 | PublierAnnonce | fondateur, directeur, censeur | Rédigée et publiée d'un coup. |
 | DemanderRendezVous / RepondreRendezVous | personnel, parent / l'interlocuteur | Motif obligatoire pour un refus. |
 | CrediterQuotaSms (interne) | CreditsSmsAchetes, AbonnementActive | |

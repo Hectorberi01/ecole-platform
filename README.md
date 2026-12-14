@@ -107,6 +107,19 @@ export Auth__DevSigningKey=<clé d'au moins 32 caractères>
 dotnet run --project services/scolarite/src/Scolarite
 ```
 
+## Prod locale (simulation de la production)
+
+```bash
+cp deploy/.env.prod.example deploy/.env.prod                 # secrets locaux (fichier non versionné)
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env.prod up -d --build
+dotnet run --project tools/Ecole.Amorcage -- --env deploy/.env.prod   # données cohérentes (groupe « Les Lauriers », 3 écoles)
+```
+
+- Images Release, environnement Production, migrations par l'utilisateur `{service}_proprietaire`, services soumis à la RLS ; seule la gateway est exposée (http://localhost:8080).
+- L'amorçage écrit `deploy/comptes-amorcage.md` (non versionné) : un compte par rôle et par école. Familles : connexion par téléphone, le code SMS est dans les logs de Communication (http://localhost:18888).
+- Mettre à jour un service : `docker compose … build <service>-migration` puis `docker compose … up -d --no-build <service>-migration <service>`.
+- Client de bureau sur cette prod : `VITE_API_MODE=http` (voir `clients/ecole-desktop/README.md`).
+
 ## Créer un service avec le modèle
 
 ```bash
