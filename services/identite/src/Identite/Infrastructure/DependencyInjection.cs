@@ -25,7 +25,7 @@ public static class DependencyInjection
         services.AddIdentiteTenancy(configuration);
         services.AddEcoleDbContext<IdentiteDbContext>(DatabaseConnectionName);
         services.AddEcoleMessaging<IdentiteDbContext>(configuration, MessagingRegistration.Configure);
-        services.AddIdentiteOpenIddict();
+        services.AddIdentiteOpenIddict(configuration);
 
         services.AddScoped<IUtilisateurRepository, UtilisateurRepository>();
         services.AddScoped<IEcoleRepository, EcoleRepository>();

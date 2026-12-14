@@ -138,6 +138,10 @@ services:
       OTEL_SERVICE_NAME: identite
       ConnectionStrings__identite-db: Server=sqlserver,1433;Database=identite_db;User Id=identite_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Identite__CleEmpreinte: ${IDENTITE_CLE_EMPREINTE:?à définir dans deploy/.env.prod}
+      # Clé RSA privée PKCS#8 (DER) en base64 : openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -outform DER | base64
+      Identite__Signature__Cle: ${IDENTITE_CLE_SIGNATURE:?à définir dans deploy/.env.prod}
+      # Rotation : l'ancienne clé, publiée le temps que ses jetons expirent (15 min suffisent pour les jetons d'accès).
+      Identite__Signature__ClePrecedente: ${IDENTITE_CLE_SIGNATURE_PRECEDENTE:-}
     depends_on:
       identite-migration: { condition: service_completed_successfully }
       kafka: { condition: service_healthy }

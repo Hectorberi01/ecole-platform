@@ -119,6 +119,8 @@ Aucun secret dans le dépôt : user-secrets en développement, secrets chiffrés
 | `Auth:DevSigningKey` | tous | Développement : jetons signés, et à défaut empreintes (Identité) et clé des montants (RH). |
 | `Identite:CleEmpreinte` | Identité | HMAC des OTP et jetons de rafraîchissement. |
 | `Rh:CleChiffrementMontants` | RH | Clé AES-256 (base64). La perdre rend les montants illisibles : à sauvegarder avec les secrets du cluster. |
+| `Identite:Signature:Cle` | Identité | Clé RSA privée PKCS#8 (DER, base64) qui signe les jetons ; le kid publié (JWKS) en découle et ne change pas au redémarrage. Sans elle (développement, tests) : clé éphémère. |
+| `Identite:Signature:ClePrecedente` | Identité | Rotation : l'ancienne clé, encore publiée le temps que ses jetons expirent, puis retirée. |
 | `Administratif:UrlPublique` | Administratif | Adresse publique de la passerelle pour le QR. |
 | `Webhooks:MobileMoney:{operateur}:Secret` | Finance | HMAC des webhooks. |
 | `Stockage:CleAcces`, `Stockage:CleSecrete` | services à fichiers | Accès MinIO (développement : mot de passe généré par l'AppHost). |
