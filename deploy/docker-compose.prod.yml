@@ -425,8 +425,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       OTEL_SERVICE_NAME: gateway
-      # Client de bureau en développement (Vite) : appels directs à la gateway.
+      # Client de bureau : Vite en développement, app packagée (ecole://app).
       Gateway__OriginesAutorisees__0: http://localhost:5173
+      Gateway__OriginesAutorisees__1: ecole://app
       ConnectionStrings__redis: redis:6379
       Auth__Authority: http://identite:8080
       OTEL_EXPORTER_OTLP_ENDPOINT: http://aspire-dashboard:18889
