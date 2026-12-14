@@ -37,6 +37,11 @@ internal sealed class RafraichirSessionHandler(
             return IdentiteErrors.CompteBloque;
         }
 
+        if (utilisateur.EstDesactive)
+        {
+            return IdentiteErrors.CompteDesactive;
+        }
+
         return await ouverture.EmettreAsync(utilisateur, session, nouveau, request.EcoleId, cancellationToken);
     }
 }

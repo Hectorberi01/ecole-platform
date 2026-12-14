@@ -15,6 +15,9 @@ internal sealed class EcoleConfiguration : IEntityTypeConfiguration<Ecole>
         builder.Property(e => e.Id).ValueGeneratedNever();
         builder.Property(e => e.Nom).EnValeur(150);
         builder.Property(e => e.MotifSuspension).HasMaxLength(500);
+        builder.Property(e => e.Adresse).HasMaxLength(Ecole.LongueurAdresse);
+        builder.Property(e => e.Telephone).HasMaxLength(30);
+        builder.Property(e => e.Email).HasMaxLength(254);
         builder.HasIndex(e => e.Groupe);
         builder.ComplexProperty(e => e.Parametres, p =>
         {

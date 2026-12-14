@@ -12,6 +12,8 @@ public static class TenantsErrors
 
     public static readonly Error DeviseInvalide = Error.Validation("ecole.devise-invalide", "La devise est un code ISO à 3 lettres (XOF dans l'UEMOA).");
 
+    public static readonly Error AdresseInvalide = Error.Validation("ecole.adresse-invalide", $"L'adresse fait au plus {Ecole.LongueurAdresse} caractères.");
+
     public static readonly Error LogoInvalide = Error.Validation("ecole.logo-invalide", "La référence du logo est invalide.");
 
     public static readonly Error MotifObligatoire = Error.Validation("ecole.motif-obligatoire", "Le motif de suspension est obligatoire.");

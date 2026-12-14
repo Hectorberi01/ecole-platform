@@ -18,6 +18,6 @@ internal sealed class ParametresEcoleHandler(IEcoleRepository ecoles, IUtilisate
         }
 
         var p = ecole.Parametres;
-        return new ParametresEcoleDto(ecole.Nom.Valeur, p.TypePeriode.VersDto(), p.Bareme, p.Devise, p.Logo);
+        return new ParametresEcoleDto(ecole.Nom.Valeur, p.TypePeriode.VersDto(), p.Bareme, p.Devise, p.Logo, ecole.Adresse, ecole.Telephone, ecole.Email);
     }
 }

@@ -5,6 +5,9 @@ using Identite.Application.Autorisations.Commands.RetirerRole;
 using Identite.Application.Comptes.Commands.CreerCompteEleve;
 using Identite.Application.Comptes.Commands.CreerComptePersonnel;
 using Identite.Application.Comptes.Commands.DebloquerUtilisateur;
+using Identite.Application.Comptes.Commands.DesactiverCompte;
+using Identite.Application.Comptes.Commands.ReactiverCompte;
+using Identite.Application.Comptes.Commands.ReinitialiserMotDePasse;
 using Identite.Application.Comptes.Queries.ListerInterlocuteurs;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
 
@@ -38,6 +41,16 @@ internal static class UtilisateursEndpoints
         utilisateurs.MapDelete("/{id:guid}/roles/{attributionId:guid}", (Guid id, Guid attributionId, ISender sender, CancellationToken ct) =>
                 sender.Send(new RetirerRoleCommand(id, attributionId), ct).SansContenu())
             .Pour<RetirerRoleCommand>();
+
+        utilisateurs.MapPost("/{id:guid}/mot-de-passe/reinitialisation", (Guid id, ISender sender, CancellationToken ct) =>
+                sender.Send(new ReinitialiserMotDePasseCommand(id), ct).Ok())
+            .Pour<ReinitialiserMotDePasseCommand>();
+
+        utilisateurs.MapPost("/{id:guid}/desactivation", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new DesactiverCompteCommand(id), ct).SansContenu())
+            .Pour<DesactiverCompteCommand>();
+
+        utilisateurs.MapPost("/{id:guid}/reactivation", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ReactiverCompteCommand(id), ct).SansContenu())
+            .Pour<ReactiverCompteCommand>();
 
         utilisateurs.MapPost("/{id:guid}/deblocage", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new DebloquerUtilisateurCommand(id), ct).SansContenu())
             .Pour<DebloquerUtilisateurCommand>();

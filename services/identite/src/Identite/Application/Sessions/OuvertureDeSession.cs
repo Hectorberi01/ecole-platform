@@ -23,6 +23,11 @@ internal sealed class OuvertureDeSession(
             return IdentiteErrors.CompteBloque;
         }
 
+        if (utilisateur.EstDesactive)
+        {
+            return IdentiteErrors.CompteDesactive;
+        }
+
         var appareil = Appareil.Depuis(appareilId, appareilLibelle ?? string.Empty);
         if (appareil.IsFailure)
         {

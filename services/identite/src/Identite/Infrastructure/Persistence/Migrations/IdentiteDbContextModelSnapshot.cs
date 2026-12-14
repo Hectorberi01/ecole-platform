@@ -454,9 +454,19 @@ namespace Identite.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<string>("Adresse")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("adresse");
+
                     b.Property<DateTimeOffset>("CreeeLe")
                         .HasColumnType("datetimeoffset")
                         .HasColumnName("creee_le");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(254)
+                        .HasColumnType("nvarchar(254)")
+                        .HasColumnName("email");
 
                     b.Property<Guid?>("Groupe")
                         .HasColumnType("uniqueidentifier")
@@ -478,6 +488,11 @@ namespace Identite.Infrastructure.Persistence.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("nvarchar(60)")
                         .HasColumnName("statut");
+
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("telephone");
 
                     b.Property<byte[]>("VersionLigne")
                         .IsConcurrencyToken()

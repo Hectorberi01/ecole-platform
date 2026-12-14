@@ -36,6 +36,15 @@ public sealed class Ecole : AggregateRoot<EcoleId>
 
     public string? MotifSuspension { get; private set; }
 
+    public const int LongueurAdresse = 200;
+
+    /// <summary>Coordonnées imprimées sur les reçus, bulletins et documents.</summary>
+    public string? Adresse { get; private set; }
+
+    public string? Telephone { get; private set; }
+
+    public string? Email { get; private set; }
+
     public bool EstActive => Statut == StatutEcole.Active;
 
     /// <summary>L'identifiant vient de Plateforme (EcoleProvisionnee) : la même école garde le même identifiant partout.</summary>
@@ -66,6 +75,68 @@ public sealed class Ecole : AggregateRoot<EcoleId>
 
         Parametres = parametres;
         Raise(new ParametresEcoleModifies(Id, parametres.TypePeriode, parametres.Bareme, parametres.Devise, temps.GetUtcNow()));
+        return Result.Success();
+    }
+
+    /// <summary>Champ vide : effacé. Téléphone et e-mail validés comme ceux des comptes.</summary>
+    public Result ModifierCoordonnees(string? adresse, string? telephone, string? email)
+    {
+        if (!EstActive)
+        {
+            return Result.Failure(TenantsErrors.EcoleSuspendue);
+        }
+
+        adresse = string.IsNullOrWhiteSpace(adresse) ? null : adresse.Trim();
+        if (adresse?.Length > LongueurAdresse)
+        {
+            return Result.Failure(TenantsErrors.AdresseInvalide);
+        }
+
+        Comptes.Telephone? tel = null;
+        if (!string.IsNullOrWhiteSpace(telephone))
+        {
+            var lu = Comptes.Telephone.Depuis(telephone);
+            if (lu.IsFailure)
+            {
+                return Result.Failure(lu.Error);
+            }
+
+            tel = lu.Value;
+        }
+
+        Comptes.Email? courriel = null;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            var lu = Comptes.Email.Depuis(email);
+            if (lu.IsFailure)
+            {
+                return Result.Failure(lu.Error);
+            }
+
+            courriel = lu.Value;
+        }
+
+        Adresse = adresse;
+        Telephone = tel?.Numero;
+        Email = courriel?.Valeur;
+        return Result.Success();
+    }
+
+    /// <summary>Clé du logo dans le stockage de fichiers ; null : retiré.</summary>
+    public Result ChangerLogo(string? cle)
+    {
+        if (!EstActive)
+        {
+            return Result.Failure(TenantsErrors.EcoleSuspendue);
+        }
+
+        var parametres = ParametresEcole.Creer(Parametres.TypePeriode, Parametres.Bareme, Parametres.Devise, cle);
+        if (parametres.IsFailure)
+        {
+            return Result.Failure(parametres.Error);
+        }
+
+        Parametres = parametres.Value;
         return Result.Success();
     }
 

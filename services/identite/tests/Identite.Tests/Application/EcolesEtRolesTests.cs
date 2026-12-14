@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Behaviors;
 using BuildingBlocks.Application.Lecture;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
@@ -7,8 +8,11 @@ using Identite.Application.Autorisations.Queries.ObtenirMesContextes;
 using Identite.Application.Comptes.Commands.DebloquerUtilisateur;
 using Identite.Application.Comptes.Queries.ListerUtilisateursEcole;
 using Identite.Application.Echanges;
+using Identite.Application.Ecoles.Commands.ChangerLogoEcole;
 using Identite.Application.Ecoles.Commands.CreerEcole;
+using Identite.Application.Ecoles.Commands.ModifierCoordonneesEcole;
 using Identite.Application.Ecoles.Commands.ModifierParametresEcole;
+using Identite.Application.Ecoles.Queries.LogoEcole;
 using Identite.Application.Ecoles.Queries.ParametresEcole;
 using Identite.Application;
 using Identite.Domain.Autorisations;
@@ -45,6 +49,35 @@ public sealed class EcolesEtRolesTests : IDisposable
         (await _app.Envoyer(new ModifierParametresEcoleCommand(TypePeriodeDto.Semestre, 20, "XOF"))).IsSuccess.ShouldBeTrue();
 
         _app.Publicateur.De<V1.ParametresEcoleModifies>().ShouldHaveSingleItem().TypePeriode.ShouldBe("Semestre");
+    }
+
+    [Fact]
+    public async Task Le_directeur_enregistre_les_coordonnees_et_le_logo()
+    {
+        _app.AjouterEcole(Ecoles.LesEtoiles);
+        _app.Utilisateur.Devient(Ecoles.LesEtoiles.Value, Roles.Directeur);
+
+        (await _app.Envoyer(new ModifierCoordonneesEcoleCommand(" Quartier Tankpè ", "+229 01 97 00 00 01", "contact@lesetoiles.bj"))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new ModifierCoordonneesEcoleCommand(null, "12", null))).IsFailure.ShouldBeTrue();
+        using var image = new MemoryStream([0x89, 0x50, 0x4E, 0x47]);
+        (await _app.Envoyer(new ChangerLogoEcoleCommand(image, "logo.png"))).IsSuccess.ShouldBeTrue();
+
+        var lus = (await _app.Envoyer(new ParametresEcoleQuery())).Value;
+        lus.Adresse.ShouldBe("Quartier Tankpè");
+        lus.Email.ShouldBe("contact@lesetoiles.bj");
+        lus.Logo.ShouldNotBeNull();
+        var logo = (await _app.Envoyer(new LogoEcoleQuery())).Value;
+        (logo.TypeContenu, logo.Contenu.Length).ShouldBe(("image/png", 4));
+    }
+
+    [Fact]
+    public async Task Le_logo_est_une_image_png_ou_jpg()
+    {
+        _app.AjouterEcole(Ecoles.LesEtoiles);
+        _app.Utilisateur.Devient(Ecoles.LesEtoiles.Value, Roles.Fondateur);
+        using var fichier = new MemoryStream([1, 2, 3]);
+
+        await Should.ThrowAsync<RequestValidationException>(() => _app.Envoyer(new ChangerLogoEcoleCommand(fichier, "logo.gif")));
     }
 
     [Fact]

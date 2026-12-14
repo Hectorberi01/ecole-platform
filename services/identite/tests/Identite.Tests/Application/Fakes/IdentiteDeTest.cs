@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Documents;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Testing;
 using Identite.Application;
@@ -31,6 +32,8 @@ public static class IdentiteDeTest
         s.AddSingleton<IHacheurSecret>(sp => sp.GetRequiredService<HacheurDeTest>());
         s.AddSingleton<IEmetteurJetons, EmetteurDeTest>();
         s.AddScoped<ILecteurIdentite, LecteurIdentiteEnMemoire>();
+        s.AddSingleton<StockageEnMemoire>();
+        s.AddSingleton<IStockageFichiers>(sp => sp.GetRequiredService<StockageEnMemoire>());
     }
 
     public static Ecole AjouterEcole(this ApplicationDeTest app, EcoleId id, string nom = "Complexe scolaire Les Étoiles")

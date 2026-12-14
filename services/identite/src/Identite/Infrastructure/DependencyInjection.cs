@@ -1,5 +1,6 @@
 using Identite.Infrastructure.Jobs;
 using BuildingBlocks.Adapters.Redis;
+using BuildingBlocks.Adapters.Stockage;
 using BuildingBlocks.Messaging;
 using BuildingBlocks.Persistence;
 using BuildingBlocks.Persistence.Socle;
@@ -36,6 +37,7 @@ public static class DependencyInjection
         services.AddSingleton<IEmetteurJetons, EmetteurJetons>();
 
         // Limites OTP par IP et par numéro (Redis).
+        services.AddStockageObjets(configuration, "identite");
         services.AddRedisEcole(configuration);
 
         services.AddTachesIdentite(configuration);

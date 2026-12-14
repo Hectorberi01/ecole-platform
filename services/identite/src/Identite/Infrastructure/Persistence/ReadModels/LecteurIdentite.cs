@@ -73,7 +73,7 @@ internal sealed class LecteurIdentite(IdentiteDbContext db) : ILecteurIdentite
             {
                 var premiere = g.First();
                 var roles = g.Select(l => new RoleDto(l.AttributionId, NomRole(l.Role, l.Etat), l.ClasseId)).ToList();
-                return new UtilisateurEcoleDto(premiere.Id, premiere.Nom, premiere.Telephone, premiere.Email, premiere.Statut == nameof(StatutUtilisateur.Bloque), roles);
+                return new UtilisateurEcoleDto(premiere.Id, premiere.Nom, premiere.Telephone, premiere.Email, premiere.Statut == nameof(StatutUtilisateur.Bloque), roles, premiere.Statut == nameof(StatutUtilisateur.Desactive));
             })
             .Where(u => role is null || u.Roles.Any(r => r.Role == role))
             .ToList();

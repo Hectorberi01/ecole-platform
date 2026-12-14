@@ -43,6 +43,8 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 
     public bool EstBloque => Statut == StatutUtilisateur.Bloque;
 
+    public bool EstDesactive => Statut == StatutUtilisateur.Desactive;
+
     /// <summary>Parent ou élève : connexion par téléphone + OTP.</summary>
     public static Utilisateur CreerAvecTelephone(NomAffiche nom, Telephone telephone, TimeProvider temps)
     {
@@ -111,6 +113,29 @@ public sealed class Utilisateur : AggregateRoot<UtilisateurId>
 
         Statut = StatutUtilisateur.Actif;
         Raise(new UtilisateurDebloque(Id, temps.GetUtcNow()));
+        return Result.Success();
+    }
+
+    /// <summary>Plus de connexion possible ; rôles et historique conservés.</summary>
+    public Result Desactiver()
+    {
+        if (Statut == StatutUtilisateur.Desactive)
+        {
+            return Result.Failure(ComptesErrors.TransitionInterdite(Statut, StatutUtilisateur.Desactive));
+        }
+
+        Statut = StatutUtilisateur.Desactive;
+        return Result.Success();
+    }
+
+    public Result Reactiver()
+    {
+        if (Statut != StatutUtilisateur.Desactive)
+        {
+            return Result.Failure(ComptesErrors.TransitionInterdite(Statut, StatutUtilisateur.Actif));
+        }
+
+        Statut = StatutUtilisateur.Actif;
         return Result.Success();
     }
 
