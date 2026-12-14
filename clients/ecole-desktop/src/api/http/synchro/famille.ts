@@ -163,6 +163,7 @@ interface DocumentsApi {
 interface TransfertApi {
   id: string;
   eleveId: string;
+  ecoleAccueilId: string;
   statut: 'Demande' | 'Consenti' | 'Accepte' | 'Differe' | 'Libere' | 'DossierTransfere' | 'Transfere' | 'Accueilli' | 'Annule';
   demandeeLe: string;
   motifReport: string | null;
@@ -214,8 +215,19 @@ async function chargerDocuments(eleves: Eleve[]) {
   administratif.modifier((a) => ({ ...a, demandes, registre }));
 }
 
-/** Départs par transfert ; le nom de l'école d'accueil n'est pas encore lisible (pas d'annuaire des écoles). */
+/** Écoles de la plateforme où demander un transfert (annuaire de Scolarité). */
+export interface EcoleAccueil {
+  id: string;
+  nom: string;
+  memeGroupe: boolean;
+}
+
+let annuaire: EcoleAccueil[] = [];
+export const ecolesAccueil = () => annuaire;
+
+/** Départs par transfert, avec le nom de l'école d'accueil. */
 async function chargerTransferts(eleves: Eleve[]) {
+  annuaire = await passerelle.get<EcoleAccueil[]>('/api/scolarite/v1/transferts/ecoles');
   const listes = await Promise.all(eleves.map((e) => passerelle.get<TransfertApi[]>(`/api/scolarite/v1/transferts?eleveId=${e.id}`)));
   const transferts: Transfert[] = listes.flat().map((t) => {
     const e = eleves.find((x) => x.id === t.eleveId);
@@ -224,13 +236,13 @@ async function chargerTransferts(eleves: Eleve[]) {
       eleveId: t.eleveId,
       eleveNom: e ? `${e.prenoms} ${e.nom}` : '',
       sens: 'sortant',
-      ecoleAutre: 'École d’accueil',
+      ecoleAutre: annuaire.find((x) => x.id === t.ecoleAccueilId)?.nom ?? 'École d’accueil',
       classeSouhaitee: '',
       date: t.demandeeLe.slice(0, 10),
       etape: ETAPES[t.statut],
       ...(t.statut === 'Differe' ? { differe: t.motifReport ?? 'Différé' } : {}),
       ...(t.statut === 'Annule' ? { annule: t.motifAnnulation ?? 'Annulé' } : {}),
-      memeGroupe: false,
+      memeGroupe: annuaire.find((x) => x.id === t.ecoleAccueilId)?.memeGroupe ?? false,
     };
   });
   scolarite.modifier((s) => ({ ...s, transferts }));
@@ -294,6 +306,21 @@ export const familleHttp = {
     const pdf = await passerelle.fichier(`/api/administratif/v1/documents/${id}`);
     window.open(URL.createObjectURL(pdf), '_blank');
   },
+
+  /** La demande n'emporte pas le consentement : le parent le donne ensuite avec un code SMS. */
+  async demanderTransfert(eleveId: string, ecoleAccueilId: string) {
+    await passerelle.post('/api/scolarite/v1/transferts', { eleveId, ecoleAccueilId });
+    await chargerTransferts(scolarite.lire().eleves);
+  },
+
+  /** Refus avant consentement, ou annulation tant que l'élève n'est pas libéré. */
+  async annulerTransfert(id: string, motif: string) {
+    await passerelle.post(`/api/scolarite/v1/transferts/${id}/annulation`, { motif });
+    await chargerTransferts(scolarite.lire().eleves);
+  },
+
+  /** Code envoyé au téléphone du compte (simulateur local : journaux de Communication). */
+  demanderCodeConfirmation: () => passerelle.post('/api/identite/v1/auth/otp/moi'),
 
   async consentirTransfert(id: string, code: string) {
     await passerelle.post(`/api/scolarite/v1/transferts/${id}/consentement`, { code });

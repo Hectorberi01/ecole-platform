@@ -205,6 +205,18 @@ export const scolariteHttp = {
     if (recharger) await chargerFiche(eleveId);
   },
 
+  /** Le compte parent suit l'élève : Identité détache l'ancien compte. Contact principal : le premier tuteur restant le devient. */
+  async detacherTuteur(eleveId: string, tuteurId: string) {
+    await passerelle.delete(`${BASE}/eleves/${eleveId}/tuteurs/${tuteurId}`);
+    await chargerFiche(eleveId);
+  },
+
+  /** Vaut pour tous les enfants du tuteur ; le compte parent passe au nouveau numéro. */
+  async modifierTelephoneTuteur(eleveId: string, tuteurId: string, telephone: string) {
+    await passerelle.put(`${BASE}/tuteurs/${tuteurId}/telephone`, { telephone });
+    await chargerFiche(eleveId);
+  },
+
   async demanderInscription(eleveId: string, classeId: string) {
     await passerelle.post(`${BASE}/inscriptions`, { eleveId, classeId });
     await chargerScolarite();

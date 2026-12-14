@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowRightLeft, Ban, CalendarX, CheckCircle2, ClipboardList, FilePlus2, FileText, Loader2, Printer, ScrollText, SearchX, Upload, UserRound, Wallet } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
 import { reussir } from '../../api/http/executer';
-import { familleHttp, TYPES_DOCUMENT_API } from '../../api/http/synchro/famille';
+import { ecolesAccueil, familleHttp, TYPES_DOCUMENT_API } from '../../api/http/synchro/famille';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { QrVerification } from '../../components/document';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte, Zone } from '../../components/formulaire';
@@ -618,7 +618,7 @@ export function TransfertsFamillePage() {
           danger
           fermer={fermerRefus}
           confirmer={(m) => {
-            if (!MODE_DEMO) return notifier('Refus par le parent : pas encore branché sur le serveur. Contactez l’école.', 'critique');
+            if (!MODE_DEMO) return void reussir(() => familleHttp.annulerTransfert(refus.id, `Refusé par le parent${m ? ` : ${m}` : ''}`), 'Transfert refusé.');
             actionsScolarite.refuserTransfert(refus.id, `Refusé par le parent${m ? ` : ${m}` : ''}`);
             notifier('Transfert refusé.', 'info');
           }}
@@ -633,7 +633,7 @@ export function TransfertsFamillePage() {
           danger
           fermer={fermerAnnulation}
           confirmer={(m) => {
-            if (!MODE_DEMO) return notifier('Annulation par le parent : pas encore branchée sur le serveur. Contactez l’école.', 'critique');
+            if (!MODE_DEMO) return void reussir(() => familleHttp.annulerTransfert(annulation.id, `Annulé par le parent : ${m}`), 'Transfert annulé.');
             actionsScolarite.refuserTransfert(annulation.id, `Annulé par le parent : ${m}`);
             notifier('Transfert annulé.', 'info');
           }}
@@ -648,6 +648,7 @@ function ConsentirTransfert({ t, prenom, fermer }: { t: Transfert; prenom: strin
   const { ecole, compte } = useSession();
   const [code, setCode] = useState('');
   const [erreur, setErreur] = useState<string | null>(null);
+  const [envoye, setEnvoye] = useState(false);
   return (
     <Dialogue
       titre={`Consentir au transfert de ${prenom}`}
@@ -655,6 +656,11 @@ function ConsentirTransfert({ t, prenom, fermer }: { t: Transfert; prenom: strin
       actions={
         <>
           <Bouton onClick={fermer}>Plus tard</Bouton>
+          {!MODE_DEMO && (
+            <Bouton onClick={() => void reussir(() => familleHttp.demanderCodeConfirmation(), 'Code envoyé par SMS.').then((ok) => ok && setEnvoye(true))}>
+              {envoye ? 'Renvoyer le code' : 'Recevoir le code'}
+            </Bouton>
+          )}
           <Bouton
             variante="primaire"
             desactive={!/^\d{6}$/.test(code)}
@@ -724,8 +730,11 @@ export function DemanderTransfertParentPage() {
   const [ecole, setEcole] = useState('');
   const eleve = enfants.find((e) => e.id === eleveId);
   const [classe, setClasse] = useState<string>(eleve ? (classeDe(etat, eleve.classeId)?.niveau ?? '') : '');
-  const suggestions = recherche.trim().length >= 2 ? ANNUAIRE_ECOLES.filter((e) => e.toLowerCase().includes(recherche.toLowerCase())) : [];
-  const memeGroupe = ECOLES_DU_GROUPE.includes(ecole);
+  // Mode http : l'annuaire vient du serveur ; « ecole » porte alors l'identifiant de l'école choisie.
+  const annuaire = MODE_DEMO ? ANNUAIRE_ECOLES.map((nom) => ({ id: nom, nom, memeGroupe: ECOLES_DU_GROUPE.includes(nom) })) : ecolesAccueil();
+  const suggestions = recherche.trim().length >= 2 ? annuaire.filter((e) => e.nom.toLowerCase().includes(recherche.toLowerCase())) : [];
+  const choisie = annuaire.find((e) => e.id === ecole);
+  const memeGroupe = choisie?.memeGroupe ?? false;
   return (
     <>
       <PageHeader titre="Demander un transfert" retour="/transfert" />
@@ -752,7 +761,7 @@ export function DemanderTransfertParentPage() {
               <Champ libelle="École d’accueil" aide="Écoles qui utilisent la plateforme" large>
                 {ecole ? (
                   <div className="readonly-field">
-                    {ecole}{' '}
+                    {choisie?.nom ?? ecole}{' '}
                     <button className="link" onClick={() => setEcole('')}>
                       changer
                     </button>
@@ -762,8 +771,8 @@ export function DemanderTransfertParentPage() {
                     <Texte valeur={recherche} onChange={setRecherche} placeholder="Nom de l’école" />
                     <div className="suggestions">
                       {suggestions.map((e) => (
-                        <button key={e} onClick={() => setEcole(e)}>
-                          {e}
+                        <button key={e.id} onClick={() => setEcole(e.id)}>
+                          {e.nom}
                         </button>
                       ))}
                     </div>
@@ -772,15 +781,14 @@ export function DemanderTransfertParentPage() {
               </Champ>
             </Formulaire>
             <p className="callout callout-info">
-              En envoyant la demande, vous donnez votre consentement. {memeGroupe ? 'Même groupe scolaire : le dossier passe sans délai.' : 'L’école d’accueil doit ensuite accepter, puis l’école actuelle libérer l’élève.'}
+              {MODE_DEMO ? 'En envoyant la demande, vous donnez votre consentement.' : 'Vous confirmerez ensuite la demande avec le code reçu par SMS.'} {memeGroupe ? 'Même groupe scolaire : le dossier passe sans délai.' : 'L’école d’accueil doit ensuite accepter, puis l’école actuelle libérer l’élève.'}
             </p>
             <div className="wizard-actions">
               <Bouton
                 variante="primaire"
                 desactive={!eleve || !ecole || !classe}
                 onClick={() => {
-                  // Le serveur attend l'identifiant de l'école d'accueil : pas encore d'annuaire des écoles lisible par les familles.
-                  if (!MODE_DEMO) return notifier('Demande de transfert par le parent : pas encore branchée sur le serveur. Contactez l’école.', 'critique');
+                  if (!MODE_DEMO) return void reussir(() => familleHttp.demanderTransfert(eleveId, ecole), 'Demande de transfert envoyée. Confirmez-la avec le code SMS.').then((ok) => ok && naviguer('/transfert'));
                   actionsScolarite.demanderTransfert(eleveId, ecole, classe, memeGroupe, 'parent');
                   notifier('Demande de transfert envoyée.');
                   naviguer('/transfert');

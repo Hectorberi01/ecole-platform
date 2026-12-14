@@ -14,7 +14,7 @@ import { useSession } from '../../session/SessionContext';
 import type { Route } from '../registre';
 import { Initiales } from '../scolarite/commun';
 import { MODE_DEMO } from '../../api/client';
-import { reussir } from '../../api/http/executer';
+import { executer, reussir } from '../../api/http/executer';
 import { communicationHttp, type Interlocuteur } from '../../api/http/synchro/communication';
 
 // 138-140. Conversations
@@ -134,7 +134,114 @@ function Fil({ conv }: { conv: Conversation }) {
   );
 }
 
+const ROLES_PERSONNEL: Record<string, string> = { directeur: 'Direction', censeur: 'Censeur', secretaire: 'Secrétariat', surveillant: 'Surveillance', enseignant: 'Enseignant' };
+
+/** Mode http : parents retrouvés par le nom de l'enfant (Communication), personnel de l'école (Identité). */
+function NouvelleConversationHttp({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
+  const { role } = useSession();
+  const famille = role === 'parent';
+  const [type, setType] = useState<'parent' | 'personnel'>(famille ? 'personnel' : 'parent');
+  const [q, setQ] = useState('');
+  const [dest, setDest] = useState<{ id: string; nom: string; role: string } | null>(null);
+  const [sujet, setSujet] = useState('');
+  const [texte, setTexte] = useState('');
+  const [personnel, setPersonnel] = useState<Interlocuteur[]>([]);
+  const [parents, setParents] = useState<Array<{ id: string; nom: string; role: string }>>([]);
+  useEffect(() => {
+    void communicationHttp.interlocuteurs().then(setPersonnel, () => setPersonnel([]));
+  }, []);
+  useEffect(() => {
+    if (type !== 'parent' || q.trim().length < 2) return setParents([]);
+    const t = setTimeout(() => {
+      void communicationHttp.rechercherParents(q.trim()).then(
+        (l) => setParents(l.map((p) => ({ id: p.utilisateurId, nom: p.nom, role: `Parent de ${p.eleve}` }))),
+        () => setParents([]),
+      );
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, type]);
+  const suggestions =
+    type === 'parent'
+      ? parents
+      : personnel
+          .filter((p) => q.trim().length < 2 || p.nom.toLowerCase().includes(q.toLowerCase()) || (ROLES_PERSONNEL[p.role] ?? '').toLowerCase().includes(q.toLowerCase()))
+          .slice(0, 8)
+          .map((p) => ({ id: p.id, nom: p.nom, role: ROLES_PERSONNEL[p.role] ?? p.role }));
+  return (
+    <Dialogue
+      titre="Nouvelle conversation"
+      fermer={fermer}
+      actions={
+        <>
+          <Bouton onClick={fermer}>Annuler</Bouton>
+          <Bouton
+            variante="primaire"
+            desactive={!dest || !texte.trim()}
+            onClick={() =>
+              void executer(() => communicationHttp.nouvelleConversation(dest!.id, sujet.trim() || 'Sans objet', texte.trim()), 'Message envoyé.').then((id) => {
+                if (typeof id === 'string') ouverte(id);
+              })
+            }
+          >
+            Envoyer
+          </Bouton>
+        </>
+      }
+    >
+      {!famille && (
+        <div className="radio-list radio-row">
+          {(['parent', 'personnel'] as const).map((t) => (
+            <label key={t} className={`radio-card ${type === t ? 'on' : ''}`}>
+              <input
+                type="radio"
+                checked={type === t}
+                onChange={() => {
+                  setType(t);
+                  setDest(null);
+                }}
+              />
+              <strong>{t === 'parent' ? 'Parent d’un élève' : 'Personnel de l’école'}</strong>
+            </label>
+          ))}
+        </div>
+      )}
+      <Champ libelle="Destinataire">
+        {dest ? (
+          <div className="readonly-field">
+            {dest.nom} · {dest.role}{' '}
+            <button className="link" onClick={() => setDest(null)}>
+              changer
+            </button>
+          </div>
+        ) : (
+          <>
+            <Texte valeur={q} onChange={setQ} placeholder={type === 'parent' ? 'Nom de l’élève' : 'Nom ou fonction'} />
+            <div className="suggestions">
+              {suggestions.map((s) => (
+                <button key={s.id + s.role} onClick={() => setDest(s)}>
+                  {s.nom} · {s.role}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </Champ>
+      <Champ libelle="Objet">
+        <Texte valeur={sujet} onChange={setSujet} />
+      </Champ>
+      <Champ libelle="Message">
+        <Zone valeur={texte} onChange={setTexte} />
+      </Champ>
+    </Dialogue>
+  );
+}
+
 function NouvelleConversation({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
+  if (!MODE_DEMO) return <NouvelleConversationHttp fermer={fermer} ouverte={ouverte} />;
+  return <NouvelleConversationDemo fermer={fermer} ouverte={ouverte} />;
+}
+
+function NouvelleConversationDemo({ fermer, ouverte }: { fermer: () => void; ouverte: (id: string) => void }) {
   const sco = scolarite.lire();
   const [type, setType] = useState<'parent' | 'personnel'>('parent');
   const [q, setQ] = useState('');
@@ -161,8 +268,6 @@ function NouvelleConversation({ fermer, ouverte }: { fermer: () => void; ouverte
             variante="primaire"
             desactive={!dest || !texte.trim()}
             onClick={() => {
-              // Mode http : les destinataires du serveur (comptes) ne sont pas encore proposés ici.
-              if (!MODE_DEMO) return notifier('Nouvelle conversation : choix des destinataires pas encore branché.', 'critique');
               ouverte(actionsCommunication.nouvelle(dest!.nom, dest!.role, sujet || 'Sans objet', texte.trim()));
             }}
           >

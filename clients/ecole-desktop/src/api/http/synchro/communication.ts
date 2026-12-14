@@ -156,6 +156,17 @@ export interface Interlocuteur {
 export const communicationHttp = {
   interlocuteurs: () => passerelle.get<Interlocuteur[]>('/api/identite/v1/utilisateurs/interlocuteurs'),
 
+  /** Parents avec compte, par le nom de leur enfant (personnel de l'école). */
+  rechercherParents: (q: string) =>
+    passerelle.get<Array<{ utilisateurId: string; nom: string; eleveId: string; eleve: string }>>(`${BASE}/conversations/parents?q=${encodeURIComponent(q)}`),
+
+  /** Nouvelle conversation avec un destinataire ; renvoie son identifiant. */
+  async nouvelleConversation(destinataire: string, sujet: string, texte: string) {
+    const id = await passerelle.post<string>(`${BASE}/conversations`, { sujet, destinataires: [destinataire], texte });
+    await chargerConversations();
+    return id;
+  },
+
   /** Le serveur retient un seul créneau ; durée d'un entretien : 30 minutes. */
   async demanderRdv(interlocuteur: string, objet: string, debut: string, eleve?: string) {
     await passerelle.post(`${BASE}/rendez-vous`, { interlocuteur, objet, debut: new Date(debut).toISOString(), duree: '00:30:00', eleve: eleve ?? null });

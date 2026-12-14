@@ -559,6 +559,19 @@ export function ModifierElevePage() {
           onClick={() => {
             setTente(true);
             if (erreurEc || erreurTuteurs) return;
+            if (!MODE_DEMO) {
+              // Serveur : seuls les numéros des tuteurs se modifient ici (état civil et contact d'urgence : pas encore de commande).
+              const changes = actifs.filter((t) => t.telephone.replace(/\s/g, '') !== eleve.tuteurs.find((x) => x.id === t.id)?.telephone.replace(/\s/g, ''));
+              const autres = JSON.stringify(ec) !== JSON.stringify({ nom: eleve.nom, prenoms: eleve.prenoms, sexe: eleve.sexe, naissance: eleve.naissance, lieu: eleve.lieu }) || actifs.some((t) => t.urgence !== eleve.tuteurs.find((x) => x.id === t.id)?.urgence);
+              void reussir(async () => {
+                for (const t of changes) await scolariteHttp.modifierTelephoneTuteur(eleve.id, t.id, t.telephone);
+              }, changes.length ? 'Numéros mis à jour : les comptes parents suivent.' : undefined).then((ok) => {
+                if (!ok) return;
+                if (autres) notifier('État civil et contact d’urgence : modification pas encore enregistrée sur le serveur.', 'critique');
+                naviguer(`/eleves/${eleve.id}`);
+              });
+              return;
+            }
             actionsScolarite.modifierEtatCivil(eleve.id, ec);
             if (actifs.length) actionsScolarite.modifierTuteurs(eleve.id, actifs);
             notifier('Dossier mis à jour.');
@@ -577,6 +590,14 @@ export function ModifierElevePage() {
           danger
           fermer={fermerDetacher}
           confirmer={() => {
+            if (!MODE_DEMO) {
+              void reussir(() => scolariteHttp.detacherTuteur(eleve.id, detacher.id), `${detacher.nom} détaché(e) du dossier.`).then((ok) => {
+                if (!ok) return;
+                const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
+                setTuteurs(restants.map((t) => ({ id: t.id, telephone: t.telephone, urgence: t.urgence })));
+              });
+              return;
+            }
             if (!actionsScolarite.detacherTuteur(eleve.id, detacher.id)) return;
             // Le contact d'urgence a pu changer de tuteur : on repart du dossier, téléphones saisis conservés.
             const restants = scolarite.lire().eleves.find((x) => x.id === eleve.id)?.tuteurs ?? [];
