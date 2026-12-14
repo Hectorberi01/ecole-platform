@@ -119,6 +119,7 @@ dotnet run --project tools/Ecole.Amorcage -- --env deploy/.env.prod   # données
 - L'amorçage écrit `deploy/comptes-amorcage.md` (non versionné) : un compte par rôle et par école. Familles : connexion par téléphone, le code SMS est dans les logs de Communication (http://localhost:18888).
 - Mettre à jour un service : `docker compose … build <service>-migration` puis `docker compose … up -d --no-build <service>-migration <service>`.
 - Client de bureau sur cette prod : `VITE_API_MODE=http` (voir `clients/ecole-desktop/README.md`).
+- HTTPS (Traefik) : superposer `deploy/docker-compose.https.yml` ; passage sur un serveur : `docs/infrastructure/mise-en-production.md`.
 
 ## Créer un service avec le modèle
 
