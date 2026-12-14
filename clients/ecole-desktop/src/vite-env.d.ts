@@ -11,5 +11,7 @@ interface Window {
     appInfo: () => Promise<{ version: string; platform: string }>;
     surMiseAJourPrete: (rappel: (info: { version: string }) => void) => void;
     installerMiseAJour: () => Promise<void>;
+    plateforme?: string;
+    definirTheme?: (theme: 'light' | 'dark') => void;
   };
 }

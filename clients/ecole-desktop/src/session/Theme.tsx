@@ -47,6 +47,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.dataset.theme = mode === 'sombre' ? 'dark' : 'light';
+    window.ecole?.definirTheme?.(mode === 'sombre' ? 'dark' : 'light');
     try {
       localStorage.setItem('ecole.theme', mode);
     } catch {

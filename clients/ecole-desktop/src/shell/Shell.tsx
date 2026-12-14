@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ErreurEcran } from '../components/ErreurEcran';
 import { MiseAJour } from './MiseAJour';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bell, CloudUpload, GraduationCap, LogOut, Moon, ScanLine, Sun, UserRound } from 'lucide-react';
 import { identite } from '../demo/identite';
 import { useStore } from '../demo/store';
@@ -17,6 +17,16 @@ export function Shell() {
   const { pathname } = useLocation();
   const { notifications, horsLigne } = useStore(identite);
   const [menu, setMenu] = useState(false);
+  const principal = useRef<HTMLDivElement>(null);
+  const barre = useRef<HTMLElement>(null);
+  // Le contenu défile sous la barre translucide : il démarre sous sa hauteur réelle.
+  useEffect(() => {
+    const el = barre.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const obs = new ResizeObserver(() => principal.current?.style.setProperty('--hauteur-barre', `${el.offsetHeight}px`));
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [utilisateur, ecole, role]);
   const nonLues = notifications.filter((n) => !n.lue).length;
   const enAttente = horsLigne.filter((h) => h.statut !== 'envoyee').length;
 
@@ -54,8 +64,8 @@ export function Shell() {
         )}
       </aside>
 
-      <div className="main">
-        <header className="appbar">
+      <div className="main" ref={principal}>
+        <header className="appbar" ref={barre}>
           <div className="appbar-selects">
             <label className="select">
               <span className="small muted">École</span>
@@ -123,10 +133,13 @@ export function Shell() {
             </div>
           </div>
         </header>
-        <MiseAJour />
         <main className="content">
+          <MiseAJour />
           <ErreurEcran cle={pathname}>
-            <Outlet />
+            {/* Une page par adresse : fondu à chaque changement. */}
+            <div className="page" key={pathname}>
+              <Outlet />
+            </div>
           </ErreurEcran>
         </main>
       </div>

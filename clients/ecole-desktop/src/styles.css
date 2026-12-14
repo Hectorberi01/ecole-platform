@@ -21,9 +21,27 @@
   --neutral-wash: rgba(11, 11, 11, 0.06);
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
   --radius: 12px;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Ressort à amortissement critique (sans rebond) : même forme, durée selon la réponse 0,25 / 0,35 / 0,45 s. */
+  --ressort: linear(0, 0.004 1%, 0.032 3%, 0.098 5.7%, 0.203 9%, 0.334 12.9%, 0.473 17.2%, 0.605 22.1%, 0.718 27.3%, 0.808 33%, 0.875 39%, 0.922 45.5%, 0.954 52.3%, 0.973 59.4%, 0.985 66.9%, 0.992 74.7%, 0.996 82.8%, 0.998 91.3%, 1 100%);
+  --ressort-court: 370ms;
+  --ressort-moyen: 515ms;
+  --ressort-long: 660ms;
+  /* Réponse immédiate au survol et à l'appui ; sorties courtes et accélérées. */
+  --reponse: 120ms ease-out;
+  --sortie: 180ms cubic-bezier(0.4, 0, 1, 1);
+  /* Matériaux : couches translucides au-dessus du contenu. */
+  --materiau-barre: color-mix(in srgb, var(--surface) 72%, transparent);
+  --materiau-epais: color-mix(in srgb, var(--surface) 86%, transparent);
+  --materiau-flou: blur(24px) saturate(180%);
+  --voile: rgba(15, 18, 24, 0.32);
+  --anneau: 0 0 0 3px color-mix(in srgb, var(--accent-fill) 28%, transparent);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.45;
+  letter-spacing: -0.003em;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   color: var(--text);
   background: var(--plane);
 }
@@ -49,6 +67,7 @@
   --critical-wash: rgba(220, 60, 61, 0.2);
   --neutral-wash: rgba(255, 255, 255, 0.08);
   --shadow: none;
+  --voile: rgba(0, 0, 0, 0.5);
 }
 
 * {
@@ -78,6 +97,7 @@ code {
 }
 .small {
   font-size: 12.5px;
+  letter-spacing: 0.002em;
 }
 
 /* Coque */
@@ -232,9 +252,10 @@ nav {
   margin-bottom: 20px;
 }
 .page-header h1 {
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.022em;
 }
 .page-header p {
   margin: 2px 0 0;
@@ -314,7 +335,9 @@ nav {
 }
 .card-head h2 {
   font-size: 15px;
+  line-height: 1.3;
   font-weight: 650;
+  letter-spacing: -0.012em;
 }
 .card-head p {
   margin: 2px 0 0;
@@ -347,9 +370,11 @@ nav {
   font-weight: 500;
 }
 .stat-value {
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -901,6 +926,8 @@ textarea.input {
 }
 .dialog-head h2 {
   font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.016em;
 }
 .dialog-body,
 .side-body {
@@ -1995,9 +2022,12 @@ tbody tr:hover td.tt-cell {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px 28px;
+  padding: 8px 12px 8px 16px;
+  margin-bottom: 16px;
+  border-radius: var(--radius);
   background: var(--accent-wash);
   font-weight: 600;
+  animation: toast-entree var(--ressort-moyen) var(--ressort) both;
 }
 .update-bar .btn-primaire {
   margin-left: auto;
@@ -2249,4 +2279,395 @@ img.avatar.photo {
   font-size: 12.5px;
   font-weight: 600;
   text-align: center;
+}
+
+/* ===== Matériaux et mouvement =====
+   Réponse à l'appui, ressorts sans rebond, entrée et sortie par le même chemin.
+   Seuls transform et opacity sont animés. */
+
+/* Barre du haut : matériau translucide, le contenu défile dessous. */
+.main {
+  position: relative;
+  background: var(--plane);
+  timeline-scope: --defilement;
+}
+.appbar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  background: var(--materiau-barre);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+  border-bottom-color: transparent;
+  animation: bord-barre linear both;
+  animation-timeline: --defilement;
+  animation-range: 0 32px;
+}
+.content {
+  padding-top: calc(var(--hauteur-barre, 72px) + 24px);
+  scroll-timeline: --defilement block;
+  scroll-padding-top: calc(var(--hauteur-barre, 72px) + 12px);
+}
+/* Bord de la barre : visible seulement quand du contenu passe dessous. */
+@keyframes bord-barre {
+  from {
+    box-shadow: 0 1px 0 transparent;
+  }
+  to {
+    box-shadow:
+      0 1px 0 var(--border),
+      0 8px 24px -16px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Barre latérale : matériau plus dense, il structure la fenêtre. */
+.sidebar {
+  background: var(--materiau-epais);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+}
+
+/* Navigation : réponse immédiate, indicateur doux. */
+.nav-item {
+  position: relative;
+  transition:
+    background-color var(--reponse),
+    color var(--reponse);
+}
+.nav-item.active {
+  font-weight: 600;
+}
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent-fill);
+  animation: apparaitre-indicateur var(--ressort-court) var(--ressort) both;
+}
+@keyframes apparaitre-indicateur {
+  from {
+    transform: scaleY(0.3);
+    opacity: 0;
+  }
+}
+
+/* Boutons : le retour vient à l'appui, pas au relâchement. */
+.btn,
+.icon-btn,
+.nav-item,
+.segmented button,
+.tabs button,
+.menu button,
+.radio-card,
+.avatar-btn,
+.pill-sync {
+  transition:
+    background-color var(--reponse),
+    border-color var(--reponse),
+    color var(--reponse),
+    box-shadow var(--reponse),
+    filter var(--reponse),
+    transform var(--ressort-court) var(--ressort);
+}
+:is(.btn, .icon-btn, .nav-item, .segmented button, .menu button, .avatar-btn, .pill-sync):active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+.btn-primaire {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.segmented button.on {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.1),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+/* Champs : anneau de focus net, sans saut de mise en page. */
+.input,
+.select select,
+.search {
+  transition:
+    border-color var(--reponse),
+    box-shadow var(--reponse);
+}
+.input:focus,
+.select select:focus,
+.search:focus-within {
+  outline: none;
+  border-color: var(--accent-fill);
+  box-shadow: var(--anneau);
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: var(--anneau);
+}
+
+/* Interrupteur : le curseur glisse sur un ressort. */
+.switch span {
+  transition:
+    left var(--ressort-court) var(--ressort),
+    transform var(--ressort-court) var(--ressort);
+}
+.switch {
+  transition: background-color var(--reponse);
+}
+
+/* Onglets : le soulignement change de couleur sans à-coup. */
+.tabs button {
+  transition:
+    color var(--reponse),
+    border-color var(--reponse);
+}
+.tabs button:hover:not(.on) {
+  color: var(--text);
+}
+
+/* Changement de page : simple fondu, la position ne bouge pas. */
+.page {
+  animation: fondu-page 220ms ease-out both;
+}
+@keyframes fondu-page {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Dialogue : voile pour concentrer, surface qui se matérialise. */
+.overlay {
+  background: var(--voile);
+  -webkit-backdrop-filter: blur(3px) saturate(120%);
+  backdrop-filter: blur(3px) saturate(120%);
+  animation: voile-entree 240ms ease-out both;
+}
+.overlay.sortie {
+  animation: voile-sortie var(--sortie) both;
+}
+/* Le voile anime sa couleur et son flou, jamais son opacité : la surface qu'il porte reste opaque. */
+@keyframes voile-entree {
+  from {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0) saturate(100%);
+    backdrop-filter: blur(0) saturate(100%);
+  }
+}
+@keyframes voile-sortie {
+  to {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(0) saturate(100%);
+    backdrop-filter: blur(0) saturate(100%);
+  }
+}
+@keyframes fondu-sortie {
+  to {
+    opacity: 0;
+  }
+}
+.dialog {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 24px 64px -12px rgba(0, 0, 0, 0.35);
+  animation: dialogue-entree var(--ressort-moyen) var(--ressort) both;
+}
+.overlay.sortie .dialog {
+  animation: dialogue-sortie var(--sortie) both;
+}
+@keyframes dialogue-entree {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes dialogue-sortie {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+/* Panneau latéral : entre par la droite, repart par la droite. */
+.side-panel {
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    -24px 0 64px -24px rgba(0, 0, 0, 0.35);
+  animation: panneau-entree var(--ressort-moyen) var(--ressort) both;
+}
+.overlay.sortie .side-panel {
+  animation: panneau-sortie 220ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+@keyframes panneau-entree {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes panneau-sortie {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Menu du compte : naît du bouton qui l'ouvre (coin haut droit). */
+.menu {
+  transform-origin: top right;
+  background: var(--materiau-epais);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+  animation: menu-entree var(--ressort-court) var(--ressort) both;
+}
+@keyframes menu-entree {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(-4px);
+  }
+}
+
+/* Notifications : montent du bas, y redescendent. */
+.toast {
+  background: color-mix(in srgb, #191919 86%, transparent);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+  letter-spacing: 0.005em;
+  animation: toast-entree var(--ressort-moyen) var(--ressort) both;
+}
+:root[data-theme='dark'] .toast {
+  background: color-mix(in srgb, #efefef 88%, transparent);
+}
+.toast.sortie {
+  animation: toast-sortie var(--sortie) both;
+}
+@keyframes toast-entree {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@keyframes toast-sortie {
+  to {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+/* Cartes cliquables et lignes de tableau : retour immédiat au survol. */
+tbody tr td,
+.radio-card {
+  transition: background-color var(--reponse);
+}
+
+/* ===== macOS : barre de titre intégrée et barre latérale native =====
+   La classe .mac est posée au démarrage quand l'app tourne sous macOS (Electron). */
+:root.mac,
+:root.mac body {
+  background: transparent;
+}
+:root.mac .sidebar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  padding-top: 44px;
+}
+:root.mac .login {
+  background: var(--plane);
+}
+:root.mac .sidebar,
+:root.mac .appbar,
+:root.mac .login {
+  -webkit-app-region: drag;
+}
+:root.mac :is(button, a, input, select, textarea, label, form, .nav-item, .menu, .overlay, .card, .login-card) {
+  -webkit-app-region: no-drag;
+}
+
+/* ===== Préférences d'accessibilité ===== */
+
+/* Mouvement réduit : fondus courts à la place des déplacements et des ressorts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  :is(.btn, .icon-btn, .nav-item, .segmented button, .menu button, .avatar-btn, .pill-sync):active:not(:disabled) {
+    transform: none;
+  }
+  .dialog,
+  .side-panel,
+  .menu,
+  .toast,
+  .nav-item.active::before {
+    animation: fondu-page 160ms ease-out both;
+  }
+  .overlay.sortie .dialog,
+  .overlay.sortie .side-panel,
+  .toast.sortie {
+    animation: fondu-sortie 140ms ease-out both;
+  }
+  .spin {
+    animation-duration: 2s;
+  }
+}
+
+/* Transparence réduite : matériaux opaques, sans flou. */
+@media (prefers-reduced-transparency: reduce) {
+  .appbar,
+  .sidebar,
+  .menu,
+  :root.mac .sidebar {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .toast {
+    background: #191919;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  :root[data-theme='dark'] .toast {
+    background: #efefef;
+  }
+  .overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Contraste renforcé : surfaces pleines et bords marqués. */
+@media (prefers-contrast: more) {
+  :root {
+    --border: rgba(11, 11, 11, 0.32);
+    --text-2: #444444;
+    --materiau-barre: var(--surface);
+    --materiau-epais: var(--surface);
+  }
+  :root[data-theme='dark'] {
+    --border: rgba(255, 255, 255, 0.36);
+    --text-2: #c4c4c4;
+  }
+  .appbar {
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .content {
+    padding-top: 0 !important;
+  }
+}
+/* Texte sur matériau natif : plus de contraste que le gris habituel. */
+:root.mac .nav-item:not(.active) {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
 }

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -41,6 +41,16 @@ function createWindow(): void {
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#f9f9f9',
     show: false,
+    // macOS : barre de titre intégrée et matériau natif sous la barre latérale (le renderer pose la classe .mac).
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 18, y: 18 },
+          vibrancy: 'sidebar' as const,
+          visualEffectState: 'followWindow' as const,
+          backgroundColor: '#00000000',
+        }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -85,6 +95,10 @@ ipcMain.handle('app:info', () => ({
   platform: process.platform,
 }));
 ipcMain.handle('maj:installer', () => autoUpdater.quitAndInstall());
+// Thème de l'app imposé aux matériaux natifs (barre latérale), sinon ils suivent le système.
+ipcMain.on('theme:definir', (_e, theme: unknown) => {
+  if (theme === 'light' || theme === 'dark') nativeTheme.themeSource = theme;
+});
 
 app.whenReady().then(() => {
   servirApplication();

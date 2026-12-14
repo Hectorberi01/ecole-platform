@@ -7,4 +7,7 @@ contextBridge.exposeInMainWorld('ecole', {
     ipcRenderer.on('maj:prete', (_e, info: { version: string }) => rappel(info));
   },
   installerMiseAJour: (): Promise<void> => ipcRenderer.invoke('maj:installer'),
+  // Connue dès le chargement : la mise en page macOS s'applique sans clignotement.
+  plateforme: process.platform,
+  definirTheme: (theme: 'light' | 'dark') => ipcRenderer.send('theme:definir', theme),
 });

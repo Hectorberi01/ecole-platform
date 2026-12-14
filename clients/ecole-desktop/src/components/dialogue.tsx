@@ -1,7 +1,42 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type AnimationEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { FermetureDialogue, useFermetureAnimee } from './fermeture';
 import { Champ, Zone } from './formulaire';
+
+/**
+ * Fermeture animée : la surface repart par le chemin d'arrivée, puis fermer() est appelé.
+ * Une seconde demande pendant la sortie ferme tout de suite.
+ */
+function useSortie(fermer: () => void) {
+  const [sortant, setSortant] = useState(false);
+  const fini = useRef(false);
+  const terminer = useCallback(() => {
+    if (fini.current) return;
+    fini.current = true;
+    fermer();
+  }, [fermer]);
+  const demander = useCallback(() => {
+    if (sortant) return terminer();
+    setSortant(true);
+    // Filet de sécurité si l'animation ne se termine pas (onglet masqué, rendu sans CSS).
+    window.setTimeout(terminer, 320);
+  }, [sortant, terminer]);
+  // Fin de la sortie de la surface (dialogue ou panneau), pas du voile.
+  const finAnimation = (e: AnimationEvent) => {
+    if (sortant && e.target !== e.currentTarget && e.animationName.endsWith('-sortie')) terminer();
+  };
+  return { sortant, demander, finAnimation };
+}
+
+function BoutonAnnuler({ fermer }: { fermer: () => void }) {
+  const fermerAnime = useFermetureAnimee(fermer);
+  return (
+    <button className="btn btn-secondaire" onClick={fermerAnime}>
+      Annuler
+    </button>
+  );
+}
 
 function useEchap(fermer: () => void) {
   useEffect(() => {
@@ -24,22 +59,25 @@ export function Dialogue({
   actions?: ReactNode;
   large?: boolean;
 }) {
-  useEchap(fermer);
+  const { sortant, demander, finAnimation } = useSortie(fermer);
+  useEchap(demander);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.focus();
   }, []);
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && fermer()}>
+    <div className={`overlay ${sortant ? 'sortie' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && demander()} onAnimationEnd={finAnimation}>
       <div className={`dialog ${large ? 'dialog-lg' : ''}`} role="dialog" aria-modal aria-label={titre} tabIndex={-1} ref={ref}>
         <div className="dialog-head">
           <h2>{titre}</h2>
-          <button className="icon-btn" onClick={fermer} aria-label="Fermer">
+          <button className="icon-btn" onClick={demander} aria-label="Fermer">
             <X size={18} />
           </button>
         </div>
-        <div className="dialog-body">{children}</div>
-        {actions && <div className="dialog-actions">{actions}</div>}
+        <FermetureDialogue.Provider value={{ fermer, demander }}>
+          <div className="dialog-body">{children}</div>
+          {actions && <div className="dialog-actions">{actions}</div>}
+        </FermetureDialogue.Provider>
       </div>
     </div>,
     document.body,
@@ -78,9 +116,7 @@ export function Confirmation({
       fermer={fermer}
       actions={
         <>
-          <button className="btn btn-secondaire" onClick={fermer}>
-            Annuler
-          </button>
+          <BoutonAnnuler fermer={fermer} />
           <button
             className={`btn ${danger ? 'btn-danger' : 'btn-primaire'}`}
             disabled={bloque}
@@ -112,18 +148,21 @@ export function Confirmation({
 }
 
 export function PanneauLateral({ titre, fermer, children, actions }: { titre: string; fermer: () => void; children: ReactNode; actions?: ReactNode }) {
-  useEchap(fermer);
+  const { sortant, demander, finAnimation } = useSortie(fermer);
+  useEchap(demander);
   return createPortal(
-    <div className="overlay overlay-side" onMouseDown={(e) => e.target === e.currentTarget && fermer()}>
+    <div className={`overlay overlay-side ${sortant ? 'sortie' : ''}`} onMouseDown={(e) => e.target === e.currentTarget && demander()} onAnimationEnd={finAnimation}>
       <aside className="side-panel" role="dialog" aria-modal aria-label={titre}>
         <div className="dialog-head">
           <h2>{titre}</h2>
-          <button className="icon-btn" onClick={fermer} aria-label="Fermer">
+          <button className="icon-btn" onClick={demander} aria-label="Fermer">
             <X size={18} />
           </button>
         </div>
-        <div className="side-body">{children}</div>
-        {actions && <div className="dialog-actions">{actions}</div>}
+        <FermetureDialogue.Provider value={{ fermer, demander }}>
+          <div className="side-body">{children}</div>
+          {actions && <div className="dialog-actions">{actions}</div>}
+        </FermetureDialogue.Provider>
       </aside>
     </div>,
     document.body,

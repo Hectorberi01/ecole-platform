@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDot, Info, Loader2, OctagonAlert, type LucideIcon } from 'lucide-react';
+import { useFermetureAnimee } from './fermeture';
 
 export function PageHeader({ titre, sousTitre, actions, retour }: { titre: string; sousTitre?: ReactNode; actions?: ReactNode; retour?: string }) {
   return (
@@ -179,6 +180,8 @@ export function Bouton({
   desactive?: boolean;
   titre?: string;
 }) {
+  // Dans un dialogue, « Annuler » ou « Fermer » passe par la sortie animée.
+  const action = useFermetureAnimee(onClick);
   return (
     <button
       className={`btn btn-${variante}`}
@@ -187,7 +190,7 @@ export function Bouton({
       aria-label={children === '' || children === undefined ? titre : undefined}
       onClick={(e) => {
         e.stopPropagation();
-        onClick?.();
+        action?.();
       }}
     >
       {Icone && <Icone size={16} aria-hidden />}
