@@ -1,0 +1,1 @@
+[{"numero":"REC-P01-2026-000222","emisLe":"2026-12-13T21:19:34.273876+00:00","eleveId":"01a27143-7b82-79b7-96b6-f36f254255f9","montant":80000,"mode":"Especes","operateur":null,"poste":"P01","motifAnnulation":null,"imputations":[{"echeance":"Frais d’inscription","montant":25000},{"echeance":"Scolarité (1/3)","montant":50000},{"echeance":"Scolarité (2/3)","montant":5000}]}]

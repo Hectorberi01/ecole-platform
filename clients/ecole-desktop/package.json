@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "release:win": "npm run build && electron-builder --win nsis --x64 --publish always",
-    "test:rendu": "vitest run -c vitest.rendu.config.mts tests/rendu/ecrans-http.test.tsx"
+    "test:rendu": "vitest run -c vitest.rendu.config.mts"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
