@@ -37,6 +37,7 @@ public sealed class ConseilDeClasse : AggregateRoot<ConseilDeClasseId>, ITenantO
     public static ConseilDeClasse Planifier(EcoleId ecole, Guid classe, Guid periode, DateOnly date, bool finDAnnee) =>
         new(ConseilDeClasseId.Nouveau(), ecole.Value, classe, periode, date, finDAnnee);
 
+    /// <summary>Une décision par catégorie (distinction, sanction, orientation) : une nouvelle remplace la précédente. Publiée à la clôture.</summary>
     public Result PrendreDecision(Guid eleve, TypeDecision type, string? commentaire, TimeProvider temps)
     {
         ArgumentNullException.ThrowIfNull(temps);
@@ -51,13 +52,20 @@ public sealed class ConseilDeClasse : AggregateRoot<ConseilDeClasseId>, ITenantO
             return Result.Failure(ConseilDeClasseErrors.OrientationEnCoursDAnnee);
         }
 
-        if (_decisions.Any(d => d.Eleve == eleve && d.Categorie == categorie))
+        _decisions.RemoveAll(d => d.Eleve == eleve && d.Categorie == categorie);
+        _decisions.Add(DecisionEleve.Creer(eleve, type, commentaire));
+        return Result.Success();
+    }
+
+    /// <summary>Retire la distinction ou la sanction (ou l'orientation) de l'élève, avant la clôture.</summary>
+    public Result RetirerDecision(Guid eleve, CategorieDecision categorie)
+    {
+        if (Statut == StatutConseil.Cloture)
         {
-            return Result.Failure(ConseilDeClasseErrors.DecisionEnDouble);
+            return Result.Failure(ConseilDeClasseErrors.Cloture);
         }
 
-        _decisions.Add(DecisionEleve.Creer(eleve, type, commentaire));
-        Raise(new DecisionConseilPrise(Id, eleve, type, temps.GetUtcNow()));
+        _decisions.RemoveAll(d => d.Eleve == eleve && d.Categorie == (int)categorie);
         return Result.Success();
     }
 
@@ -70,6 +78,12 @@ public sealed class ConseilDeClasse : AggregateRoot<ConseilDeClasseId>, ITenantO
         }
 
         Statut = StatutConseil.Cloture;
+        var maintenant = temps.GetUtcNow();
+        foreach (var decision in _decisions)
+        {
+            Raise(new DecisionConseilPrise(Id, decision.Eleve, decision.Type, maintenant));
+        }
+
         Raise(new ConseilDeClasseCloture(Id, Classe, Periode, _decisions.Count, temps.GetUtcNow()));
         return Result.Success();
     }

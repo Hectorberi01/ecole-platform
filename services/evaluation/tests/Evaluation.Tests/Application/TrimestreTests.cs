@@ -7,6 +7,7 @@ using Evaluation.Application.Bulletins.Commands.PublierBulletins;
 using Evaluation.Application.Bulletins.Commands.ValiderBulletins;
 using Evaluation.Application.Bulletins.Queries.AppreciationsClasse;
 using Evaluation.Application.Bulletins.Queries.ObtenirBulletin;
+using Evaluation.Application.Conseil.Commands.CloturerConseilDeClasse;
 using Evaluation.Application.Conseil.Commands.EnregistrerDecisionsConseil;
 using Evaluation.Application.Echanges;
 using Evaluation.Application.Notes.Commands.CreerEvaluation;
@@ -80,6 +81,9 @@ public sealed class TrimestreTests : IDisposable
         (await _app.Envoyer(new ObtenirBulletinQuery(Afi, Trimestre))).Value.Rang.ShouldBe(1);
 
         (await _app.Envoyer(new EnregistrerDecisionsConseilCommand(Classe, Trimestre, new DateOnly(2026, 12, 15), false, [new DecisionSaisie(Afi, TypeDecisionDto.Felicitations)]))).IsSuccess.ShouldBeTrue();
+        _app.Publicateur.De<V1.DecisionConseilPrise>().ShouldBeEmpty();
+        _app.Utilisateur.Devient(Ecole, Roles.Directeur);
+        (await _app.Envoyer(new CloturerConseilDeClasseCommand(Classe, Trimestre))).IsSuccess.ShouldBeTrue();
         _app.Publicateur.De<V1.DecisionConseilPrise>().ShouldHaveSingleItem().Type.ShouldBe("Felicitations");
     }
 
