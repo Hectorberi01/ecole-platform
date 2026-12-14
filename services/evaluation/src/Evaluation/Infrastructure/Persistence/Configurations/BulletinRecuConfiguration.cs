@@ -15,6 +15,10 @@ internal sealed class BulletinRecuConfiguration : IEntityTypeConfiguration<Bulle
         builder.Property(b => b.Periode).HasMaxLength(100);
         builder.Property(b => b.MoyenneGenerale).HasPrecision(5, 2);
         builder.Property(b => b.Scan).HasMaxLength(300);
+        builder.Property(b => b.Annee).HasMaxLength(20);
+        builder.Property(b => b.Classe).HasMaxLength(50);
+        builder.Property(b => b.Appreciation).HasMaxLength(300);
+        builder.Ignore(b => b.Saisi);
         builder.ComplexProperty(b => b.Origine, o =>
         {
             o.Property(x => x.Ecole).HasColumnName("ecole_origine_id");

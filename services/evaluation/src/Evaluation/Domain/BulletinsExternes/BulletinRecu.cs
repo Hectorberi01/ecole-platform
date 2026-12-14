@@ -3,7 +3,7 @@ using BuildingBlocks.Domain.Results;
 
 namespace Evaluation.Domain.BulletinsExternes;
 
-/// <summary>Bulletin d'une période passée dans une autre école (transfert), en lecture seule ; PrisEnCompte dans la moyenne annuelle selon l'école.</summary>
+/// <summary>Bulletin d'une période passée dans une autre école : reçu avec un transfert, ou saisi d'après le bulletin papier (scan obligatoire). PrisEnCompte dans la moyenne annuelle selon l'école.</summary>
 public sealed class BulletinRecu : AggregateRoot<BulletinRecuId>, ITenantOwned
 {
     private readonly List<LigneBulletinRecu> _lignes = [];
@@ -44,6 +44,25 @@ public sealed class BulletinRecu : AggregateRoot<BulletinRecuId>, ITenantOwned
 
     public bool PrisEnCompte { get; private set; }
 
+    /// <summary>Année scolaire d'origine (« 2025-2026 ») ; absente pour un bulletin reçu par transfert.</summary>
+    public string? Annee { get; private set; }
+
+    public string? Classe { get; private set; }
+
+    public int? Rang { get; private set; }
+
+    public int? Effectif { get; private set; }
+
+    public string? Appreciation { get; private set; }
+
+    public DateTimeOffset EnregistreLe { get; private set; }
+
+    /// <summary>Compte qui a saisi le bulletin ; nul pour un transfert.</summary>
+    public Guid? SaisiPar { get; private set; }
+
+    /// <summary>Seuls les bulletins saisis à la main se retirent ; ceux reçus par transfert restent.</summary>
+    public bool Saisi => !Origine.SurLaPlateforme;
+
     public IReadOnlyCollection<LigneBulletinRecu> Lignes => _lignes.AsReadOnly();
 
     public static Result<BulletinRecu> Enregistrer(
@@ -75,9 +94,56 @@ public sealed class BulletinRecu : AggregateRoot<BulletinRecuId>, ITenantOwned
             return BulletinsExternesErrors.LigneInvalide;
         }
 
-        var bulletin = new BulletinRecu(BulletinRecuId.Nouveau(), ecole.Value, eleve, origine, periode.Trim(), moyenneGenerale, scan, prisEnCompte);
+        var bulletin = new BulletinRecu(BulletinRecuId.Nouveau(), ecole.Value, eleve, origine, periode.Trim(), moyenneGenerale, scan, prisEnCompte) { EnregistreLe = temps.GetUtcNow() };
         bulletin._lignes.AddRange(lignes.Select(l => LigneBulletinRecu.Creer(l.Matiere, l.Coefficient, l.Moyenne)));
         bulletin.Raise(new BulletinRecuEnregistre(bulletin.Id, eleve, prisEnCompte, temps.GetUtcNow()));
         return bulletin;
     }
+
+    /// <summary>Bulletin papier d'une école hors plateforme, recopié par le secrétariat.</summary>
+    public static Result<BulletinRecu> Saisir(EcoleId ecole, Guid eleve, Saisie saisie, Guid? auteur, TimeProvider temps)
+    {
+        ArgumentNullException.ThrowIfNull(saisie);
+        ArgumentNullException.ThrowIfNull(temps);
+        if (string.IsNullOrWhiteSpace(saisie.Annee) || string.IsNullOrWhiteSpace(saisie.Classe))
+        {
+            return BulletinsExternesErrors.AnneeEtClasseObligatoires;
+        }
+
+        if (saisie.Rang.HasValue != saisie.Effectif.HasValue || saisie.Rang < 1 || saisie.Rang > saisie.Effectif)
+        {
+            return BulletinsExternesErrors.RangInvalide;
+        }
+
+        if (saisie.Moyenne is < 0 or > 20 || decimal.Round(saisie.Moyenne, 2) != saisie.Moyenne)
+        {
+            return BulletinsExternesErrors.LigneInvalide;
+        }
+
+        var origine = EcoleOrigine.Depuis(null, saisie.Ecole);
+        if (origine.IsFailure)
+        {
+            return origine.Error;
+        }
+
+        var enregistre = Enregistrer(ecole, eleve, origine.Value, saisie.Periode, [], saisie.Moyenne, saisie.Scan, prisEnCompte: false, temps);
+        if (enregistre.IsFailure)
+        {
+            return enregistre;
+        }
+
+        var bulletin = enregistre.Value;
+        bulletin.Annee = saisie.Annee.Trim();
+        bulletin.Classe = saisie.Classe.Trim();
+        bulletin.Rang = saisie.Rang;
+        bulletin.Effectif = saisie.Effectif;
+        bulletin.Appreciation = string.IsNullOrWhiteSpace(saisie.Appreciation) ? null : saisie.Appreciation.Trim();
+        bulletin.SaisiPar = auteur;
+        return bulletin;
+    }
+
+    public Result Retirer() => Saisi ? Result.Success() : Result.Failure(BulletinsExternesErrors.RecuParTransfert);
+
+    /// <summary>Contenu du bulletin papier.</summary>
+    public sealed record Saisie(string Ecole, string Annee, string Periode, string Classe, decimal Moyenne, int? Rang, int? Effectif, string? Appreciation, string Scan);
 }
