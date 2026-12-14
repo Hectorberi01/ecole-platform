@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDot, Info, Loader2, OctagonAlert, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, CircleDot, Info, Loader2, OctagonAlert, RotateCw, WifiOff, type LucideIcon } from 'lucide-react';
 import { useFermetureAnimee } from './fermeture';
 
 export function PageHeader({ titre, sousTitre, actions, retour }: { titre: string; sousTitre?: ReactNode; actions?: ReactNode; retour?: string }) {
@@ -208,7 +208,21 @@ export function Chargement() {
   );
 }
 
-export function Erreur({ message }: { message: string }) {
+/** Écran en erreur ; hors ligne : explication, rechargement automatique au retour de la connexion, et bouton Réessayer. */
+export function Erreur({ message, horsLigne, reessayer }: { message: string; horsLigne?: boolean; reessayer?: () => void }) {
+  if (horsLigne)
+    return (
+      <div className="state state-hors-ligne" role="alert">
+        <WifiOff size={28} aria-hidden />
+        <strong>Pas de connexion au serveur</strong>
+        <span className="muted small">L’écran se rechargera tout seul dès que la connexion reviendra.</span>
+        {reessayer && (
+          <button className="btn" onClick={reessayer}>
+            <RotateCw size={16} aria-hidden /> Réessayer maintenant
+          </button>
+        )}
+      </div>
+    );
   return (
     <div className="state state-error" role="alert">
       <OctagonAlert size={22} aria-hidden />
@@ -216,6 +230,11 @@ export function Erreur({ message }: { message: string }) {
         <strong>Impossible d’afficher cet écran.</strong>
         <div className="muted small">{message}</div>
       </div>
+      {reessayer && (
+        <button className="btn" onClick={reessayer}>
+          <RotateCw size={16} aria-hidden /> Réessayer
+        </button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { auth, BASE_URL } from './authentification';
 import { ErreurApi, lireErreur } from './erreurs';
+import { appeler } from './reseau';
 
 export interface OptionsAppel {
   /** Commandes rejouables (encaissement, saisie de notes, appel) : en-tête Idempotency-Key. */
@@ -14,7 +15,7 @@ async function envoyer(methode: string, chemin: string, corps: unknown, options:
   if (corps !== undefined && !formulaire) headers['Content-Type'] = 'application/json';
   if (options.cleIdempotence) headers['Idempotency-Key'] = options.cleIdempotence;
 
-  const reponse = await fetch(`${BASE_URL}${chemin}`, { method: methode, headers, body: corps === undefined ? undefined : formulaire ? corps : JSON.stringify(corps) });
+  const reponse = await appeler(`${BASE_URL}${chemin}`, { method: methode, headers, body: corps === undefined ? undefined : formulaire ? corps : JSON.stringify(corps) });
   if (reponse.status === 401 && !renouvele && auth.session()) {
     await auth.renouveler();
     return envoyer(methode, chemin, corps, options, true);

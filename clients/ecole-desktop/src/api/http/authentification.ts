@@ -1,4 +1,5 @@
 import { ErreurApi, lireErreur } from './erreurs';
+import { appeler } from './reseau';
 
 /** Session ouverte par Identité (connexion par e-mail ou OTP, puis choix de l'école). */
 export interface SessionOuverte {
@@ -82,13 +83,14 @@ function appareil(): string {
 }
 
 async function poster<T>(chemin: string, corps: unknown): Promise<T> {
-  const reponse = await fetch(`${BASE_URL}${IDENTITE}${chemin}`, {
+  const reponse = await appeler(`${BASE_URL}${IDENTITE}${chemin}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(corps),
   });
   if (!reponse.ok) throw await lireErreur(reponse, chemin);
-  return (await reponse.json()) as T;
+  const texte = await reponse.text();
+  return (texte ? JSON.parse(texte) : undefined) as T;
 }
 
 export const auth = {
@@ -114,6 +116,12 @@ export const auth = {
   },
 
   demanderOtp: (telephone: string) => poster<{ demandeId: string; expireLe: string }>('/auth/otp', { telephone }),
+
+  /** Mot de passe oublié : un code part par e-mail (la réponse ne dit pas si l'adresse a un compte). */
+  demanderReinitialisation: (email: string) => poster<{ demandeId: string; expireLe: string }>('/auth/mot-de-passe/oubli', { email }),
+
+  choisirNouveauMotDePasse: (demandeId: string, code: string, nouveauMotDePasse: string) =>
+    poster<void>('/auth/mot-de-passe/nouveau', { demandeId, code, nouveauMotDePasse }),
 
   async verifierOtp(demandeId: string, code: string) {
     memoriser(await poster<SessionOuverte>('/auth/otp/verification', { demandeId, code, appareilId: appareil(), appareilLibelle: 'Poste de travail' }));

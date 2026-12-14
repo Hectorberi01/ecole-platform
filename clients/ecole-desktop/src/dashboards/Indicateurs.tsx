@@ -37,7 +37,7 @@ export function TableauIndicateurs({ consolidable }: { consolidable: boolean }) 
   const groupe = consolidable && portee === 'groupe' && ecolesDuGroupe.length > 1;
   const ecoleIds = groupe ? ecolesDuGroupe : ecole ? [ecole.id] : [];
 
-  const { donnees, erreur, chargement } = useDonnees(() => api.tableauDeBord(ecoleIds, periode), [ecoleIds.join(','), periode]);
+  const { donnees, erreur, horsLigne, chargement, recharger } = useDonnees(() => api.tableauDeBord(ecoleIds, periode), [ecoleIds.join(','), periode]);
 
   return (
     <>
@@ -73,7 +73,7 @@ export function TableauIndicateurs({ consolidable }: { consolidable: boolean }) 
           </>
         }
       />
-      {erreur ? <Erreur message={erreur} /> : !donnees ? <Chargement /> : <Contenu i={donnees} groupe={groupe} chargement={chargement} />}
+      {erreur ? <Erreur message={erreur} horsLigne={horsLigne} reessayer={recharger} /> : !donnees ? <Chargement /> : <Contenu i={donnees} groupe={groupe} chargement={chargement} />}
     </>
   );
 }

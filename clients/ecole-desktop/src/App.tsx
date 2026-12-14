@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { TABLEAUX_DE_BORD } from './dashboards';
 import { Garde } from './ecrans/acces';
 import { ConnexionPage, SuspenduPage } from './ecrans/compte';
+import { MotDePasseOubliePage } from './ecrans/compte/motDePasseOublie';
 import { ROUTES } from './ecrans/registre';
 import { PageIntrouvable } from './pages/PageIntrouvable';
 import { SessionProvider, useSession } from './session/SessionContext';
@@ -11,6 +12,7 @@ import { Chargement } from './components/ui';
 import { Toasts } from './components/toast';
 import { MODE_DEMO } from './api/client';
 import { Synchronisation } from './api/http/synchro/Synchronisation';
+import { BandeauReseau } from './components/BandeauReseau';
 
 function TableauDeBord() {
   const { role, ecole } = useSession();
@@ -44,6 +46,7 @@ function Routage() {
         <Route path="*" element={<PageIntrouvable />} />
       </Route>
       <Route path="connexion" element={<ConnexionPage />} />
+      <Route path="mot-de-passe-oublie" element={<MotDePasseOubliePage />} />
       <Route path="suspendu" element={<SuspenduPage />} />
     </Routes>
   );
@@ -58,6 +61,7 @@ export function App() {
           <Routage />
         </HashRouter>
         <Toasts />
+        {!MODE_DEMO && <BandeauReseau />}
       </SessionProvider>
     </ThemeProvider>
   );

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Ban, BellRing, GraduationCap, CheckCircle2, CircleHelp, CloudUpload, Laptop, LogOut, Mail, Phone, RefreshCw, ScanLine, ShieldCheck, Smartphone } from 'lucide-react';
 import { Confirmation, useOuverture } from '../../components/dialogue';
-import { Champ, Choix, Interrupteur, Texte } from '../../components/formulaire';
+import { Champ, Choix, Interrupteur, MotDePasse, Texte } from '../../components/formulaire';
 import { Onglets } from '../../components/navigation';
 import { notifier } from '../../components/toast';
 import { Badge, Bouton, Card, Infos, PageHeader, Tableau, Vide, type Ton } from '../../components/ui';
@@ -367,12 +367,14 @@ function ConnexionDemo() {
   const { connecter, choisir } = useSession();
   const { comptes } = useStore(comptesStore);
   const { ecoles } = useStore(plateforme);
-  const [mode, setMode] = useState<'telephone' | 'email'>('telephone');
+  // Retour de « mot de passe oublié » : onglet e-mail, adresse déjà saisie.
+  const depuis = useLocation().state as { email?: string } | null;
+  const [mode, setMode] = useState<'telephone' | 'email'>(depuis?.email ? 'email' : 'telephone');
   const [etape, setEtape] = useState<Etape>('saisie');
   const [tel, setTel] = useState('+229 01 ');
   const [code, setCode] = useState('');
   const [essais, setEssais] = useState(3);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(depuis?.email ?? '');
   const [mdp, setMdp] = useState('');
   const [nouveau, setNouveau] = useState({ a: '', b: '' });
   const [erreur, setErreur] = useState('');
@@ -503,12 +505,14 @@ function ConnexionDemo() {
                     <Texte type="email" valeur={email} onChange={setEmail} placeholder="prenom@ecole.bj" />
                   </Champ>
                   <Champ libelle="Mot de passe" erreur={erreur || undefined}>
-                    <Texte type="password" valeur={mdp} onChange={setMdp} />
+                    <MotDePasse valeur={mdp} onChange={setMdp} />
                   </Champ>
                   <button className="btn btn-primaire btn-block" disabled={!email || !mdp}>
                     Se connecter
                   </button>
-                  <p className="small muted m0">Mot de passe oublié ? Demandez à votre école de le réinitialiser.</p>
+<Link className="link small lien-oubli" to="/mot-de-passe-oublie">
+                    Mot de passe oublié ?
+                  </Link>
                 </form>
               )}
             </>
@@ -556,10 +560,10 @@ function ConnexionDemo() {
                 Bienvenue {compte.nom}. Choisissez votre mot de passe pour remplacer le mot de passe provisoire.
               </p>
               <Champ libelle="Nouveau mot de passe" aide="8 caractères minimum">
-                <Texte type="password" valeur={nouveau.a} onChange={(a) => setNouveau({ ...nouveau, a })} />
+                <MotDePasse nouveau valeur={nouveau.a} onChange={(a) => setNouveau({ ...nouveau, a })} />
               </Champ>
               <Champ libelle="Confirmer" erreur={nouveau.b && nouveau.a !== nouveau.b ? 'Les deux mots de passe diffèrent.' : undefined}>
-                <Texte type="password" valeur={nouveau.b} onChange={(b) => setNouveau({ ...nouveau, b })} />
+                <MotDePasse nouveau valeur={nouveau.b} onChange={(b) => setNouveau({ ...nouveau, b })} />
               </Champ>
               <button className="btn btn-primaire btn-block" disabled={nouveau.a.length < 8 || nouveau.a !== nouveau.b}>
                 Enregistrer et continuer

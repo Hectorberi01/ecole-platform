@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from 'react';
+import { estErreurReseau } from '../api/http/reseau';
 import { Erreur } from './ui';
 
 /** Empêche une erreur d'écran de faire tomber toute la coque. */
@@ -14,6 +15,10 @@ export class ErreurEcran extends Component<{ children: ReactNode; cle: string },
   }
 
   render() {
-    return this.state.erreur ? <Erreur message={this.state.erreur.message} /> : this.props.children;
+    return this.state.erreur ? (
+      <Erreur message={this.state.erreur.message} horsLigne={estErreurReseau(this.state.erreur)} reessayer={() => this.setState({ erreur: null })} />
+    ) : (
+      this.props.children
+    );
   }
 }

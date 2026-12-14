@@ -12,13 +12,13 @@ type Ligne = Donnees['ecoles'][number];
 export function ComparaisonEcoles() {
   const { api } = useSession();
   const [periode, setPeriode] = useState<Periode>('trimestre');
-  const { donnees, erreur } = useDonnees(() => api.comparaisonEcoles(periode), [periode]);
+  const { donnees, erreur, horsLigne, recharger } = useDonnees(() => api.comparaisonEcoles(periode), [periode]);
 
   return (
     <>
       <PageHeader titre="Comparer mes écoles" sousTitre="Mêmes indicateurs, côte à côte" actions={<Segmente libelle="Période" valeur={periode} onChange={setPeriode} options={PERIODES} />} />
       {erreur ? (
-        <Erreur message={erreur} />
+        <Erreur message={erreur} horsLigne={horsLigne} reessayer={recharger} />
       ) : !donnees ? (
         <Chargement />
       ) : (

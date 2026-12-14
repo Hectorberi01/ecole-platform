@@ -2561,6 +2561,245 @@ tbody tr td,
   transition: background-color var(--reponse);
 }
 
+/* ===== Connexion : cartes en relief sur un fond teinté ===== */
+.login {
+  background:
+    radial-gradient(1100px 620px at 12% -10%, color-mix(in srgb, var(--accent-fill) 16%, transparent), transparent 60%),
+    radial-gradient(900px 560px at 100% 110%, color-mix(in srgb, var(--accent-fill) 10%, transparent), transparent 55%),
+    var(--plane);
+}
+:root[data-theme='dark'] .login {
+  background:
+    radial-gradient(1100px 620px at 12% -10%, color-mix(in srgb, var(--accent-fill) 28%, transparent), transparent 60%),
+    radial-gradient(900px 560px at 100% 110%, color-mix(in srgb, var(--accent-fill) 16%, transparent), transparent 55%),
+    var(--plane);
+}
+.login-card,
+.login-demo {
+  border: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.04),
+    0 2px 4px rgba(16, 24, 40, 0.04),
+    0 12px 32px -6px rgba(16, 24, 40, 0.14),
+    0 32px 64px -24px rgba(16, 24, 40, 0.18);
+  animation: dialogue-entree var(--ressort-long) var(--ressort) both;
+}
+.login-demo {
+  animation-delay: 60ms;
+}
+:root[data-theme='dark'] .login-card,
+:root[data-theme='dark'] .login-demo {
+  background: color-mix(in srgb, var(--surface) 92%, white);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 64px -16px rgba(0, 0, 0, 0.7);
+}
+.login-card .brand strong {
+  font-size: 17px;
+  letter-spacing: -0.016em;
+}
+.login-demo h2,
+.login-demo strong:first-child {
+  letter-spacing: -0.01em;
+}
+.login-demo .list li {
+  border-radius: 8px;
+  margin: 0 -8px;
+  padding: 7px 8px;
+  transition: background-color var(--reponse);
+}
+.login-demo .list li:hover {
+  background: var(--surface-2);
+}
+/* Choix de l'école et du rôle : cartes cliquables. */
+.school-card {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  transition:
+    border-color var(--reponse),
+    box-shadow var(--reponse);
+}
+.school-card:hover {
+  border-color: color-mix(in srgb, var(--accent-fill) 40%, var(--border));
+  box-shadow: 0 6px 18px -8px rgba(16, 24, 40, 0.2);
+}
+.school-card .chip {
+  transition:
+    background-color var(--reponse),
+    color var(--reponse),
+    transform var(--ressort-court) var(--ressort);
+}
+.school-card .chip:hover {
+  background: var(--accent-wash);
+  color: var(--accent);
+  border-color: transparent;
+}
+.school-card .chip:active {
+  transform: scale(0.96);
+}
+.lien-oubli {
+  align-self: center;
+  text-decoration: none;
+}
+.lien-oubli:hover,
+.login-foot .link:hover {
+  text-decoration: underline;
+}
+.login-foot .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+.link:disabled {
+  color: var(--text-2);
+  cursor: default;
+}
+.callout.m0 {
+  margin: 0;
+}
+.callout svg {
+  vertical-align: -3px;
+  margin-right: 4px;
+}
+
+/* Mot de passe : l'œil dans le champ. */
+.input-mdp {
+  position: relative;
+  display: flex;
+}
+.input-mdp .input {
+  flex: 1;
+  padding-right: 40px;
+}
+.mdp-oeil {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+  transition:
+    background-color var(--reponse),
+    color var(--reponse);
+}
+.mdp-oeil:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.mdp-oeil[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+/* Coupure réseau : pastille en bas de la fenêtre, au-dessus du contenu. */
+.bandeau-reseau {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #191919 88%, transparent);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+  color: #fff;
+  font-size: 13px;
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.4);
+  transform: translateX(-50%);
+  animation: reseau-entree var(--ressort-moyen) var(--ressort) both;
+}
+.bandeau-reseau > svg {
+  color: #f18a59;
+  flex: none;
+}
+.bandeau-reseau-detail {
+  color: rgba(255, 255, 255, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+.bandeau-reseau .btn-fantome {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 5px 12px;
+}
+.bandeau-reseau .btn-fantome:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+:root[data-theme='dark'] .bandeau-reseau {
+  background: color-mix(in srgb, #efefef 92%, transparent);
+  color: #191919;
+}
+:root[data-theme='dark'] .bandeau-reseau-detail {
+  color: rgba(0, 0, 0, 0.6);
+}
+:root[data-theme='dark'] .bandeau-reseau .btn-fantome {
+  color: #191919;
+  background: rgba(0, 0, 0, 0.08);
+}
+@keyframes reseau-entree {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 16px) scale(0.98);
+  }
+}
+
+/* Écran sans connexion : explication et nouvelle tentative. */
+.state-hors-ligne {
+  flex-direction: column;
+  text-align: center;
+  gap: 8px;
+  padding: 48px 24px;
+  border-style: solid;
+}
+.state-hors-ligne > svg {
+  color: var(--text-2);
+}
+.state-hors-ligne strong {
+  color: var(--text);
+  font-size: 15px;
+}
+.state-hors-ligne .btn,
+.state-error .btn {
+  margin-top: 6px;
+}
+.state-error {
+  flex-wrap: wrap;
+}
+
+/* Erreur de synchronisation (hors coupure) : pastille en haut, au-dessus de la barre. */
+.banner-synchro {
+  position: fixed;
+  inset: 12px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, calc(100vw - 32px));
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--critical) 30%, transparent);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  -webkit-backdrop-filter: var(--materiau-flou);
+  backdrop-filter: var(--materiau-flou);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.25);
+  text-align: left;
+}
+.banner-synchro .btn-fantome {
+  padding: 3px 10px;
+}
+
 /* ===== macOS : barre de titre intégrée et barre latérale native =====
    La classe .mac est posée au démarrage quand l'app tourne sous macOS (Electron). */
 :root.mac,
@@ -2602,7 +2841,12 @@ tbody tr td,
   .side-panel,
   .menu,
   .toast,
+  .login-card,
+  .login-demo,
   .nav-item.active::before {
+    animation: fondu-page 160ms ease-out both;
+  }
+  .bandeau-reseau {
     animation: fondu-page 160ms ease-out both;
   }
   .overlay.sortie .dialog,
@@ -2634,6 +2878,16 @@ tbody tr td,
     background: #efefef;
   }
   .overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bandeau-reseau {
+    background: #191919;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .banner-synchro {
+    background: var(--surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }

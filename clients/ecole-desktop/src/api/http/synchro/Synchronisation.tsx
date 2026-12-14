@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useStore } from '../../../demo/store';
 import { ErreurApi } from '../erreurs';
+import { estErreurReseau, reseau } from '../reseau';
 import { useSession } from '../../../session/SessionContext';
 import { chargerAdministratif } from './administratif';
 import { chargerCommunication } from './communication';
@@ -25,6 +27,9 @@ const ADMINISTRATIF = new Set(['fondateur', 'directeur', 'censeur', 'secretaire'
 export function Synchronisation() {
   const { ecole, role } = useSession();
   const [erreur, setErreur] = useState<string | null>(null);
+  // Coupure : la pastille réseau suffit ; la synchronisation se relance au retour de la connexion.
+  const { retours } = useStore(reseau);
+  const signaler = (e: unknown) => setErreur(estErreurReseau(e) ? null : e instanceof ErreurApi ? e.message : 'Passerelle injoignable.');
 
   useEffect(() => {
     if (!ecole || !role) return;
@@ -32,7 +37,7 @@ export function Synchronisation() {
       setErreur(null);
       chargerFamille(role)
         .then(() => chargerCommunication(role))
-        .catch((e: unknown) => setErreur(e instanceof ErreurApi ? e.message : 'Passerelle injoignable.'));
+        .catch(signaler);
       return;
     }
     if (!PERSONNEL.has(role)) return;
@@ -41,12 +46,15 @@ export function Synchronisation() {
       .then(() => Promise.all([INSCRIPTIONS.has(role) ? chargerInscriptions() : null, role === 'fondateur' || role === 'directeur' ? chargerComptes(ecole.id) : null, role === 'fondateur' || role === 'directeur' ? chargerParametres() : null, ['fondateur', 'directeur', 'secretaire'].includes(role) ? chargerTransfertsEcole() : null, chargerFinance(role), chargerRh(role), chargerCommunication(role)]))
       // Évaluation et Vie scolaire nomment les enseignants d'après les dossiers RH.
       .then(() => Promise.all([chargerEvaluation(role), chargerVieScolaire(role), ADMINISTRATIF.has(role) ? chargerAdministratif() : null]))
-      .catch((e: unknown) => setErreur(e instanceof ErreurApi ? e.message : 'Passerelle injoignable.'));
-  }, [ecole, role]);
+      .catch(signaler);
+  }, [ecole, role, retours]);
 
   return erreur ? (
     <div className="banner-synchro" role="alert">
-      Synchronisation impossible : {erreur}
+      <span>Synchronisation impossible : {erreur}</span>
+      <button className="btn btn-fantome" onClick={() => setErreur(null)}>
+        Fermer
+      </button>
     </div>
   ) : null;
 }

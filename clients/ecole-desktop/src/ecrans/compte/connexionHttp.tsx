@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { GraduationCap } from 'lucide-react';
 import { auth, BASE_URL, type Contexte } from '../../api/http/authentification';
 import { ErreurApi } from '../../api/http/erreurs';
 import { passerelle } from '../../api/http/passerelle';
-import { Champ, Texte } from '../../components/formulaire';
+import { Champ, MotDePasse, Texte } from '../../components/formulaire';
 import { Onglets } from '../../components/navigation';
 import { ROLES, type Role } from '../../domain/roles';
 import { useSession } from '../../session/SessionContext';
@@ -21,7 +21,9 @@ export function ConnexionHttp() {
   const { choisir } = useSession();
   const [mode, setMode] = useState<'email' | 'telephone'>('email');
   const [etape, setEtape] = useState<Etape>('saisie');
-  const [email, setEmail] = useState('');
+  // Retour de « mot de passe oublié » : l'adresse est déjà saisie.
+  const depuis = useLocation().state as { email?: string } | null;
+  const [email, setEmail] = useState(depuis?.email ?? '');
   const [mdp, setMdp] = useState('');
   const [tel, setTel] = useState('+229 01 ');
   const [code, setCode] = useState('');
@@ -100,12 +102,14 @@ export function ConnexionHttp() {
                     <Texte type="email" valeur={email} onChange={setEmail} placeholder="prenom.nom@ecole.bj" />
                   </Champ>
                   <Champ libelle="Mot de passe" erreur={erreur || undefined}>
-                    <Texte type="password" valeur={mdp} onChange={setMdp} />
+                    <MotDePasse valeur={mdp} onChange={setMdp} />
                   </Champ>
                   <button className="btn btn-primaire btn-block" disabled={!email || !mdp || enCours}>
                     Se connecter
                   </button>
-                  <p className="small muted m0">Mot de passe oublié ? Demandez à votre école de le réinitialiser.</p>
+<Link className="link small lien-oubli" to="/mot-de-passe-oublie">
+                    Mot de passe oublié ?
+                  </Link>
                 </form>
               ) : (
                 <form

@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from 'react';
-import type { LucideIcon } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
+import { Eye, EyeOff, type LucideIcon } from 'lucide-react';
 import { Bouton } from './ui';
 
 export function Champ({ libelle, aide, erreur, children, large }: { libelle: string; aide?: string; erreur?: string; children: ReactNode; large?: boolean }) {
@@ -26,6 +26,46 @@ export function Texte({
   desactive?: boolean;
 }) {
   return <input className="input" type={type} value={valeur} placeholder={placeholder} disabled={desactive} onChange={(e) => onChange(e.target.value)} />;
+}
+
+/** Mot de passe avec l'œil pour afficher ou masquer la saisie. */
+export function MotDePasse({
+  valeur,
+  onChange,
+  nouveau,
+  autoFocus,
+}: {
+  valeur: string;
+  onChange: (v: string) => void;
+  /** Création d'un mot de passe : le gestionnaire du système peut en proposer un. */
+  nouveau?: boolean;
+  autoFocus?: boolean;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="input-mdp">
+      <input
+        className="input"
+        type={visible ? 'text' : 'password'}
+        value={valeur}
+        autoComplete={nouveau ? 'new-password' : 'current-password'}
+        autoCapitalize="off"
+        spellCheck={false}
+        autoFocus={autoFocus}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        className="mdp-oeil"
+        aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+        aria-pressed={visible}
+        title={visible ? 'Masquer' : 'Afficher'}
+        onClick={() => setVisible(!visible)}
+      >
+        {visible ? <EyeOff size={17} aria-hidden /> : <Eye size={17} aria-hidden />}
+      </button>
+    </div>
+  );
 }
 
 export function Nombre({ valeur, onChange, min, max, etape }: { valeur: number | ''; onChange: (v: number | '') => void; min?: number; max?: number; etape?: number }) {
