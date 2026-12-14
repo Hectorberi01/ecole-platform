@@ -1,8 +1,23 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, net, protocol, shell } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+
+// App packagée servie sur ecole://app : origine stable, à autoriser dans le CORS de la gateway (Gateway:OriginesAutorisees).
+const ORIGINE = 'ecole://app';
+protocol.registerSchemesAsPrivileged([{ scheme: 'ecole', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
+function servirApplication(): void {
+  const racine = path.join(__dirname, '..', 'dist');
+  protocol.handle('ecole', (requete) => {
+    const chemin = decodeURIComponent(new URL(requete.url).pathname);
+    const fichier = path.normalize(path.join(racine, chemin === '/' ? 'index.html' : chemin));
+    if (!fichier.startsWith(racine + path.sep)) return new Response('Interdit', { status: 403 });
+    return net.fetch(pathToFileURL(fichier).toString());
+  });
+}
 
 // User-Agent en ASCII : Kestrel rejette les en-têtes non ASCII (le productName contient « É » et « — »).
 app.userAgentFallback = app.userAgentFallback.replace(/\S*[^\x00-\x7F]\S*/g, `EcoleDesktop/${app.getVersion()}`);
@@ -44,13 +59,13 @@ function createWindow(): void {
   });
   win.webContents.on('will-navigate', (event, url) => {
     if (devServerUrl && url.startsWith(devServerUrl)) return;
-    if (!url.startsWith('file://')) event.preventDefault();
+    if (!url.startsWith(`${ORIGINE}/`)) event.preventDefault();
   });
 
   if (devServerUrl) {
     void win.loadURL(devServerUrl);
   } else {
-    void win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    void win.loadURL(`${ORIGINE}/index.html`);
   }
 }
 
@@ -72,6 +87,7 @@ ipcMain.handle('app:info', () => ({
 ipcMain.handle('maj:installer', () => autoUpdater.quitAndInstall());
 
 app.whenReady().then(() => {
+  servirApplication();
   createWindow();
   verifierMisesAJour();
   app.on('activate', () => {

@@ -81,9 +81,59 @@ jobs:
             clients/ecole-desktop/release/*.blockmap
             clients/ecole-desktop/release/latest.yml
 
+  # Paquets macOS (dmg + zip, Apple Silicon et Intel) sur le même tag.
+  # Signature et notarisation si les secrets existent : MAC_CSC_LINK, MAC_CSC_KEY_PASSWORD (certificat Developer ID), APPLE_ID,
+  # APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID. Sans eux : app non signée (clic droit > Ouvrir au premier lancement).
+  macos:
+    needs: tests
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: clients/ecole-desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: clients/ecole-desktop/package-lock.json
+      - run: npm ci
+      - name: Version depuis le tag
+        run: npm version "${GITHUB_REF_NAME#desktop-v}" --no-git-tag-version --allow-same-version
+      - run: npm run build
+      - name: Paquets dmg et zip
+        run: |
+          if [ -n "$CSC_LINK" ]; then SIGNATURE="-c.mac.notarize=${NOTARISER}"; else export CSC_IDENTITY_AUTO_DISCOVERY=false; SIGNATURE=""; fi
+          npx electron-builder --mac --publish never -c.publish.url="${UPDATE_URL}" $SIGNATURE
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARISER: ${{ secrets.APPLE_ID != '' }}
+          UPDATE_URL: ${{ vars.ECOLE_DESKTOP_UPDATE_URL || 'https://ecole.hbatechettrade.com/desktop/' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ecole-desktop-macos
+          path: |
+            clients/ecole-desktop/release/*.dmg
+            clients/ecole-desktop/release/*.zip
+            clients/ecole-desktop/release/*.blockmap
+            clients/ecole-desktop/release/latest-mac.yml
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            clients/ecole-desktop/release/*.dmg
+            clients/ecole-desktop/release/*.zip
+            clients/ecole-desktop/release/latest-mac.yml
+
   # Copie vers le serveur de mises à jour. Désactivé par défaut : variable de dépôt DESKTOP_DEPLOY_ENABLED à true.
   publication:
-    needs: windows
+    needs: [windows, macos]
     if: vars.DESKTOP_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
@@ -91,6 +141,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: ecole-desktop-windows
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: ecole-desktop-macos
           path: release
       - uses: appleboy/scp-action@v0.1.7
         with:

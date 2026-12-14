@@ -13,6 +13,7 @@ npm test             # tests unitaires (Vitest)
 npm run test:rendu   # rendu de tous les écrans en mode http (Vitest + jsdom)
 npm run test:e2e     # parcours dans Chromium (Playwright) ; la 1re fois : npx playwright install chromium
 npm run package:win  # installateur Windows (release/Ecole-Setup-x.y.z.exe), sans publication
+npm run package:mac  # sur un Mac : dmg et zip, Apple Silicon et Intel (release/Ecole-x.y.z-arm64.dmg…)
 ```
 
 ## Tests
@@ -24,8 +25,10 @@ npm run package:win  # installateur Windows (release/Ecole-Setup-x.y.z.exe), san
   - Jeu de données : `tests/rendu/donnees`, ANONYMISÉ (noms, prénoms, téléphones, e-mails). Pour le refaire depuis de nouvelles captures : `node tests/rendu/anonymiser.mjs <dossier des captures>`. Ne jamais y déposer de captures brutes.
 - `tests/e2e` : tableau de bord de chaque rôle, encaissement et reçu, validation d’inscription, appel, saisie de notes au clavier, connexion (code valide et blocage), paiement Mobile Money, accès refusé, publication bloquée par un conflit.
 
-## Installateur Windows et mises à jour
+## Installateurs et mises à jour
 
+- L'app packagée est servie sur `ecole://app` (protocole propre à l'app) : c'est l'origine à autoriser dans le CORS de la gateway (`Gateway__OriginesAutorisees`), déjà prévue par `deploy/docker-compose.https.yml`.
+- macOS : `npm run package:mac` sur un Mac. Sans certificat Developer ID, l'app n'est pas signée : au premier lancement, clic droit > Ouvrir (Gatekeeper). Signature et notarisation : `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`, et `-c.mac.notarize=true`. Les mises à jour automatiques sur macOS exigent une app signée.
 - `npm run package:win` produit un installateur NSIS (choix du dossier, raccourcis « École », désinstallation). À lancer sous Windows ; sous macOS ou Linux il faut Wine.
 - Signature : définir `CSC_LINK` (certificat .pfx, chemin ou base64) et `CSC_KEY_PASSWORD` avant la commande. Sans certificat, Windows SmartScreen affiche un avertissement au premier lancement.
 - Mises à jour automatiques (electron-updater, serveur « generic ») : l’app installée vérifie au démarrage puis toutes les 4 h l’URL `publish.url` de `package.json` (par défaut `https://ecole.hbatechettrade.com/desktop/`), télécharge en arrière-plan et propose « Redémarrer pour mettre à jour ». Il suffit de déposer `latest.yml`, l’`.exe` et le `.blockmap` d’une nouvelle version à cette URL.

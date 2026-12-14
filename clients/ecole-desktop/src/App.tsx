@@ -53,7 +53,7 @@ export function App() {
   return (
     <ThemeProvider>
       <SessionProvider>
-        {/* HashRouter : fonctionne en file:// une fois l'app packagée. */}
+        {/* HashRouter : l'app packagée est servie en fichiers statiques (ecole://app). */}
         <HashRouter>
           <Routage />
         </HashRouter>
