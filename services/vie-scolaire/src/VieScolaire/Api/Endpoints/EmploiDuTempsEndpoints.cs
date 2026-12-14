@@ -1,5 +1,6 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
+using VieScolaire.Application.EmploiDuTemps.Commands.AnnulerSeance;
 using VieScolaire.Application.EmploiDuTemps.Commands.DefinirEmploiDuTemps;
 using VieScolaire.Application.EmploiDuTemps.Commands.GenererSeances;
 using VieScolaire.Application.EmploiDuTemps.Commands.PublierEmploiDuTemps;
@@ -31,6 +32,10 @@ internal static class EmploiDuTempsEndpoints
             .Pour<ListerSeancesQuery>();
 
         // Séances d'une semaine passée ou à venir (sinon planifiées chaque semaine par la tâche de fond). Renvoie le nombre créé.
+        edt.MapPost("/seances/{id:guid}/annulation", (Guid id, MotifRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new AnnulerSeanceCommand(id, body.Motif), ct).SansContenu())
+            .Pour<AnnulerSeanceCommand>();
+
         edt.MapPost("/seances/planification", (PlanificationRequete body, ISender sender, CancellationToken ct) => sender.Send(new GenererSeancesCommand(body.Lundi), ct).Ok())
             .Pour<GenererSeancesCommand>();
 

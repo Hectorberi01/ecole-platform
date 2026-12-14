@@ -2,9 +2,11 @@ using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Behaviors;
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
+using V1 = VieScolaire.Contracts.V1;
 using VieScolaire.Application.Discipline.Commands.ProposerSanction;
 using VieScolaire.Application.Discipline.Commands.ValiderSanction;
 using VieScolaire.Application.Echanges;
+using VieScolaire.Application.EmploiDuTemps.Commands.AnnulerSeance;
 using VieScolaire.Application.EmploiDuTemps.Commands.DefinirEmploiDuTemps;
 using VieScolaire.Application.EmploiDuTemps.Commands.GenererSeances;
 using VieScolaire.Application.EmploiDuTemps.Commands.PublierEmploiDuTemps;
@@ -17,7 +19,6 @@ using VieScolaire.Domain.EmploiDuTemps;
 using VieScolaire.Domain.Presences;
 using VieScolaire.Tests.Application.Fakes;
 using static VieScolaire.Tests.Application.Fakes.VieScolaireDeTest;
-using V1 = VieScolaire.Contracts.V1;
 
 namespace VieScolaire.Tests.Application;
 
@@ -73,6 +74,20 @@ public sealed class JourneeTests : IDisposable
         var justifiee = _app.Publicateur.De<V1.AbsenceJustifiee>().ShouldHaveSingleItem();
         (justifiee.ClasseId, justifiee.Date).ShouldBe((Classe, new DateOnly(2026, 10, 5)));
         _app.Service<AbsencesEnMemoire>().Tous.Single().Statut.ShouldBe(StatutAbsence.Justifiee);
+    }
+
+    [Fact]
+    public async Task Une_seance_annulee_n_accepte_plus_d_appel()
+    {
+        var seance = Seance.Planifier(new BuildingBlocks.Domain.EcoleId(Ecole), Classe, new DateOnly(2026, 10, 5), CreneauHoraire.Depuis(new TimeOnly(8, 0), new TimeOnly(10, 0)).Value, "MATHS", _professeur);
+        _app.Service<SeancesEnMemoire>().Add(seance);
+        _app.Utilisateur.Devient(Ecole, Roles.Censeur);
+
+        (await _app.Envoyer(new AnnulerSeanceCommand(seance.Id.Value, " "))).IsFailure.ShouldBeTrue();
+        (await _app.Envoyer(new AnnulerSeanceCommand(seance.Id.Value, "Professeur en formation"))).IsSuccess.ShouldBeTrue();
+
+        _app.Utilisateur.Devient(Ecole, Roles.Enseignant);
+        (await _app.Envoyer(new ValiderAppelCommand(Guid.CreateVersion7(), Maintenant, seance.Id.Value, [new PresenceSaisie(Afi, EtatPresenceDto.Present)]))).Error.ShouldBe(PresencesErrors.SeanceAnnulee);
     }
 
     [Fact]

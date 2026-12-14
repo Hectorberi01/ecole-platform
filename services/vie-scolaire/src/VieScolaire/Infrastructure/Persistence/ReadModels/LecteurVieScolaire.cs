@@ -1,8 +1,9 @@
-using System.Text.Json;
 using BuildingBlocks.Persistence.Lecture;
 using BuildingBlocks.Tenancy;
+using System.Text.Json;
 using VieScolaire.Application.Abstractions;
 using VieScolaire.Application.CahierDeTextes.Queries.DevoirsAFaire;
+using VieScolaire.Application.CahierDeTextes.Queries.ListerCahier;
 using VieScolaire.Application.Discipline.Queries.ListerIncidents;
 using VieScolaire.Application.Discipline.Queries.ListerSanctions;
 using VieScolaire.Application.Echanges;
@@ -50,6 +51,19 @@ internal sealed class LecteurVieScolaire(VieScolaireDbContext db, ITenantContext
             ORDER BY s.debut, a.classe_id
             """,
             new { tenant = tenant.RequireTenantId(), jour },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<EntreeCahierDto>> CahierAsync(DateOnly du, DateOnly au, CancellationToken cancellationToken) =>
+        await db.ListeAsync<EntreeCahierDto>(
+            """
+            SELECT c.id, c.classe_id, c.matiere, c.date, c.seance_id, c.contenu,
+                   (SELECT TOP (1) d.consigne FROM devoirs d WHERE d.entree_cahier_de_textes_id = c.id ORDER BY d.remise) AS consigne,
+                   (SELECT TOP (1) d.remise FROM devoirs d WHERE d.entree_cahier_de_textes_id = c.id ORDER BY d.remise) AS remise
+            FROM cahier_textes c
+            WHERE c.tenant_id = @tenant AND c.date BETWEEN @du AND @au
+            ORDER BY c.date, c.classe_id
+            """,
+            new { tenant = tenant.RequireTenantId(), du, au },
             cancellationToken);
 
     public async Task<IReadOnlyList<DevoirDto>> DevoirsAsync(Guid classe, DateOnly aPartirDu, CancellationToken cancellationToken) =>

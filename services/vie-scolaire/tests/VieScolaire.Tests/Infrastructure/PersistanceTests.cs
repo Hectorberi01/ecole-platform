@@ -125,6 +125,8 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var relu = await scope.ServiceProvider.GetRequiredService<IIncidentRepository>().GetAsync(incident.Id, Ct);
 
         devoirs.ShouldHaveSingleItem().Consigne.ShouldBe("Schéma de la cellule");
+        var cahier = (await scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>().CahierAsync(new DateOnly(2026, 10, 1), new DateOnly(2026, 10, 9), Ct)).ShouldHaveSingleItem();
+        (cahier.Contenu, cahier.Consigne, cahier.Remise).ShouldBe(("La cellule", "Schéma de la cellule", (DateOnly?)new DateOnly(2026, 10, 12)));
         relu!.Eleves.ShouldBe(eleves, ignoreOrder: true);
 
         var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurVieScolaire>();
