@@ -1,9 +1,12 @@
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using Scolarite.Application.Echanges;
+using Scolarite.Application.Eleves.Commands.CorrigerEtatCivil;
+using Scolarite.Application.Eleves.Commands.DesignerContactPrincipal;
 using Scolarite.Application.Eleves.Commands.DetacherTuteur;
 using Scolarite.Application.Eleves.Commands.ModifierTelephoneTuteur;
 using Scolarite.Application.Eleves.Commands.RattacherTuteur;
+using Scolarite.Domain.Eleves;
 using Scolarite.Domain.Familles;
 using Scolarite.Tests.Application.Fakes;
 using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
@@ -64,5 +67,35 @@ public sealed class TuteursTests : IDisposable
 
         var detache = _app.Publicateur.De<V1.TuteurDetache>().Last();
         (detache.EleveId, detache.TuteurId, detache.CompteId).ShouldBe((eleve.Id, pere, (Guid?)_compte));
+    }
+
+    [Fact]
+    public async Task Le_contact_principal_change_de_tuteur()
+    {
+        await _app.Rentree(LesEtoiles);
+        var eleve = await _app.NouvelEleve();
+        var pere = await _app.Tuteur(eleve.Id);
+        var mere = (await _app.Envoyer(new RattacherTuteurCommand(eleve.Id, "Houngbédji", "Awa", "0196000001", LienFamilialDto.Mere))).Value;
+
+        (await _app.Envoyer(new DesignerContactPrincipalCommand(eleve.Id, mere))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new DesignerContactPrincipalCommand(eleve.Id, Guid.CreateVersion7()))).Error.ShouldBe(EleveErrors.TuteurNonRattache);
+
+        var tuteurs = _app.Service<ElevesEnMemoire>().Tous.Single().Tuteurs;
+        tuteurs.Single(t => t.EstContactPrincipal).Id.Value.ShouldBe(mere);
+        tuteurs.Single(t => t.Id.Value == pere).EstContactPrincipal.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task La_correction_d_etat_civil_est_publiee()
+    {
+        await _app.Rentree(LesEtoiles);
+        var eleve = await _app.NouvelEleve();
+        var naissance = DateOnly.FromDateTime(Maintenant.UtcDateTime).AddYears(-9);
+
+        (await _app.Envoyer(new CorrigerEtatCivilCommand(eleve.Id, "Houngbedji", "Afi Reine", SexeDto.Feminin, naissance, "Cotonou"))).IsSuccess.ShouldBeTrue();
+        (await _app.Envoyer(new CorrigerEtatCivilCommand(eleve.Id, "Houngbedji", "Afi", SexeDto.Feminin, naissance.AddYears(8)))).Error.ShouldBe(EleveErrors.AgeHorsLimites);
+
+        var corrige = _app.Publicateur.De<V1.EtatCivilCorrige>().ShouldHaveSingleItem();
+        (corrige.EleveId, corrige.Prenoms).ShouldBe((eleve.Id, "Afi Reine"));
     }
 }

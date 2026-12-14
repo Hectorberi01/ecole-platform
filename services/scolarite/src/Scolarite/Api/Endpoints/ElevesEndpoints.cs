@@ -1,6 +1,8 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
+using Scolarite.Application.Eleves.Commands.CorrigerEtatCivil;
 using Scolarite.Application.Eleves.Commands.CreerEleve;
+using Scolarite.Application.Eleves.Commands.DesignerContactPrincipal;
 using Scolarite.Application.Eleves.Commands.DetacherTuteur;
 using Scolarite.Application.Eleves.Commands.ImporterEleves;
 using Scolarite.Application.Eleves.Commands.ModifierTelephoneTuteur;
@@ -27,6 +29,14 @@ internal static class ElevesEndpoints
 
         eleves.MapGet("/eleves/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirFicheEleveQuery(id), ct).Ok())
             .Pour<ObtenirFicheEleveQuery>();
+
+        eleves.MapPut("/eleves/{id:guid}/etat-civil", (Guid id, EtatCivilRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new CorrigerEtatCivilCommand(id, body.Nom, body.Prenoms, body.Sexe, body.DateNaissance, body.LieuNaissance), ct).SansContenu())
+            .Pour<CorrigerEtatCivilCommand>();
+
+        eleves.MapPut("/eleves/{id:guid}/contact-principal/{tuteurId:guid}", (Guid id, Guid tuteurId, ISender sender, CancellationToken ct) =>
+                sender.Send(new DesignerContactPrincipalCommand(id, tuteurId), ct).SansContenu())
+            .Pour<DesignerContactPrincipalCommand>();
 
         eleves.MapPost("/eleves/{id:guid}/tuteurs", (Guid id, TuteurRequete body, ISender sender, CancellationToken ct) =>
                 sender.Send(new RattacherTuteurCommand(id, body.Nom, body.Prenoms, body.Telephone, body.Lien), ct)
