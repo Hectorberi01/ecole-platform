@@ -38,6 +38,7 @@ import {
   PiggyBank,
   ScrollText,
   Truck,
+  PhoneCall,
 } from 'lucide-react';
 
 /** Même code que le claim "role" des jetons émis par Identite. */
@@ -97,6 +98,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Comparer mes écoles', path: 'comparer-ecoles', icon: Columns3 },
       { label: 'Élèves', path: 'eleves', icon: GraduationCap },
       { label: 'Finance', path: 'finance', icon: Wallet },
+      { label: 'Relances d’impayés', path: 'relances', icon: PhoneCall },
       { label: 'Personnel', path: 'personnel', icon: Users },
       { label: 'Rapports', path: 'rapports', icon: BarChart3 },
       messages,
@@ -118,6 +120,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Notes et bulletins', path: 'notes', icon: ClipboardList },
       { label: 'Vie scolaire', path: 'vie-scolaire', icon: ShieldAlert },
       { label: 'Finance', path: 'finance', icon: Wallet },
+      { label: 'Relances d’impayés', path: 'relances', icon: PhoneCall },
       { label: 'Personnel', path: 'personnel', icon: Users },
       { label: 'Documents', path: 'documents', icon: FileText },
       { label: 'Rapports', path: 'rapports', icon: BarChart3 },
@@ -152,6 +155,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Documents', path: 'documents', icon: FileText },
       { label: 'Cartes', path: 'cartes', icon: IdCard },
       { label: 'Examens', path: 'examens', icon: BadgeCheck },
+      { label: 'Relances d’impayés', path: 'relances', icon: PhoneCall },
       messages,
     ],
   },
@@ -180,6 +184,7 @@ export const ROLES: Record<Role, RoleDefinition> = {
       { label: 'Moyens de paiement', path: 'moyens-paiement', icon: Smartphone },
       { label: 'Paie', path: 'paie', icon: Wallet },
       { label: 'Impayés', path: 'impayes', icon: ShieldAlert },
+      { label: 'Relances d’impayés', path: 'relances', icon: PhoneCall },
       { label: 'Grilles tarifaires', path: 'grilles', icon: ClipboardList },
       messages,
     ],

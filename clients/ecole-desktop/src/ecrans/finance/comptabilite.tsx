@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { BellRing, FileUp, Plus, SearchX } from 'lucide-react';
+import { FileUp, PhoneCall, Plus, SearchX } from 'lucide-react';
 import { Dialogue, useOuverture } from '../../components/dialogue';
 import { Champ, Choix, Depot, Formulaire, Nombre, Texte } from '../../components/formulaire';
 import { Onglets } from '../../components/navigation';
@@ -63,7 +63,7 @@ export function ImpayesClassePage({ retour, baseEleve }: { retour: string; baseE
   const { classeId } = useParams();
   const fin = useStore(finance);
   const sco = useStore(scolarite);
-  const [relances, setRelances] = useState<Set<string>>(new Set());
+  const naviguer = useNavigate();
   const classe = sco.classes.find((c) => c.id === classeId);
   if (!classe) return <Vide icone={SearchX} titre="Classe introuvable" />;
   const lignes = sco.eleves
@@ -71,18 +71,14 @@ export function ImpayesClassePage({ retour, baseEleve }: { retour: string; baseE
     .map((e) => ({ eleve: e, ...soldeEleve(e.id, fin) }))
     .filter((x) => x.retard > 0)
     .sort((a, b) => b.retard - a.retard);
-  const relancer = (ids: string[]) => {
-    setRelances(new Set([...relances, ...ids]));
-    notifier(`${ids.length} relance(s) envoyée(s) par SMS.`);
-  };
   return (
     <>
       <PageHeader
         titre={`Impayés — ${classe.nom}`}
         retour={retour}
         actions={
-          <Bouton variante="primaire" icone={BellRing} onClick={() => relancer(lignes.map((l) => l.eleve.id))}>
-            Relancer tous
+          <Bouton variante="primaire" icone={PhoneCall} onClick={() => naviguer('/relances')}>
+            Suivre les relances
           </Bouton>
         }
       />
@@ -100,19 +96,6 @@ export function ImpayesClassePage({ retour, baseEleve }: { retour: string; baseE
             { cle: 't', libelle: 'Tuteur', rendu: (l) => l.eleve.tuteurs[0]?.telephone ?? '—' },
             { cle: 'r', libelle: 'En retard', align: 'droite', rendu: (l) => <strong>{fcfa(l.retard)}</strong> },
             { cle: 'reste', libelle: 'Reste de l’année', align: 'droite', rendu: (l) => fcfa(l.reste) },
-            {
-              cle: 'a',
-              libelle: '',
-              align: 'droite',
-              rendu: (l) =>
-                relances.has(l.eleve.id) ? (
-                  <Badge ton="info">Relancé</Badge>
-                ) : (
-                  <Bouton variante="fantome" icone={BellRing} onClick={() => relancer([l.eleve.id])}>
-                    Relancer
-                  </Bouton>
-                ),
-            },
           ]}
         />
       </Card>

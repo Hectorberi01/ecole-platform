@@ -12,6 +12,7 @@ import { Chargement } from './components/ui';
 import { Toasts } from './components/toast';
 import { MODE_DEMO } from './api/client';
 import { Synchronisation } from './api/http/synchro/Synchronisation';
+import { SynchroCaisse } from './api/http/synchro/SynchroCaisse';
 import { BandeauReseau } from './components/BandeauReseau';
 
 function TableauDeBord() {
@@ -30,6 +31,7 @@ function Protege() {
   return (
     <>
       {!MODE_DEMO && <Synchronisation />}
+      {!MODE_DEMO && <SynchroCaisse />}
       <Shell />
     </>
   );

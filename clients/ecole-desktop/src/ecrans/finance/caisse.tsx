@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Ban, Banknote, Download, Loader2, Lock, LockOpen, Printer, Search, Send, SearchX, Smartphone } from 'lucide-react';
+import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Ban, Banknote, CloudOff, Download, Loader2, Lock, LockOpen, Printer, RefreshCw, Search, Send, SearchX, Smartphone, Undo2 } from 'lucide-react';
 import { Confirmation, Dialogue, useOuverture } from '../../components/dialogue';
 import { EnteteEcole, Feuille, QrVerification } from '../../components/document';
 import { Champ, Choix, Formulaire, Nombre, Texte } from '../../components/formulaire';
@@ -11,6 +11,8 @@ import { AUJOURDHUI, dateCourte, enLettres, entier, fcfa } from '../../domain/fo
 import { MODE_DEMO } from '../../api/client';
 import { executer, reussir } from '../../api/http/executer';
 import { financeHttp } from '../../api/http/synchro/finance';
+import { abandonner, enAttenteDuCaissier, fileCaisse, type EncaissementEnAttente } from '../../api/http/synchro/caisseHorsLigne';
+import { reseau } from '../../api/http/reseau';
 import { fraisDuParent, MOYEN_DE_OPERATEUR, moyensPaiementHttp, type MoyenPaiementApi } from '../../api/http/synchro/moyensPaiement';
 import { moyensDisponibles, paiements } from '../../demo/paiements';
 import { useSession } from '../../session/SessionContext';
@@ -94,10 +96,10 @@ export function CaissePage() {
 
   const encaisser = (m: ModePaiement) => {
     if (!MODE_DEMO) {
-      void executer(() => financeHttp.encaisser(eleve!.id, montant as number)).then((numero) => {
-        if (!numero) return;
-        notifier(`Reçu ${numero} émis.`);
-        naviguer(`/caisse/recu/${numero}`);
+      void executer(() => financeHttp.encaisser(eleve!.id, montant as number)).then((recu) => {
+        if (!recu) return;
+        notifier(recu.provisoire ? `Hors ligne : reçu provisoire ${recu.numero}, envoyé au serveur dès le retour de la connexion.` : `Reçu ${recu.numero} émis.`, recu.provisoire ? 'info' : undefined);
+        naviguer(`/caisse/recu/${recu.numero}`);
       });
       return;
     }
@@ -107,6 +109,10 @@ export function CaissePage() {
   };
 
   const duJour = fin.recus.filter((r) => r.date === AUJOURDHUI && !r.annule);
+  const { joignable } = useStore(reseau);
+  const file = useStore(fileCaisse);
+  const enAttente = MODE_DEMO ? [] : enAttenteDuCaissier(file);
+  const horsLigne = !MODE_DEMO && !joignable;
 
   return (
     <>
@@ -127,6 +133,13 @@ export function CaissePage() {
           <OuvrirCaisse />
         </>
       ) : (
+        <>
+        {horsLigne && (
+          <p className="callout callout-attention">
+            <CloudOff size={16} aria-hidden /> Pas de connexion au serveur : les espèces s’encaissent quand même, avec un reçu provisoire. Le Mobile Money attend le retour du réseau.
+          </p>
+        )}
+        {enAttente.length > 0 && <FileAttente attente={enAttente} enCours={file.enCours} horsLigne={horsLigne} />}
         <div className="grid grid-cashier">
           <Card titre="Élève">
             <div className="search search-full">
@@ -186,12 +199,16 @@ export function CaissePage() {
                         <Banknote size={16} aria-hidden /> Espèces
                       </strong>
                     </label>
-                    <label className={`radio-card ${mode === 'mm' ? 'on' : ''} ${disponibles.length ? '' : 'disabled'}`}>
-                      <input type="radio" disabled={!disponibles.length} checked={mode === 'mm' && disponibles.length > 0} onChange={() => setMode('mm')} />
+                    <label className={`radio-card ${mode === 'mm' ? 'on' : ''} ${disponibles.length && !horsLigne ? '' : 'disabled'}`}>
+                      <input type="radio" disabled={!disponibles.length || horsLigne} checked={mode === 'mm' && disponibles.length > 0 && !horsLigne} onChange={() => setMode('mm')} />
                       <strong>
                         <Smartphone size={16} aria-hidden /> Mobile Money
                       </strong>
-                      {!disponibles.length && <span className="small muted">Aucun opérateur ouvert à la caisse</span>}
+                      {horsLigne ? (
+                        <span className="small muted">Indisponible sans connexion</span>
+                      ) : (
+                        !disponibles.length && <span className="small muted">Aucun opérateur ouvert à la caisse</span>
+                      )}
                     </label>
                   </div>
                   {mode === 'mm' && operateur && (
@@ -210,8 +227,8 @@ export function CaissePage() {
                   )}
                   <Bouton
                     variante="primaire"
-                    desactive={!montantOk || (mode === 'mm' && (!operateur || numero.replace(/\D/g, '').length < 11))}
-                    onClick={() => (mode === 'especes' ? encaisser('especes') : ouvrirMM(true))}
+                    desactive={!montantOk || (mode === 'mm' && !horsLigne && (!operateur || numero.replace(/\D/g, '').length < 11))}
+                    onClick={() => (mode === 'especes' || horsLigne ? encaisser('especes') : ouvrirMM(true))}
                   >
                     Encaisser {montantOk ? fcfa(montant as number) : ''}
                   </Bouton>
@@ -222,6 +239,7 @@ export function CaissePage() {
             )}
           </Card>
         </div>
+        </>
       )}
       {mm && eleve && operateur && (
         <PaiementMobileMoney
@@ -244,6 +262,59 @@ export function CaissePage() {
       )}
       {cloture && <CloturerCaisse fermer={fermerCloture} />}
     </>
+  );
+}
+
+/** Encaissements hors ligne pas encore reçus par le serveur. */
+function FileAttente({ attente, enCours, horsLigne }: { attente: EncaissementEnAttente[]; enCours: boolean; horsLigne: boolean }) {
+  const sco = useStore(scolarite);
+  const [abandon, ouvrirAbandon, fermerAbandon] = useOuverture<EncaissementEnAttente>();
+  const total = attente.reduce((s, a) => s + a.montant, 0);
+  return (
+    <Card
+      className="file-caisse"
+      titre={`${attente.length} encaissement${attente.length > 1 ? 's' : ''} en attente d’envoi · ${fcfa(total)}`}
+      sousTitre="Saisis sans connexion. Ils partent seuls au retour du réseau ; les reçus définitifs remplacent alors les reçus provisoires."
+      action={
+        <Bouton icone={enCours ? Loader2 : RefreshCw} desactive={enCours || horsLigne} onClick={() => void financeHttp.synchroniserCaisse()}>
+          {enCours ? 'Envoi…' : 'Envoyer maintenant'}
+        </Bouton>
+      }
+    >
+      {attente.map((a) => {
+        const e = sco.eleves.find((x) => x.id === a.eleveId);
+        return (
+          <div key={a.cle} className="file-ligne">
+            <span>
+              <strong>{e ? nomComplet(e) : 'Élève'}</strong> · {fcfa(a.montant)}
+              <span className="small muted block">
+                Reçu provisoire {a.numeroProvisoire} · saisi à {new Date(a.saisieLe).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+              </span>
+              {a.erreur && <span className="small text-critical block">Refusé par le serveur : {a.erreur}</span>}
+            </span>
+            {a.erreur ? <Badge ton="critique">À régler</Badge> : <Badge ton="attention">En attente</Badge>}
+            {a.erreur && (
+              <Bouton variante="fantome" icone={Undo2} onClick={() => ouvrirAbandon(a)}>
+                Abandonner
+              </Bouton>
+            )}
+          </div>
+        );
+      })}
+      {abandon && (
+        <Confirmation
+          titre="Abandonner l’encaissement"
+          message={`Le reçu provisoire ${abandon.numeroProvisoire} de ${fcfa(abandon.montant)} sera retiré. Rendez l’argent à la famille.`}
+          libelleAction="Abandonner"
+          danger
+          fermer={fermerAbandon}
+          confirmer={() => {
+            abandonner(abandon.cle);
+            notifier('Encaissement abandonné : reçu provisoire retiré.');
+          }}
+        />
+      )}
+    </Card>
   );
 }
 
@@ -347,6 +418,7 @@ function CloturerCaisse({ fermer }: { fermer: () => void }) {
   const attendu = fin.caisse.fond + especes;
   const [compte, setCompte] = useState<number | ''>('');
   const ecart = typeof compte === 'number' ? compte - attendu : null;
+  const enAttente = MODE_DEMO ? 0 : enAttenteDuCaissier().length;
   return (
     <Dialogue
       titre="Clôturer la caisse"
@@ -356,7 +428,7 @@ function CloturerCaisse({ fermer }: { fermer: () => void }) {
           <Bouton onClick={fermer}>Annuler</Bouton>
           <Bouton
             variante="primaire"
-            desactive={ecart === null}
+            desactive={ecart === null || enAttente > 0}
             onClick={() => {
               if (!MODE_DEMO) {
                 void reussir(() => financeHttp.cloturerCaisse(compte as number), ecart === 0 ? 'Caisse clôturée sans écart.' : `Caisse clôturée avec un écart de ${fcfa(ecart!)}.`).then((ok) => ok && fermer());
@@ -372,6 +444,11 @@ function CloturerCaisse({ fermer }: { fermer: () => void }) {
         </>
       }
     >
+      {enAttente > 0 && (
+        <p className="callout callout-critique">
+          {enAttente} encaissement{enAttente > 1 ? 's' : ''} hors ligne pas encore envoyé{enAttente > 1 ? 's' : ''} au serveur : la clôture attend le retour de la connexion.
+        </p>
+      )}
       <dl className="infos infos-1">
         <div>
           <dt>Fond de caisse</dt>
@@ -404,7 +481,10 @@ export function RecuPage({ retour }: { retour: string }) {
   const fin = useStore(finance);
   const sco = useStore(scolarite);
   const [annulation, ouvrirAnnulation, fermerAnnulation] = useOuverture();
+  const { remplaces } = useStore(fileCaisse);
   const recu = fin.recus.find((r) => r.numero === numero);
+  // Reçu provisoire synchronisé : on passe au reçu définitif.
+  if (!recu && numero && remplaces[numero]) return <Navigate to={retour === '/journal' ? `/journal/${remplaces[numero]}` : `${retour}/recu/${remplaces[numero]}`} replace />;
   if (!recu) return <Vide icone={SearchX} titre="Reçu introuvable" />;
   const eleve = sco.eleves.find((e) => e.id === recu.eleveId)!;
   return (
@@ -414,7 +494,7 @@ export function RecuPage({ retour }: { retour: string }) {
         retour={retour}
         actions={
           <>
-            {!recu.annule && (
+            {!recu.annule && !recu.provisoire && (
               <Bouton variante="danger" icone={Ban} onClick={() => ouvrirAnnulation(true)}>
                 Annuler le reçu
               </Bouton>
@@ -429,9 +509,17 @@ export function RecuPage({ retour }: { retour: string }) {
         }
       />
       {recu.annule && <p className="callout callout-critique">Reçu annulé : {recu.annule}</p>}
+      {recu.provisoire && (
+        <p className="callout callout-attention">
+          Reçu provisoire, saisi sans connexion. Il sera remplacé par le reçu définitif (avec son QR de vérification) dès que la caisse retrouve le serveur.
+        </p>
+      )}
       <Feuille format="a5">
         <EnteteEcole ecole="Complexe scolaire Les Lauriers — Abomey-Calavi" />
-        <h3>REÇU DE PAIEMENT {recu.annule && <span className="stamp">ANNULÉ</span>}</h3>
+        <h3>
+          {recu.provisoire ? 'REÇU PROVISOIRE' : 'REÇU DE PAIEMENT'} {recu.annule && <span className="stamp">ANNULÉ</span>}
+          {recu.provisoire && <span className="stamp stamp-provisoire">EN ATTENTE</span>}
+        </h3>
         <table>
           <tbody>
             <tr>
@@ -484,7 +572,7 @@ export function RecuPage({ retour }: { retour: string }) {
             <br />
             Signature et cachet
           </div>
-          <QrVerification valeur={recu.numero} />
+          {!recu.provisoire && <QrVerification valeur={recu.numero} />}
         </div>
       </Feuille>
       {annulation && (
@@ -552,7 +640,7 @@ export function JournalVue({ base }: { base: string }) {
             { cle: 'e', libelle: 'Élève', rendu: (r) => <CelluleEleve eleve={sco.eleves.find((x) => x.id === r.eleveId)} /> },
             { cle: 'm', libelle: 'Mode', rendu: (r) => LIBELLE_MODE[r.mode] },
             { cle: 'mt', libelle: 'Montant', align: 'droite', rendu: (r) => (r.annule ? <s>{fcfa(r.montant)}</s> : fcfa(r.montant)) },
-            { cle: 's', libelle: '', rendu: (r) => (r.annule ? <Badge ton="critique">Annulé</Badge> : null) },
+            { cle: 's', libelle: '', rendu: (r) => (r.annule ? <Badge ton="critique">Annulé</Badge> : r.provisoire ? <Badge ton="attention">Provisoire</Badge> : null) },
           ]}
         />
       </Card>

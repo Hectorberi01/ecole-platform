@@ -1,5 +1,8 @@
+import { notifier } from '../../../components/toast';
 import { ErreurApi } from '../erreurs';
 import { passerelle } from '../passerelle';
+import { estErreurReseau, reseau } from '../reseau';
+import { appliquerAttente, mettreEnAttente, rejouer } from './caisseHorsLigne';
 import { finance, type Depense, type Grille, type LigneFrais, type ModePaiement, type Recu, type Tranche } from '../../../demo/finance';
 import { scolarite, type AnneeScolaire } from '../../../demo/scolarite';
 import { fraisInscriptionPayes, NIVEAUX, NIVEAUX_API } from './scolarite';
@@ -168,7 +171,8 @@ async function chargerEcheances() {
     (parEleve[e.eleveId] ??= []).push({ libelle: e.libelle, echeance: e.dateLimite, montant: e.montant, paye: e.paye, statut: STATUTS_ECHEANCE[e.statut] ?? 'a-venir' });
     echeanciers[e.eleveId] ??= e.echeancierId;
   }
-  finance.modifier((f) => ({ ...f, echeancesApi: parEleve, echeanciers }));
+  finance.modifier((f) => ({ ...f, echeancesBase: parEleve, echeancesApi: parEleve, echeanciers }));
+  appliquerAttente();
   scolarite.modifier((s) => ({ ...s, inscriptions: s.inscriptions.map((i) => ({ ...i, fraisPayes: fraisInscriptionPayes(i.eleveId) })) }));
 }
 
@@ -176,6 +180,7 @@ async function chargerRecus() {
   const debut = anneeOuverte()?.debut;
   const recus = await passerelle.get<RecuApi[]>(`${BASE}/recus${debut ? `?depuis=${debut}` : ''}`);
   finance.modifier((f) => ({ ...f, recus: recus.map(versRecu) }));
+  appliquerAttente();
 }
 
 async function chargerCaisse() {
@@ -242,15 +247,37 @@ export const financeHttp = {
     await chargerCaisse();
   },
 
-  /** Espèces sur la session ouverte ; renvoie le numéro du reçu. */
-  async encaisser(eleveId: string, montant: number): Promise<string> {
-    const recu = await passerelle.post<{ numeroRecu: string }>(
-      `${BASE}/encaissements/especes`,
-      { saisieLe: new Date().toISOString(), echeancierId: echeancierDe(eleveId), montant },
-      { cleIdempotence: crypto.randomUUID() },
-    );
-    await Promise.all([chargerRecus(), chargerEcheances()]);
-    return recu.numeroRecu;
+  /**
+   * Espèces sur la session ouverte. Sans connexion, l'encaissement part en file avec un reçu provisoire ;
+   * la clé est créée avant l'envoi pour qu'un envoi coupé en route ne soit pas compté deux fois au rejeu.
+   */
+  async encaisser(eleveId: string, montant: number): Promise<{ numero: string; provisoire: boolean }> {
+    const saisie = { cle: crypto.randomUUID(), saisieLe: new Date().toISOString(), eleveId, echeancierId: echeancierDe(eleveId), montant, poste: posteDe(finance.lire().caisse.poste) };
+    if (!reseau.lire().joignable) return { numero: mettreEnAttente(saisie), provisoire: true };
+    try {
+      const recu = await passerelle.post<{ numeroRecu: string }>(
+        `${BASE}/encaissements/especes`,
+        { saisieLe: saisie.saisieLe, echeancierId: saisie.echeancierId, montant },
+        { cleIdempotence: saisie.cle },
+      );
+      await Promise.all([chargerRecus(), chargerEcheances()]);
+      return { numero: recu.numeroRecu, provisoire: false };
+    } catch (e) {
+      if (estErreurReseau(e)) return { numero: mettreEnAttente(saisie), provisoire: true };
+      throw e;
+    }
+  },
+
+  /** Rejoue les encaissements hors ligne du caissier, puis relit reçus et soldes. */
+  async synchroniserCaisse() {
+    const bilan = await rejouer();
+    if (bilan.reussis.length > 0) {
+      await Promise.all([chargerRecus(), chargerEcheances()]).catch(() => undefined);
+      const n = bilan.reussis.length;
+      notifier(`${n} encaissement${n > 1 ? 's' : ''} hors ligne synchronisé${n > 1 ? 's' : ''} : reçus définitifs émis.`);
+    }
+    if (bilan.echecs > 0) notifier(`${bilan.echecs} encaissement${bilan.echecs > 1 ? 's' : ''} refusé${bilan.echecs > 1 ? 's' : ''} par le serveur : voir la caisse.`, 'critique');
+    return bilan;
   },
 
   /** Mobile Money au guichet : demande envoyée au téléphone du payeur, suivie jusqu'à l'issue (simulateur local : 3 s). */

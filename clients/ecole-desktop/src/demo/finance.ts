@@ -47,6 +47,8 @@ export interface Recu {
   imputations: Imputation[];
   caissier: string;
   annule?: string;
+  /** Caisse hors ligne : reçu provisoire, remplacé par le reçu définitif à la synchronisation. */
+  provisoire?: boolean;
 }
 
 export interface Depense {
@@ -210,6 +212,8 @@ export const finance = creerStore({
   caisse: { ouverte: true, poste: 'Caisse principale (P01)', fond: 50_000, ouverteA: '07:45' } as { ouverte: boolean; poste: string; fond: number; ouverteA: string; sessionId?: string },
   // Mode http : échéances calculées par Finance, et échéancier de chaque élève (pour encaisser).
   echeancesApi: {} as Record<string, Tranche[]>,
+  // Échéances telles que lues sur le serveur, avant les encaissements hors ligne en attente.
+  echeancesBase: {} as Record<string, Tranche[]>,
   echeanciers: {} as Record<string, string>,
   depenses: [
     { id: 'd1', date: '2026-12-09', categorie: 'Fournitures', libelle: 'Rames de papier et craies', montant: 184_000, auteur: 'Comptable', justificatif: 'facture-1209.pdf' },

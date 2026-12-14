@@ -30,6 +30,7 @@ const EVENEMENTS: Record<string, string> = {
   FactureSaasEnRetard: 'Facture plateforme en retard',
   BudgetDepasse: 'Budget dépassé',
   AccesAssistanceAccorde: 'Accès assistance accordé',
+  RelanceImpaye: 'Relance d’impayé',
 };
 const LANGUES: Record<string, Modele['langue']> = { Francais: 'Français', Anglais: 'Anglais', Fon: 'Fon' };
 const LANGUES_API: Record<Modele['langue'], string> = { Français: 'Francais', Anglais: 'Anglais', Fon: 'Fon' };
