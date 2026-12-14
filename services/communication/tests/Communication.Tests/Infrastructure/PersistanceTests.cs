@@ -3,6 +3,7 @@ using BuildingBlocks.Application.Lecture;
 using BuildingBlocks.Domain;
 using BuildingBlocks.Tenancy;
 using Communication.Application.Abstractions;
+using Communication.Application.Messagerie.Queries.RechercherParents;
 using Communication.Domain.Annonces;
 using Communication.Domain.Messagerie;
 using Communication.Domain.Modeles;
@@ -131,6 +132,8 @@ public sealed class PersistanceTests(ApiFactory factory) : IClassFixture<ApiFact
         var lecteur = scope.ServiceProvider.GetRequiredService<ILecteurCommunication>();
         (await lecteur.ClassesDesElevesAsync([eleve, Guid.CreateVersion7()], Ct)).ShouldHaveSingleItem().ShouldBe(classe);
         (await lecteur.ClassesDesElevesAsync([], Ct)).ShouldBeEmpty();
+        (await lecteur.ParentsAsync("houngb", Ct)).ShouldHaveSingleItem().ShouldBe(new ParentDestinataireDto(compte, "Koffi Houngbédji", eleve, "Afi Houngbédji"));
+        (await lecteur.ParentsAsync("inconnu", Ct)).ShouldBeEmpty();
 
         // Réinscription l'année suivante : les parents suivent l'élève dans sa nouvelle classe.
         var nouvelle = Guid.CreateVersion7();

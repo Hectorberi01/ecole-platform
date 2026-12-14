@@ -5,6 +5,7 @@ using Communication.Application.Abstractions;
 using Communication.Application.Annonces.Queries.ListerAnnonces;
 using Communication.Application.Annonces.Queries.ListerRendezVous;
 using Communication.Application.Messagerie.Queries.MesConversations;
+using Communication.Application.Messagerie.Queries.RechercherParents;
 using Communication.Application.Notifications.Queries.MesNotifications;
 
 namespace Communication.Infrastructure.Persistence.ReadModels;
@@ -90,6 +91,18 @@ internal sealed class LecteurCommunication(CommunicationDbContext db, ITenantCon
             ORDER BY CASE r.statut WHEN 'Demande' THEN 0 ELSE 1 END, r.debut
             """,
             new { tenant = tenant.RequireTenantId(), demandeur },
+            cancellationToken);
+
+    public async Task<IReadOnlyList<ParentDestinataireDto>> ParentsAsync(string recherche, CancellationToken cancellationToken) =>
+        await db.ListeAsync<ParentDestinataireDto>(
+            """
+            SELECT TOP (20) t.utilisateur_id, t.nom, e.eleve_id, CONCAT(e.prenoms, N' ', e.nom) AS eleve
+            FROM annuaire_tuteurs t JOIN annuaire_eleves e ON e.eleve_id = t.eleve_id AND e.tenant_id = t.tenant_id
+            WHERE t.tenant_id = @tenant AND t.utilisateur_id IS NOT NULL
+              AND (e.nom LIKE N'%' + @recherche + N'%' OR e.prenoms LIKE N'%' + @recherche + N'%')
+            ORDER BY e.nom, e.prenoms, t.nom
+            """,
+            new { tenant = tenant.RequireTenantId(), recherche },
             cancellationToken);
 
     public async Task<IReadOnlyList<Guid>> ClassesDesElevesAsync(IReadOnlyCollection<Guid> eleves, CancellationToken cancellationToken) =>
