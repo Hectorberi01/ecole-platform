@@ -9,16 +9,45 @@ interface ParametresApi {
   bareme: number;
   devise: string;
   logo: string | null;
+  adresse: string | null;
+  telephone: string | null;
+  email: string | null;
 }
 
 /** Barème, devise et logo : gardés tels que le serveur les connaît, renvoyés à l'enregistrement. */
 let serveur: ParametresApi | null = null;
 
-/** Nom et découpage de l'école (fondateur, directeur). */
+/** Image du logo par clé de stockage (adresse blob: gardée pour la session). */
+const logos = new Map<string, Promise<string | undefined>>();
+function logo(cle: string) {
+  if (!logos.has(cle))
+    logos.set(
+      cle,
+      passerelle
+        .fichier('/api/identite/v1/logo-ecole')
+        .then((b) => (b.type.startsWith('image/') ? URL.createObjectURL(b) : undefined))
+        .catch(() => undefined),
+    );
+  return logos.get(cle)!;
+}
+
+/** Nom, coordonnées, découpage et logo de l'école (fondateur, directeur). */
 export async function chargerParametres() {
   serveur = await passerelle.get<ParametresApi>('/api/identite/v1/parametres-ecole');
   const lus = serveur;
-  identite.modifier((s) => ({ ...s, parametres: { ...s.parametres, nom: lus.nom, decoupage: lus.typePeriode === 'Semestre' ? 'semestres' : 'trimestres' } }));
+  const image = lus.logo ? await logo(lus.logo) : undefined;
+  identite.modifier((s) => ({
+    ...s,
+    parametres: {
+      ...s.parametres,
+      nom: lus.nom,
+      adresse: lus.adresse ?? '',
+      telephone: lus.telephone ?? '',
+      email: lus.email ?? '',
+      logo: image,
+      decoupage: lus.typePeriode === 'Semestre' ? 'semestres' : 'trimestres',
+    },
+  }));
 }
 
 async function rechargerAnnees() {
@@ -27,11 +56,17 @@ async function rechargerAnnees() {
 }
 
 export const parametresHttp = {
-  /** Seul le découpage est enregistré par le serveur. */
-  async enregistrer(p: ParametresEcole) {
+  /** Découpage, coordonnées et, s'il a changé, le logo. Le nom vient de la plateforme. */
+  async enregistrer(p: ParametresEcole, nouveauLogo?: File | null) {
     if (!serveur) await chargerParametres();
     const s = serveur!;
     await passerelle.put('/api/identite/v1/parametres-ecole', { typePeriode: p.decoupage === 'semestres' ? 'Semestre' : 'Trimestre', bareme: s.bareme, devise: s.devise, logo: s.logo });
+    await passerelle.put('/api/identite/v1/coordonnees-ecole', { adresse: p.adresse || null, telephone: p.telephone || null, email: p.email || null });
+    if (nouveauLogo) {
+      const corps = new FormData();
+      corps.append('logo', nouveauLogo);
+      await passerelle.put('/api/identite/v1/logo-ecole', corps);
+    }
     await chargerParametres();
   },
 

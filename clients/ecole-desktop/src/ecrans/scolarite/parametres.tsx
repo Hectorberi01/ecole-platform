@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Lock, Save } from 'lucide-react';
 import { MODE_DEMO } from '../../api/client';
@@ -37,6 +37,10 @@ export function EnteteParametres({ titre, actions }: { titre: string; actions?: 
 export function ParametresEcolePage() {
   const { parametres } = useStore(identite);
   const [p, setP] = useState<ParametresEcole>(parametres);
+  // Mode http : logo choisi, envoyé à l'enregistrement.
+  const [nouveauLogo, setNouveauLogo] = useState<File | null>(null);
+  // Valeurs rechargées du serveur (synchro, enregistrement) : le formulaire repart d'elles.
+  useEffect(() => setP(parametres), [parametres]);
   const maj = <K extends keyof ParametresEcole>(k: K) => (v: ParametresEcole[K]) => setP({ ...p, [k]: v });
   const modifie = JSON.stringify(p) !== JSON.stringify(parametres);
   return (
@@ -49,7 +53,7 @@ export function ParametresEcolePage() {
             icone={Save}
             desactive={!modifie}
             onClick={() => {
-              if (!MODE_DEMO) return void reussir(() => parametresHttp.enregistrer(p), 'Découpage enregistré.');
+              if (!MODE_DEMO) return void reussir(() => parametresHttp.enregistrer(p, nouveauLogo), 'Paramètres enregistrés.').then((ok) => ok && setNouveauLogo(null));
               actionsIdentite.enregistrerParametres(p);
               notifier('Paramètres enregistrés.');
             }}
@@ -58,7 +62,7 @@ export function ParametresEcolePage() {
           </Bouton>
         }
       />
-      {!MODE_DEMO && <p className="callout callout-info">Le serveur n’enregistre pour l’instant que le découpage de l’année. Les autres champs sont en lecture seule.</p>}
+      {!MODE_DEMO && <p className="callout callout-info">Le nom de l’école est géré par la plateforme. La langue et l’arrondi ne sont pas encore enregistrés par le serveur.</p>}
       <div className="grid grid-main">
         <Card titre="Identité">
           <Formulaire>
@@ -66,32 +70,31 @@ export function ParametresEcolePage() {
               <Texte valeur={p.nom} onChange={maj('nom')} desactive={!MODE_DEMO} />
             </Champ>
             <Champ libelle="Adresse" large>
-              <Texte valeur={p.adresse} onChange={maj('adresse')} desactive={!MODE_DEMO} />
+              <Texte valeur={p.adresse} onChange={maj('adresse')} />
             </Champ>
             <Champ libelle="Téléphone">
-              <Texte type="tel" valeur={p.telephone} onChange={maj('telephone')} desactive={!MODE_DEMO} />
+              <Texte type="tel" valeur={p.telephone} onChange={maj('telephone')} />
             </Champ>
             <Champ libelle="E-mail">
-              <Texte type="email" valeur={p.email} onChange={maj('email')} desactive={!MODE_DEMO} />
+              <Texte type="email" valeur={p.email} onChange={maj('email')} />
             </Champ>
           </Formulaire>
         </Card>
         <Card titre="Logo">
           <div className="logo-preview">
             {p.logo ? <img className="logo-image" src={p.logo} alt="Logo de l’école" /> : <span className="brand-mark brand-mark-lg">LL</span>}
-            {MODE_DEMO && (
             <BoutonFichier
               accepte=".png,.jpg,.jpeg"
               onFichier={async (f) => {
                 if (!/^image\/(png|jpeg)$/.test(f.type)) return notifier('Format accepté : PNG ou JPG.', 'critique');
                 if (f.size > 1024 * 1024) return notifier('Image trop lourde : 1 Mo au plus.', 'critique');
                 setP({ ...p, logo: await lireFichier(f) });
+                setNouveauLogo(f);
                 notifier('Nouveau logo prêt : cliquez sur Enregistrer pour l’appliquer.', 'info');
               }}
             >
               Changer le logo
             </BoutonFichier>
-            )}
             <span className="small muted">PNG ou JPG, 512 × 512 px conseillé. Imprimé sur les reçus, bulletins et cartes.</span>
           </div>
         </Card>

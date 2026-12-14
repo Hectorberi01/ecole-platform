@@ -289,16 +289,23 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
               Débloquer
             </Bouton>
           )}
-          {MODE_DEMO && c.email && (
-            <Bouton icone={KeyRound} onClick={() => setMdp(actionsComptes.reinitialiserMotDePasse(c.id))}>
+          {c.email && (MODE_DEMO || (ecoleId && !moiMeme)) && (
+            <Bouton
+              icone={KeyRound}
+              onClick={() => {
+                if (!MODE_DEMO && ecoleId) return void reussir(async () => setMdp(await comptesHttp.reinitialiser(ecoleId, c.id)), 'Mot de passe réinitialisé, sessions fermées.');
+                setMdp(actionsComptes.reinitialiserMotDePasse(c.id));
+              }}
+            >
               Réinitialiser le mot de passe
             </Bouton>
           )}
-          {MODE_DEMO &&
+          {(MODE_DEMO || ecoleId) &&
             !moiMeme &&
             (c.statut === 'desactive' ? (
               <Bouton
                 onClick={() => {
+                  if (!MODE_DEMO && ecoleId) return void reussir(() => comptesHttp.reactiver(ecoleId, c.id), 'Compte réactivé.');
                   actionsComptes.reactiver(c.id);
                   notifier('Compte réactivé.');
                 }}
@@ -382,6 +389,7 @@ function DetailCompte({ c, ecoleId, fermer }: { c: Compte; ecoleId?: string; fer
           danger
           fermer={fermerDesactivation}
           confirmer={() => {
+            if (!MODE_DEMO && ecoleId) return void reussir(() => comptesHttp.desactiver(ecoleId, c.id), 'Compte désactivé, sessions fermées.');
             actionsComptes.desactiver(c.id);
             notifier('Compte désactivé.');
           }}

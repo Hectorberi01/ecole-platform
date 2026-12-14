@@ -10,6 +10,7 @@ interface UtilisateurApi {
   telephone: string | null;
   email: string | null;
   bloque: boolean;
+  desactive?: boolean;
   roles: Array<{ attributionId: string; role: string; classeId: string | null }>;
 }
 
@@ -61,7 +62,7 @@ export async function chargerComptes(ecoleId: string) {
       telephone: u.telephone ?? '',
       email: u.email ?? undefined,
       poste: roles.map((r) => ROLES[r].libelle).join(', '),
-      statut: u.bloque ? 'bloque' : 'actif',
+      statut: u.desactive ? 'desactive' : u.bloque ? 'bloque' : 'actif',
       rattachements: [{ ecoleId, roles }],
       creePar: '—',
       creeLe: '',
@@ -96,6 +97,23 @@ export const comptesHttp = {
 
   async retirerRole(ecoleId: string, id: string, role: Role) {
     for (const a of attributions.get(`${id}:${role}`) ?? []) await passerelle.delete(`${BASE}/${id}/roles/${a}`);
+    await chargerComptes(ecoleId);
+  },
+
+  /** Mot de passe provisoire, affiché une seule fois ; les sessions du compte sont fermées. */
+  async reinitialiser(ecoleId: string, id: string): Promise<string> {
+    const motDePasse = await passerelle.post<string>(`${BASE}/${id}/mot-de-passe/reinitialisation`);
+    await chargerComptes(ecoleId);
+    return motDePasse;
+  },
+
+  async desactiver(ecoleId: string, id: string) {
+    await passerelle.post(`${BASE}/${id}/desactivation`);
+    await chargerComptes(ecoleId);
+  },
+
+  async reactiver(ecoleId: string, id: string) {
+    await passerelle.post(`${BASE}/${id}/reactivation`);
     await chargerComptes(ecoleId);
   },
 
