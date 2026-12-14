@@ -77,9 +77,17 @@ public sealed class Paiement : AggregateRoot<PaiementId>, ITenantOwned
         return paiement;
     }
 
-    /// <summary>FraisPayeur : frais ajoutés au montant débité (le reçu et l'imputation gardent Montant).</summary>
+    /// <summary>FraisPayeur : frais ajoutés au montant débité (le reçu et l'imputation gardent Montant). Session : paiement initié au guichet.</summary>
     public static Result<Paiement> InitierMobileMoney(
-        EcoleId ecole, Guid eleve, EcheancierId echeancier, Money montant, Operateur operateur, NumeroMobileMoney numeroPayeur, TimeProvider temps, Money? fraisPayeur = null)
+        EcoleId ecole,
+        Guid eleve,
+        EcheancierId echeancier,
+        Money montant,
+        Operateur operateur,
+        NumeroMobileMoney numeroPayeur,
+        TimeProvider temps,
+        Money? fraisPayeur = null,
+        SessionDeCaisseId? session = null)
     {
         ArgumentNullException.ThrowIfNull(numeroPayeur);
         ArgumentNullException.ThrowIfNull(temps);
@@ -93,6 +101,7 @@ public sealed class Paiement : AggregateRoot<PaiementId>, ITenantOwned
             Operateur = operateur,
             NumeroPayeur = numeroPayeur,
             FraisPayeur = fraisPayeur ?? Money.Zero(montant.Currency),
+            Session = session,
         };
     }
 

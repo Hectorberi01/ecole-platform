@@ -13,6 +13,7 @@ using Finance.Application.Encaissement.Commands.InitierPaiementMobileMoney;
 using Finance.Application.Encaissement.Commands.RapprocherMobileMoney;
 using Finance.Application.Encaissement.Commands.ReglerMoyensPaiement;
 using Finance.Application.Encaissement.Queries.MoyensPaiement;
+using Finance.Application.Encaissement.Queries.ObtenirPaiement;
 using Finance.Application.Facturation.Commands.AccorderReduction;
 using Finance.Domain.Encaissement;
 using Finance.Tests.Application.Fakes;
@@ -92,6 +93,28 @@ public sealed class EncaissementTests : IDisposable
         _app.Service<PasserelleDeTest>().Montants.Last().ShouldBe(Money.FromXof(25_375));
         var paiement = _app.Service<PaiementsEnMemoire>().Tous.Single(p => p.Id.Value == id);
         (paiement.Montant, paiement.FraisPayeur).ShouldBe((Money.FromXof(25_000), Money.FromXof(375)));
+    }
+
+    [Fact]
+    public async Task Au_guichet_le_mobile_money_suit_le_reglage_caisse_et_se_rattache_a_la_session()
+    {
+        var echeancier = await Echeancier();
+        _app.Utilisateur.Devient(Ecole, Roles.Directeur);
+        await _app.Envoyer(new ReglerMoyensPaiementCommand([
+            new MoyenPaiementDto(OperateurDto.Moov, true, false, 0, false),
+            new MoyenPaiementDto(OperateurDto.Mtn, false, true, 0, false),
+        ]));
+        _app.Utilisateur.Devient(Ecole, Roles.Caissier);
+        _app.Utilisateur.ElevesAccessibles = []; // Jeton du personnel : aucun élève propre.
+
+        (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Error.ShouldBe(FinanceErrors.CaisseFermee);
+        await _app.Envoyer(new OuvrirCaisseCommand("C1", 0));
+        (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Moov, "0196000001"))).Error.ShouldBe(EncaissementErrors.MoyenFerme);
+
+        // MTN : fermé aux parents, ouvert au guichet.
+        var id = (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Value;
+        _app.Service<PaiementsEnMemoire>().Tous.Single(p => p.Id.Value == id).Session.ShouldNotBeNull();
+        (await _app.Envoyer(new ObtenirPaiementQuery(id))).Value.Statut.ShouldBe("Initie");
     }
 
     [Fact]
