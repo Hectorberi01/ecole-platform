@@ -335,6 +335,7 @@ services:
     environment:
       <<: *env-commun
       OTEL_SERVICE_NAME: communication
+      Services__Identite: http://identite:8080
       ConnectionStrings__communication-db: Server=sqlserver,1433;Database=communication_db;User Id=communication_app;Password=${ECOLE_APP_PASSWORD};TrustServerCertificate=True
       Communication__Fournisseurs__Email: Smtp
       Communication__Email__Hote: mailpit

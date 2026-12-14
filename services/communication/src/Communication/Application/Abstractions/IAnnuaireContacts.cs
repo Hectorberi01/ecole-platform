@@ -12,6 +12,9 @@ public interface IAnnuaireContacts
     /// <summary>Fondateurs et directeurs de l'école courante (rôles reçus d'Identite).</summary>
     Task<IReadOnlyList<Contact>> DirectionAsync(CancellationToken cancellationToken);
 
+    /// <summary>Parmi ces comptes, ceux d'un tuteur d'un élève de l'école.</summary>
+    Task<IReadOnlyCollection<Guid>> ParentsAvecCompteAsync(IReadOnlyCollection<Guid> utilisateurs, CancellationToken cancellationToken);
+
     /// <summary>Prénom et nom affichés dans les messages aux parents.</summary>
     Task<string?> NomEleveAsync(Guid eleve, CancellationToken cancellationToken);
 }

@@ -21,5 +21,8 @@ public sealed class AnnuaireEnMemoire : IAnnuaireContacts
     public Task<IReadOnlyList<Contact>> DirectionAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<Contact>>(Direction.Select(d => Contacts[d]).ToList());
 
+    public Task<IReadOnlyCollection<Guid>> ParentsAvecCompteAsync(IReadOnlyCollection<Guid> utilisateurs, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<Guid>>(ParentsParEleve.Values.SelectMany(p => p).Where(utilisateurs.Contains).Distinct().ToList());
+
     public Task<string?> NomEleveAsync(Guid eleve, CancellationToken cancellationToken) => Task.FromResult<string?>("Afi Houngbédji");
 }

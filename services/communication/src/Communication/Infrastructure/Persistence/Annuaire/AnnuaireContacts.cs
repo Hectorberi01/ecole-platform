@@ -23,6 +23,13 @@ internal sealed class AnnuaireContacts(CommunicationDbContext db) : IAnnuaireCon
         return ParentsAsync(db.Set<TuteurConnu>().Where(t => eleves.Contains(t.Eleve)), cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Guid>> ParentsAvecCompteAsync(IReadOnlyCollection<Guid> utilisateurs, CancellationToken cancellationToken) =>
+        await db.Set<TuteurConnu>()
+            .Where(t => t.Utilisateur != null && utilisateurs.Contains(t.Utilisateur.Value))
+            .Select(t => t.Utilisateur!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Contact>> DirectionAsync(CancellationToken cancellationToken)
     {
         var lignes = await (

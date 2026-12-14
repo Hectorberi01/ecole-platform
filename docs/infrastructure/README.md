@@ -88,6 +88,7 @@ Chaque fournisseur est un adaptateur derrière le port du service, choisi par co
 | E-mail | Simulateur ; SMTP (MailKit) | `Communication:Fournisseurs:Email` = `Smtp` ; `Communication:Email:Hote`, `Port`, `Utilisateur`, `MotDePasse`, `Expediteur` |
 | Mobile Money (Finance) | Simulateur (confirmation 3 s plus tard, numéro finissant par 99 = refus) ; agrégateur HTTP unique pour MTN, Moov et Celtiis | `MobileMoney:Mode` = `Simulateur` ou `Agregateur` (défaut) ; `MobileMoney:Agregateur:Url`, `CleApi`, `UrlNotification` |
 | Confirmation OTP (Scolarité) | Appel à Identité `POST /auth/otp/confirmation` avec le jeton de l'utilisateur relayé | `Services:Identite` (défaut : découverte de service `https+http://identite`) |
+| Destinataires de message (Communication) | Appel à Identité `GET /utilisateurs/interlocuteurs` avec le jeton relayé : un parent écrit au personnel, le personnel au personnel et aux parents de l'école | `Services:Identite` (même défaut) |
 
 Un canal sans fournisseur configuré échoue proprement : la notification passe au canal suivant. Débit par fournisseur partagé entre instances (Redis, `Communication:{Canal}:ParSeconde`, 10 par défaut) : au-delà, attente jusqu'à 5 s puis échec du canal. Les erreurs des fournisseurs sont rendues, jamais levées.
 
@@ -118,9 +119,9 @@ Aucun secret dans le dépôt : user-secrets en développement, secrets chiffrés
 |---|---|---|
 | `Auth:DevSigningKey` | tous | Développement : jetons signés, et à défaut empreintes (Identité) et clé des montants (RH). |
 | `Identite:CleEmpreinte` | Identité | HMAC des OTP et jetons de rafraîchissement. |
-| `Rh:CleChiffrementMontants` | RH | Clé AES-256 (base64). La perdre rend les montants illisibles : à sauvegarder avec les secrets du cluster. |
 | `Identite:Signature:Cle` | Identité | Clé RSA privée PKCS#8 (DER, base64) qui signe les jetons ; le kid publié (JWKS) en découle et ne change pas au redémarrage. Sans elle (développement, tests) : clé éphémère. |
 | `Identite:Signature:ClePrecedente` | Identité | Rotation : l'ancienne clé, encore publiée le temps que ses jetons expirent, puis retirée. |
+| `Rh:CleChiffrementMontants` | RH | Clé AES-256 (base64). La perdre rend les montants illisibles : à sauvegarder avec les secrets du cluster. |
 | `Administratif:UrlPublique` | Administratif | Adresse publique de la passerelle pour le QR. |
 | `Webhooks:MobileMoney:{operateur}:Secret` | Finance | HMAC des webhooks. |
 | `Stockage:CleAcces`, `Stockage:CleSecrete` | services à fichiers | Accès MinIO (développement : mot de passe généré par l'AppHost). |
