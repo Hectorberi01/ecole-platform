@@ -13,6 +13,9 @@ public static class TuteurErrors
 
     public static readonly Error TelephoneInvalide = Error.Validation("tuteur.telephone-invalide", "Le numéro de téléphone est invalide.");
 
+    public static readonly Error TelephoneDejaUtilise =
+        Error.Conflict("tuteur.telephone-deja-utilise", "Ce numéro est déjà celui d'un autre tuteur de l'école : rattachez directement ce tuteur à l'élève.");
+
     public static readonly Error ContactUrgenceSansNom = Error.Validation("tuteur.contact-urgence-sans-nom", "Le contact d'urgence a un nom.");
 
     public static readonly Error ContactUrgenceIdentique =

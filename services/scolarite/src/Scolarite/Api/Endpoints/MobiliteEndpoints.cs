@@ -1,10 +1,12 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Scolarite.Application.Mobilite.Commands.AccepterTransfert;
+using Scolarite.Application.Mobilite.Commands.AnnulerTransfert;
 using Scolarite.Application.Mobilite.Commands.ConsentirTransfert;
 using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
+using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 using Scolarite.Application.Mobilite.Queries.ObtenirTransfert;
 using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 
@@ -23,6 +25,13 @@ internal static class MobiliteEndpoints
 
         transferts.MapGet(string.Empty, (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new TransfertsEleveQuery(eleveId), ct).Ok())
             .Pour<TransfertsEleveQuery>();
+
+        transferts.MapGet("/ecoles", (ISender sender, CancellationToken ct) => sender.Send(new ListerEcolesAccueilQuery(), ct).Ok())
+            .Pour<ListerEcolesAccueilQuery>();
+
+        transferts.MapPost("/{id:guid}/annulation", (Guid id, MotifRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new AnnulerTransfertCommand(id, body.Motif), ct).SansContenu())
+            .Pour<AnnulerTransfertCommand>();
 
         transferts.MapGet("/{id:guid}", (Guid id, ISender sender, CancellationToken ct) => sender.Send(new ObtenirTransfertQuery(id), ct).Ok())
             .Pour<ObtenirTransfertQuery>();

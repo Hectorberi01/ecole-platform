@@ -1,7 +1,9 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
 using Scolarite.Application.Eleves.Commands.CreerEleve;
+using Scolarite.Application.Eleves.Commands.DetacherTuteur;
 using Scolarite.Application.Eleves.Commands.ImporterEleves;
+using Scolarite.Application.Eleves.Commands.ModifierTelephoneTuteur;
 using Scolarite.Application.Eleves.Commands.RattacherTuteur;
 using Scolarite.Application.Eleves.Queries.ObtenirFicheEleve;
 using Scolarite.Application.Eleves.Queries.ObtenirRapportImport;
@@ -30,6 +32,14 @@ internal static class ElevesEndpoints
                 sender.Send(new RattacherTuteurCommand(id, body.Nom, body.Prenoms, body.Telephone, body.Lien), ct)
                     .Cree(tuteur => $"/api/scolarite/v1/eleves/{id}/tuteurs/{tuteur}"))
             .Pour<RattacherTuteurCommand>();
+
+        eleves.MapDelete("/eleves/{id:guid}/tuteurs/{tuteurId:guid}", (Guid id, Guid tuteurId, ISender sender, CancellationToken ct) =>
+                sender.Send(new DetacherTuteurCommand(id, tuteurId), ct).SansContenu())
+            .Pour<DetacherTuteurCommand>();
+
+        eleves.MapPut("/tuteurs/{tuteurId:guid}/telephone", (Guid tuteurId, TelephoneRequete body, ISender sender, CancellationToken ct) =>
+                sender.Send(new ModifierTelephoneTuteurCommand(tuteurId, body.Telephone), ct).SansContenu())
+            .Pour<ModifierTelephoneTuteurCommand>();
 
         // Fichier Excel en multipart (champ "fichier") ; le rapport reste consultable sur /imports/{id}.
         eleves.MapPost("/imports/eleves", async (IFormFile fichier, ISender sender, CancellationToken ct) =>

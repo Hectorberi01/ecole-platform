@@ -2,15 +2,17 @@ using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using Scolarite.Application;
 using Scolarite.Application.Mobilite.Commands.AccepterTransfert;
+using Scolarite.Application.Mobilite.Commands.AnnulerTransfert;
 using Scolarite.Application.Mobilite.Commands.ConsentirTransfert;
 using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
+using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 using Scolarite.Domain.Mobilite;
 using Scolarite.Tests.Application.Fakes;
-using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
 using V1 = Scolarite.Contracts.V1;
+using static Scolarite.Tests.Application.Fakes.ScolariteDeTest;
 
 namespace Scolarite.Tests.Application;
 
@@ -52,6 +54,33 @@ public sealed class TransfertTests : IDisposable
         accueil.EcoleAccueilId.ShouldBe(LePhare.Value);
         _app.Publicateur.De<V1.InscriptionDemandee>().Last().TypeInscription.ShouldBe("Transfert");
         _app.Publicateur.De<V1.InscriptionTransferee>().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Le_parent_annule_le_transfert_tant_que_l_eleve_n_est_pas_libere()
+    {
+        var (eleve, _) = await Preparer();
+        var demande = (await _app.Envoyer(new DemanderTransfertCommand(eleve, LePhare.Value))).Value;
+
+        (await _app.Envoyer(new AnnulerTransfertCommand(demande, "  "))).IsFailure.ShouldBeTrue();
+        (await _app.Envoyer(new AnnulerTransfertCommand(demande, "Nous restons à Calavi"))).IsSuccess.ShouldBeTrue();
+
+        var annulee = _app.Service<DemandesTransfertEnMemoire>().Tous.Single();
+        (annulee.Statut, annulee.MotifAnnulation).ShouldBe((StatutTransfert.Annule, "Nous restons à Calavi"));
+        (await _app.Envoyer(new AnnulerTransfertCommand(demande, "Encore"))).IsFailure.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Le_parent_voit_les_autres_ecoles_et_son_groupe()
+    {
+        var annuaire = _app.Service<AnnuaireEnMemoire>();
+        var groupe = Guid.CreateVersion7();
+        annuaire.Ecoles.AddRange([new(LesEtoiles.Value, "Les Étoiles", groupe), new(LePhare.Value, "Le Phare", groupe), new(Guid.CreateVersion7(), "Autre", null)]);
+        _app.Utilisateur.Devient(LesEtoiles.Value, Roles.Parent);
+
+        var ecoles = (await _app.Envoyer(new ListerEcolesAccueilQuery())).Value;
+
+        ecoles.Select(e => (e.Nom, e.MemeGroupe)).ShouldBe([("Le Phare", true), ("Autre", false)]);
     }
 
     [Fact]

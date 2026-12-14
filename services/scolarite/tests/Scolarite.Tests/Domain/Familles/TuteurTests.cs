@@ -47,7 +47,7 @@ public sealed class TuteurTests
         var tuteur = new TuteurBuilder().Construire();
         tuteur.DefinirContactUrgence(ContactUrgence.Depuis("Tante Rose", TuteurBuilder.Telephone("0196000002")).Value).IsSuccess.ShouldBeTrue();
 
-        tuteur.ChangerTelephone(TuteurBuilder.Telephone("0196000002")).Error.ShouldBe(TuteurErrors.ContactUrgenceIdentique);
+        tuteur.ChangerTelephone(TuteurBuilder.Telephone("0196000002"), Temps.Au(2026, 9, 2)).Error.ShouldBe(TuteurErrors.ContactUrgenceIdentique);
     }
 
     [Fact]
