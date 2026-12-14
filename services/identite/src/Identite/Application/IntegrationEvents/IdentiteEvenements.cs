@@ -19,11 +19,12 @@ public static class IdentiteEvenements
     public static readonly IntegrationEventDescriptor RoleRetire = new(IdentiteTopics.Utilisateur, IdentiteTypesEvenements.RoleRetire, V);
     public static readonly IntegrationEventDescriptor SessionRevoquee = new(IdentiteTopics.Session, IdentiteTypesEvenements.SessionRevoquee, V);
     public static readonly IntegrationEventDescriptor OtpDemande = new(IdentiteTopics.Otp, IdentiteTypesEvenements.OtpDemande, V);
+    public static readonly IntegrationEventDescriptor ReinitialisationMotDePasseDemandee = new(IdentiteTopics.Otp, IdentiteTypesEvenements.ReinitialisationMotDePasseDemandee, V);
     public static readonly IntegrationEventDescriptor CompteTuteurLie = new(IdentiteTopics.Utilisateur, IdentiteTypesEvenements.CompteTuteurLie, V);
 
     public static IReadOnlyList<IntegrationEventDescriptor> Tous { get; } =
     [
         EcoleCreee, ParametresEcoleModifies, EcoleSuspendue, EcoleReactivee, UtilisateurCree, UtilisateurBloque,
-        UtilisateurDebloque, RoleAttribue, RoleRetire, SessionRevoquee, OtpDemande, CompteTuteurLie,
+        UtilisateurDebloque, RoleAttribue, RoleRetire, SessionRevoquee, OtpDemande, ReinitialisationMotDePasseDemandee, CompteTuteurLie,
     ];
 }

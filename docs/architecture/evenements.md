@@ -87,6 +87,7 @@ Rétention : 400 jours par défaut (relecture de l'année en cours et de la pré
 | RoleRetire | Consommé | Communication |
 | SessionRevoquee | Audit |  |
 | OtpDemande | Consommé | Communication |
+| ReinitialisationMotDePasseDemandee | Consommé | Communication (code de mot de passe par e-mail ; topic otp, rétention 1 heure) |
 | CompteTuteurLie | Consommé | Communication, Scolarité |
 
 ## Plateforme

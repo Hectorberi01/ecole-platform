@@ -1,8 +1,10 @@
 using BuildingBlocks.Application.Messaging;
 using BuildingBlocks.Web.Api;
+using Identite.Application.Sessions.Commands.ChoisirNouveauMotDePasse;
 using Identite.Application.Sessions.Commands.ConfirmerOtp;
 using Identite.Application.Sessions.Commands.DemanderCodeConfirmation;
 using Identite.Application.Sessions.Commands.DemanderOtp;
+using Identite.Application.Sessions.Commands.DemanderReinitialisation;
 using Identite.Application.Sessions.Commands.RafraichirSession;
 using Identite.Application.Sessions.Commands.SeConnecterParMotDePasse;
 using Identite.Application.Sessions.Commands.VerifierOtp;
@@ -29,6 +31,15 @@ internal static class AuthEndpoints
         // Confirmation par code d'une opération d'un autre service (le service relaie le jeton de l'utilisateur).
         auth.MapPost("/otp/confirmation", (ConfirmerOtpCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).SansContenu())
             .Pour<ConfirmerOtpCommand>();
+
+        // Mot de passe oublié : code par e-mail, puis nouveau mot de passe (limités par adresse IP comme les codes SMS).
+        auth.MapPost("/mot-de-passe/oubli", (DemanderReinitialisationCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).Ok())
+            .Pour<DemanderReinitialisationCommand>()
+            .AddEndpointFilter<LimiteOtp>();
+
+        auth.MapPost("/mot-de-passe/nouveau", (ChoisirNouveauMotDePasseCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).SansContenu())
+            .Pour<ChoisirNouveauMotDePasseCommand>()
+            .AddEndpointFilter<LimiteOtp>();
 
         auth.MapPost("/connexion", (SeConnecterParMotDePasseCommand body, ISender sender, CancellationToken ct) => sender.Send(body, ct).Ok())
             .Pour<SeConnecterParMotDePasseCommand>();

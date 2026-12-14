@@ -372,6 +372,61 @@ namespace Identite.Infrastructure.Persistence.Migrations
                     b.HasAnnotation("Ecole:SansTenant", true);
                 });
 
+            modelBuilder.Entity("Identite.Domain.Sessions.DemandeReinitialisation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)")
+                        .HasColumnName("code");
+
+                    b.Property<DateTimeOffset>("DemandeeLe")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("demandee_le");
+
+                    b.Property<int>("Essais")
+                        .HasColumnType("int")
+                        .HasColumnName("essais");
+
+                    b.Property<DateTimeOffset>("ExpireLe")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("expire_le");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)")
+                        .HasColumnName("statut");
+
+                    b.Property<Guid>("Utilisateur")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("utilisateur_id");
+
+                    b.Property<byte[]>("VersionLigne")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion")
+                        .HasColumnName("version_ligne");
+
+                    b.HasKey("Id")
+                        .HasName("pk_demandes_reinitialisation");
+
+                    b.HasIndex("ExpireLe")
+                        .HasDatabaseName("ix_demandes_reinitialisation_expire_le");
+
+                    b.HasIndex("Utilisateur", "DemandeeLe")
+                        .HasDatabaseName("ix_demandes_reinitialisation_utilisateur_demandee_le");
+
+                    b.ToTable("demandes_reinitialisation", (string)null);
+
+                    b.HasAnnotation("Ecole:SansTenant", true);
+                });
+
             modelBuilder.Entity("Identite.Domain.Sessions.Session", b =>
                 {
                     b.Property<Guid>("Id")

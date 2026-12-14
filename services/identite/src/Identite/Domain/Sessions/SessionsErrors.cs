@@ -11,6 +11,9 @@ public static class SessionsErrors
     public static readonly Error TropDeDemandes =
         Error.Conflict("otp.trop-de-demandes", $"Au plus {DemandeOtp.DemandesMaximumParFenetre} codes par quart d'heure pour un même numéro.");
 
+    public static readonly Error TropDeDemandesReinitialisation =
+        Error.Conflict("reinitialisation.trop-de-demandes", $"Au plus {DemandeReinitialisation.DemandesMaximumParFenetre} codes par quart d'heure : réessayez plus tard.");
+
     public static readonly Error OtpExpire = Error.Conflict("otp.expire", "Le code a expiré : demandez-en un nouveau.");
 
     public static readonly Error OtpIncorrect = Error.Validation("otp.incorrect", "Le code est incorrect.");

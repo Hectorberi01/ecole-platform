@@ -28,6 +28,8 @@ public static class IdentiteDeTest
         s.AddScoped<ISessionRepository>(sp => sp.GetRequiredService<SessionsEnMemoire>());
         s.AddScoped<DemandesOtpEnMemoire>();
         s.AddScoped<IDemandeOtpRepository>(sp => sp.GetRequiredService<DemandesOtpEnMemoire>());
+        s.AddScoped<DemandesReinitialisationEnMemoire>();
+        s.AddScoped<IDemandeReinitialisationRepository>(sp => sp.GetRequiredService<DemandesReinitialisationEnMemoire>());
         s.AddSingleton<HacheurDeTest>();
         s.AddSingleton<IHacheurSecret>(sp => sp.GetRequiredService<HacheurDeTest>());
         s.AddSingleton<IEmetteurJetons, EmetteurDeTest>();

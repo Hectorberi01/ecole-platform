@@ -15,7 +15,7 @@ internal static class ProxyConfiguration
     /// <summary>Endpoints marqués Public dans les services (chemins sous /api/{slug}/v1/) : sans jeton, débit renforcé par IP.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> RoutesPubliques = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
-        ["identite"] = ["auth/otp", "auth/otp/verification", "auth/connexion", "auth/jetons/rafraichissement", "dev/{**reste}"],
+        ["identite"] = ["auth/otp", "auth/otp/verification", "auth/connexion", "auth/jetons/rafraichissement", "auth/mot-de-passe/oubli", "auth/mot-de-passe/nouveau", "dev/{**reste}"],
         ["finance"] = ["recus/verification/{jeton}", "webhooks/{**reste}"],
         ["administratif"] = ["documents/verification/{jeton}"],
 

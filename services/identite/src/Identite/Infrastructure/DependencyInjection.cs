@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IUtilisateurRepository, UtilisateurRepository>();
         services.AddScoped<IEcoleRepository, EcoleRepository>();
         services.AddScoped<IDemandeOtpRepository, DemandeOtpRepository>();
+        services.AddScoped<IDemandeReinitialisationRepository, DemandeReinitialisationRepository>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         services.AddScoped<ILecteurIdentite, LecteurIdentite>();
         services.AddSingleton<IHacheurSecret, HacheurSecret>();

@@ -16,5 +16,6 @@ public static class IdentiteTypesEvenements
     public const string RoleRetire = "identite.role-retire";
     public const string SessionRevoquee = "identite.session-revoquee";
     public const string OtpDemande = "identite.otp-demande";
+    public const string ReinitialisationMotDePasseDemandee = "identite.reinitialisation-mot-de-passe-demandee";
     public const string CompteTuteurLie = "identite.compte-tuteur-lie";
 }
