@@ -4,6 +4,9 @@ namespace Finance.Domain.Facturation;
 
 public static class FacturationErrors
 {
+    public static readonly Error FraisFacultatifInvalide =
+        Error.Validation("echeancier.frais-facultatif-invalide", "Seuls les frais facultatifs de la grille de l'élève peuvent être choisis.");
+
     public static readonly Error AucunFrais = Error.Validation("echeancier.aucun-frais", "Un échéancier contient au moins un frais à payer.");
 
     public static readonly Error DatesInsuffisantes =

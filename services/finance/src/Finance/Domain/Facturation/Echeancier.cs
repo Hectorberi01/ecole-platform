@@ -184,4 +184,46 @@ public sealed class Echeancier : AggregateRoot<EcheancierId>, ITenantOwned
         Raise(new ReductionAccordee(Id, Eleve, type, montant, motif.Trim(), temps.GetUtcNow()));
         return Result.Success();
     }
+
+    /// <summary>
+    /// Frais facultatifs changés en cours d'année : un frais ajouté est facturé en tranches (jamais avant aujourd'hui) ;
+    /// un frais retiré voit ses échéances ouvertes annulées, ce qui est payé reste acquis.
+    /// </summary>
+    public Result ChangerFraisFacultatifs(IReadOnlyCollection<TypeFrais> facultatifs, IReadOnlyCollection<FraisNet> choisis, IReadOnlyList<DateOnly> datesTranches, TimeProvider temps)
+    {
+        ArgumentNullException.ThrowIfNull(facultatifs);
+        ArgumentNullException.ThrowIfNull(choisis);
+        ArgumentNullException.ThrowIfNull(datesTranches);
+        ArgumentNullException.ThrowIfNull(temps);
+        if (choisis.Any(f => !facultatifs.Contains(f.Type)) || choisis.Any(f => f.NombreEcheances > datesTranches.Count))
+        {
+            return Result.Failure(FacturationErrors.FraisFacultatifInvalide);
+        }
+
+        var aujourdhui = DateOnly.FromDateTime(temps.GetUtcNow().UtcDateTime);
+        var retires = _echeances.Where(e => e.EstOuverte && facultatifs.Contains(e.Type) && choisis.All(f => f.Type != e.Type)).ToList();
+        var annule = retires.Aggregate(Money.Zero(), (total, e) => total + e.Annuler());
+        if (retires.Count > 0)
+        {
+            Raise(new EcheancesAnnulees(Id, Eleve, retires.Count, annule, temps.GetUtcNow()));
+        }
+
+        var numero = _echeances.Count == 0 ? 0 : _echeances.Max(e => e.Numero);
+        foreach (var f in choisis.Where(f => f.Net.Amount > 0 && _echeances.All(e => e.Type != f.Type || e.Statut == StatutEcheance.Annulee)))
+        {
+            var tranche = f.Net.Amount / f.NombreEcheances;
+            var reste = f.Net.Amount % f.NombreEcheances;
+            for (var k = 0; k < f.NombreEcheances; k++)
+            {
+                var montant = new Money(tranche + (k == 0 ? reste : 0), f.Net.Currency);
+                var libelle = f.NombreEcheances == 1 ? f.Libelle : $"{f.Libelle} ({k + 1}/{f.NombreEcheances})";
+                var date = datesTranches[k] < aujourdhui ? aujourdhui : datesTranches[k];
+                _echeances.Add(Echeance.Creer(++numero, f.Type, libelle, montant, date));
+            }
+
+            Raise(new FraisAjoutes(Id, Eleve, f.Net, f.NombreEcheances, temps.GetUtcNow()));
+        }
+
+        return Result.Success();
+    }
 }

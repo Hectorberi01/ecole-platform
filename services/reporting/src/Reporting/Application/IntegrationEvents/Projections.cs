@@ -17,6 +17,7 @@ internal sealed class Projections(IProjectionStore store) :
     IIntegrationEventHandler<RecuAnnule>,
     IIntegrationEventHandler<EcheancierCree>,
     IIntegrationEventHandler<EcheancesAnnulees>,
+    IIntegrationEventHandler<FraisAjoutes>,
     IIntegrationEventHandler<EcheanceEnRetard>,
     IIntegrationEventHandler<EleveInscrit>,
     IIntegrationEventHandler<EleveReinscrit>,
@@ -47,6 +48,9 @@ internal sealed class Projections(IProjectionStore store) :
 
     public async Task HandleAsync(EcheancesAnnulees data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         (await Eleve(Ecole(context), data.EleveId, cancellationToken)).AnnulerEcheances(new Money(data.MontantAnnule, data.Devise));
+
+    public async Task HandleAsync(FraisAjoutes data, IntegrationEventContext context, CancellationToken cancellationToken) =>
+        (await Eleve(Ecole(context), data.EleveId, cancellationToken)).Facturer(new Money(data.Montant, data.Devise));
 
     public async Task HandleAsync(EcheanceEnRetard data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         (await Eleve(Ecole(context), data.EleveId, cancellationToken)).SignalerRetard();
