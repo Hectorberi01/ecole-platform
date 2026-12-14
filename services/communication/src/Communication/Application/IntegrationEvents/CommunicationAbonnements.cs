@@ -22,6 +22,7 @@ public static class CommunicationAbonnements
     public static readonly IntegrationEventDescriptor NotesPubliees = new(EvaluationTopics.Evaluation, EvaluationTypesEvenements.NotesPubliees, EvaluationTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor BulletinPublie = new(EvaluationTopics.Bulletin, EvaluationTypesEvenements.BulletinPublie, EvaluationTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor EcheanceEnRetard = new(FinanceTopics.Echeancier, FinanceTypesEvenements.EcheanceEnRetard, FinanceTypesEvenements.Version);
+    public static readonly IntegrationEventDescriptor RelanceImpayeEnvoyee = new(FinanceTopics.Echeancier, FinanceTypesEvenements.RelanceImpayeEnvoyee, FinanceTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor PaiementRecu = new(FinanceTopics.Paiement, FinanceTypesEvenements.PaiementRecu, FinanceTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor EleveTransfere = new(ScolariteTopics.Transfert, ScolariteTypesEvenements.EleveTransfere, ScolariteTypesEvenements.Version);
     public static readonly IntegrationEventDescriptor CreditsSmsAchetes = new(PlateformeTopics.CreditsSms, PlateformeTypesEvenements.CreditsSmsAchetes, PlateformeTypesEvenements.Version);

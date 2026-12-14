@@ -62,6 +62,19 @@ public sealed class NotificationsTests : IDisposable
     }
 
     [Fact]
+    public async Task La_relance_d_impaye_part_par_sms_avec_le_montant_et_la_date()
+    {
+        Parent(aLApplication: false);
+        await Recevoir(new Plateforme.Contracts.V1.CreditsSmsAchetes(Guid.CreateVersion7(), Ecole, 10, 10, CommunicationDeTest.Maintenant));
+
+        await Recevoir(new Finance.Contracts.V1.RelanceImpayeEnvoyee(Guid.CreateVersion7(), Eleve, 45_000, "XOF", new DateOnly(2026, 10, 15), false, CommunicationDeTest.Maintenant));
+
+        var sms = _app.Fournisseur(Canal.Sms).Envois.ShouldHaveSingleItem();
+        sms.Contenu.ShouldStartWith("Rappel : la scolarité de Afi Houngbédji reste impayée");
+        sms.Contenu.ShouldContain("15/10/2026");
+    }
+
+    [Fact]
     public async Task Un_canal_en_panne_passe_au_suivant()
     {
         Parent(aLApplication: true, email: "koffi@exemple.bj");

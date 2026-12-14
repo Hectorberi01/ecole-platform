@@ -16,6 +16,7 @@ public static class ModelesParDefaut
         EvenementDeclencheur.PaiementRecu => "Paiement de {{montant}} reçu pour {{eleve}}. Reçu n° {{recu}}.",
         EvenementDeclencheur.EcheanceProche => "Échéance de {{montant}} pour {{eleve}} le {{date}}.",
         EvenementDeclencheur.EcheanceEnRetard => "Échéance de {{eleve}} en retard : reste {{montant}} depuis le {{date}}.",
+        EvenementDeclencheur.RelanceImpaye => "Rappel : la scolarité de {{eleve}} reste impayée ({{montant}} depuis le {{date}}). Merci de régler à la caisse ou par Mobile Money.",
         EvenementDeclencheur.EtapeTransfert => "Transfert de {{eleve}} : {{etape}}.",
         EvenementDeclencheur.AnnoncePubliee => "Nouvelle annonce de l'école : {{titre}}.",
         EvenementDeclencheur.RendezVousConfirme => "Rendez-vous confirmé le {{date}}.",

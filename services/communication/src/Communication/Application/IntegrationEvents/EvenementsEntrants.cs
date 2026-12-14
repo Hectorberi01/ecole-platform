@@ -27,6 +27,7 @@ internal sealed class EvenementsEntrants(ISender sender, IAnnuaireContacts annua
     IIntegrationEventHandler<NotesPubliees>,
     IIntegrationEventHandler<BulletinPublie>,
     IIntegrationEventHandler<EcheanceEnRetard>,
+    IIntegrationEventHandler<RelanceImpayeEnvoyee>,
     IIntegrationEventHandler<PaiementRecu>,
     IIntegrationEventHandler<EleveTransfere>,
     IIntegrationEventHandler<CreditsSmsAchetes>,
@@ -83,6 +84,9 @@ internal sealed class EvenementsEntrants(ISender sender, IAnnuaireContacts annua
 
     public Task HandleAsync(EcheanceEnRetard data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         NotifierParentsAsync(data.EleveId, EvenementDeclencheur.EcheanceEnRetard, new() { ["montant"] = Montant(data.Reste, data.Devise), ["date"] = Date(data.DateLimite) }, cancellationToken);
+
+    public Task HandleAsync(RelanceImpayeEnvoyee data, IntegrationEventContext context, CancellationToken cancellationToken) =>
+        NotifierParentsAsync(data.EleveId, EvenementDeclencheur.RelanceImpaye, new() { ["montant"] = Montant(data.Reste, data.Devise), ["date"] = Date(data.EnRetardDepuis) }, cancellationToken);
 
     public Task HandleAsync(PaiementRecu data, IntegrationEventContext context, CancellationToken cancellationToken) =>
         NotifierParentsAsync(data.EleveId, EvenementDeclencheur.PaiementRecu, new() { ["montant"] = Montant(data.Montant, data.Devise), ["recu"] = data.NumeroRecu }, cancellationToken);

@@ -23,4 +23,5 @@ public enum EvenementDeclencheurDto
     BudgetDepasse,
     AccesAssistanceAccorde,
     ReinitialisationMotDePasse,
+    RelanceImpaye,
 }
