@@ -14,6 +14,9 @@ public static class IdentiteAbonnements
     public static readonly IntegrationEventDescriptor TuteurRattache =
         new(ScolariteTopics.Eleve, ScolariteTypesEvenements.TuteurRattache, ScolariteTypesEvenements.Version);
 
+    public static readonly IntegrationEventDescriptor TuteurDetache =
+        new(ScolariteTopics.Eleve, ScolariteTypesEvenements.TuteurDetache, ScolariteTypesEvenements.Version);
+
     public static readonly IntegrationEventDescriptor EleveTransfere =
         new(ScolariteTopics.Transfert, ScolariteTypesEvenements.EleveTransfere, ScolariteTypesEvenements.Version);
 

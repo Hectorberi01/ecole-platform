@@ -51,6 +51,26 @@ public sealed class EvenementsEntrantsTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_tuteur_detache_ne_suit_plus_l_eleve_et_le_nouveau_numero_recoit_son_compte()
+    {
+        var aine = Guid.CreateVersion7();
+        var christelle = Guid.CreateVersion7();
+        var tuteur = Tuteur(aine);
+        await Recevoir(tuteur);
+        await Recevoir(Tuteur(christelle));
+        var parent = _app.Service<UtilisateursEnMemoire>().Tous.Single();
+
+        var detache = new TuteurDetache(christelle, tuteur.TuteurId, IdentiteDeTest.Maintenant, parent.Id.Value);
+        await Recevoir(detache);
+        await Recevoir(detache);
+        await Recevoir(tuteur with { EleveId = christelle, Telephone = "0196777777", NomTuteur = "Hermann Djossou" });
+
+        parent.Enfants.Select(e => e.Eleve).ShouldBe([aine]);
+        var nouveau = _app.Service<UtilisateursEnMemoire>().Tous.Single(u => u.Id != parent.Id);
+        nouveau.Enfants.Select(e => e.Eleve).ShouldBe([christelle]);
+    }
+
+    [Fact]
     public async Task Un_numero_invalide_rejette_l_evenement()
     {
         await Should.ThrowAsync<EvenementRejeteException>(() => Recevoir(Tuteur(Guid.CreateVersion7()) with { Telephone = "12" }));

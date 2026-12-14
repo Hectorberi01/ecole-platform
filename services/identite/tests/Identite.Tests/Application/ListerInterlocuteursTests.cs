@@ -31,10 +31,10 @@ public sealed class ListerInterlocuteursTests : IDisposable
     }
 
     [Fact]
-    public async Task Le_personnel_n_utilise_pas_cette_liste()
+    public async Task Un_eleve_n_utilise_pas_cette_liste()
     {
         _app.AjouterEcole(Ecoles.LesEtoiles);
-        _app.Utilisateur.Devient(Ecoles.LesEtoiles.Value, Roles.Enseignant);
+        _app.Utilisateur.Devient(Ecoles.LesEtoiles.Value, Roles.Eleve);
 
         await Should.ThrowAsync<AccesRefuseException>(() => _app.Envoyer(new ListerInterlocuteursQuery()));
     }

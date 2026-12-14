@@ -1,6 +1,7 @@
 using BuildingBlocks.Application.Securite;
 using BuildingBlocks.Testing;
 using Identite.Application;
+using Identite.Application.Sessions.Commands.DemanderCodeConfirmation;
 using Identite.Application.Sessions.Commands.DemanderOtp;
 using Identite.Application.Sessions.Commands.RafraichirSession;
 using Identite.Application.Sessions.Commands.RevoquerSession;
@@ -19,6 +20,18 @@ public sealed class ConnexionTests : IDisposable
     private readonly ApplicationDeTest _app = IdentiteDeTest.Creer();
 
     public void Dispose() => _app.Dispose();
+
+    [Fact]
+    public async Task Le_parent_connecte_recoit_un_code_de_confirmation_sur_son_numero()
+    {
+        var parent = _app.AjouterParent();
+        _app.Utilisateur.Devient(null, Roles.Parent);
+        _app.Utilisateur.Id = parent.Id.Value;
+
+        (await _app.Envoyer(new DemanderCodeConfirmationCommand())).IsSuccess.ShouldBeTrue();
+
+        _app.Publicateur.De<V1.OtpDemande>().ShouldHaveSingleItem().Telephone.ShouldBe("+2290197000001");
+    }
 
     [Fact]
     public async Task Un_parent_connu_recoit_un_code_par_sms()
