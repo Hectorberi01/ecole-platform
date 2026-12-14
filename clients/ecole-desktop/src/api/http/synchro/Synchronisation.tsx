@@ -7,6 +7,7 @@ import { chargerComptes } from './comptes';
 import { chargerEvaluation } from './evaluation';
 import { chargerFamille } from './famille';
 import { chargerFinance } from './finance';
+import { chargerParametres } from './parametres';
 import { chargerRh } from './rh';
 import { chargerInscriptions, chargerScolarite } from './scolarite';
 import { chargerVieScolaire } from './vieScolaire';
@@ -36,7 +37,7 @@ export function Synchronisation() {
     if (!PERSONNEL.has(role)) return;
     setErreur(null);
     chargerScolarite()
-      .then(() => Promise.all([INSCRIPTIONS.has(role) ? chargerInscriptions() : null, role === 'fondateur' || role === 'directeur' ? chargerComptes(ecole.id) : null, chargerFinance(role), chargerRh(role), chargerCommunication(role)]))
+      .then(() => Promise.all([INSCRIPTIONS.has(role) ? chargerInscriptions() : null, role === 'fondateur' || role === 'directeur' ? chargerComptes(ecole.id) : null, role === 'fondateur' || role === 'directeur' ? chargerParametres() : null, chargerFinance(role), chargerRh(role), chargerCommunication(role)]))
       // Évaluation et Vie scolaire nomment les enseignants d'après les dossiers RH.
       .then(() => Promise.all([chargerEvaluation(role), chargerVieScolaire(role), ADMINISTRATIF.has(role) ? chargerAdministratif() : null]))
       .catch((e: unknown) => setErreur(e instanceof ErreurApi ? e.message : 'Passerelle injoignable.'));
