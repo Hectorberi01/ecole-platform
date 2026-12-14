@@ -4,6 +4,6 @@ using BuildingBlocks.Domain.Results;
 
 namespace Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 
-/// <summary>Écoles où un parent peut demander le transfert de son enfant (toutes sauf l'école courante).</summary>
-[Autoriser(Roles.Parent)]
+/// <summary>Annuaire des autres écoles : choix du parent, noms affichés au secrétariat.</summary>
+[Autoriser(Roles.Parent, Roles.Fondateur, Roles.Directeur, Roles.Secretaire)]
 public sealed record ListerEcolesAccueilQuery : IQuery<Result<IReadOnlyList<EcoleAccueilDto>>>;

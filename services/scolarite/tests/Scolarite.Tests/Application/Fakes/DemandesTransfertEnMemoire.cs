@@ -9,4 +9,8 @@ public sealed class DemandesTransfertEnMemoire(UniteDeTravailEnMemoire u) : Depo
 {
     public Task<IReadOnlyList<DemandeTransfert>> DepartsDeLEleveAsync(EleveId eleve, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<DemandeTransfert>>(Ou(d => d.EleveOrigine == eleve).OrderByDescending(d => d.DemandeeLe).ToList());
+
+    /// <summary>Le dépôt réel filtre sur l'école du jeton ; ici toutes les demandes, filtrées par le test.</summary>
+    public Task<IReadOnlyList<DemandeTransfert>> DeLEcoleAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<DemandeTransfert>>(Tous.OrderByDescending(d => d.DemandeeLe).ToList());
 }

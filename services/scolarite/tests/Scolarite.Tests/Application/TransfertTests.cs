@@ -8,6 +8,7 @@ using Scolarite.Application.Mobilite.Commands.DemanderTransfert;
 using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
 using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
+using Scolarite.Application.Mobilite.Queries.TransfertsEcole;
 using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 using Scolarite.Domain.Mobilite;
 using Scolarite.Tests.Application.Fakes;
@@ -33,8 +34,13 @@ public sealed class TransfertTests : IDisposable
         var suivi = (await _app.Envoyer(new TransfertsEleveQuery(eleve))).Value.ShouldHaveSingleItem();
         (suivi.Id, suivi.Statut, suivi.EcoleAccueilId).ShouldBe((demande, "Consenti", LePhare.Value));
         _app.Utilisateur.Devient(LePhare.Value, Roles.Secretaire);
+        var arrivee = (await _app.Envoyer(new TransfertsEcoleQuery())).Value.ShouldHaveSingleItem();
+        (arrivee.Arrivee, arrivee.NomEleve, arrivee.Statut).ShouldBe((true, null, "Consenti"));
         (await _app.Envoyer(new AccepterTransfertCommand(demande, classeAccueil))).IsSuccess.ShouldBeTrue();
         _app.Utilisateur.Devient(LesEtoiles.Value, Roles.Directeur);
+        var depart = (await _app.Envoyer(new TransfertsEcoleQuery())).Value.ShouldHaveSingleItem();
+        (depart.Arrivee, depart.Statut).ShouldBe((false, "Accepte"));
+        depart.NomEleve.ShouldNotBeNullOrWhiteSpace();
         (await _app.Envoyer(new LibererEleveCommand(demande))).IsSuccess.ShouldBeTrue();
 
         // Une étape par école : clôture au nom de l'origine, accueil au nom de la nouvelle école.

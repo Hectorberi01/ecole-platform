@@ -8,6 +8,7 @@ using Scolarite.Application.Mobilite.Commands.DiffererLiberation;
 using Scolarite.Application.Mobilite.Commands.LibererEleve;
 using Scolarite.Application.Mobilite.Queries.ListerEcolesAccueil;
 using Scolarite.Application.Mobilite.Queries.ObtenirTransfert;
+using Scolarite.Application.Mobilite.Queries.TransfertsEcole;
 using Scolarite.Application.Mobilite.Queries.TransfertsEleve;
 
 namespace Scolarite.Api.Endpoints;
@@ -25,6 +26,9 @@ internal static class MobiliteEndpoints
 
         transferts.MapGet(string.Empty, (Guid eleveId, ISender sender, CancellationToken ct) => sender.Send(new TransfertsEleveQuery(eleveId), ct).Ok())
             .Pour<TransfertsEleveQuery>();
+
+        transferts.MapGet("/ecole", (ISender sender, CancellationToken ct) => sender.Send(new TransfertsEcoleQuery(), ct).Ok())
+            .Pour<TransfertsEcoleQuery>();
 
         transferts.MapGet("/ecoles", (ISender sender, CancellationToken ct) => sender.Send(new ListerEcolesAccueilQuery(), ct).Ok())
             .Pour<ListerEcolesAccueilQuery>();

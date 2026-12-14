@@ -29,4 +29,10 @@ internal sealed class DemandeTransfertRepository(ScolariteDbContext db, ITenantC
         var ecole = new EcoleId(tenant.RequireTenantId());
         return await db.Set<DemandeTransfert>().AsNoTracking().Where(d => d.EleveOrigine == eleve && d.EcoleOrigine == ecole).OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<DemandeTransfert>> DeLEcoleAsync(CancellationToken cancellationToken)
+    {
+        var ecole = new EcoleId(tenant.RequireTenantId());
+        return await db.Set<DemandeTransfert>().AsNoTracking().Where(d => d.EcoleOrigine == ecole || d.EcoleAccueil == ecole).OrderByDescending(d => d.DemandeeLe).ToListAsync(cancellationToken);
+    }
 }
