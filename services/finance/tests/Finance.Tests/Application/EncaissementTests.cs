@@ -118,6 +118,20 @@ public sealed class EncaissementTests : IDisposable
     }
 
     [Fact]
+    public async Task Un_compte_caissier_et_parent_paie_comme_parent_caisse_fermee()
+    {
+        var echeancier = await Echeancier();
+        _app.Utilisateur.Devient(Ecole, Roles.Caissier, Roles.Parent);
+        _app.Utilisateur.ElevesAccessibles = [Guid.CreateVersion7()];
+
+        // Caisse fermée : portée parent, l'échéancier d'un autre enfant est refusé.
+        (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Error.ShouldBe(FinanceErrors.EcheancierIntrouvable);
+        await _app.Envoyer(new OuvrirCaisseCommand("C1", 0));
+        var id = (await _app.Envoyer(new InitierPaiementMobileMoneyCommand(echeancier, 25_000, OperateurDto.Mtn, "0197000001"))).Value;
+        _app.Service<PaiementsEnMemoire>().Tous.Single(p => p.Id.Value == id).Session.ShouldNotBeNull();
+    }
+
+    [Fact]
     public async Task Un_parent_ne_paie_pas_l_echeancier_d_un_autre_enfant()
     {
         var echeancier = await Echeancier();

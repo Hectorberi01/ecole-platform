@@ -20,7 +20,15 @@ internal sealed class InitierPaiementMobileMoneyHandler(
 {
     public async Task<Result<Guid>> Handle(InitierPaiementMobileMoneyCommand request, CancellationToken cancellationToken)
     {
-        var guichet = courant.A(Roles.Caissier);
+        // Au guichet : caissier avec sa caisse ouverte (paiement rattaché à la session, hors espèces du tiroir).
+        // Un compte à la fois caissier et parent (compte de test) paie comme parent tant que sa caisse est fermée.
+        var session = courant.A(Roles.Caissier) ? await sessions.OuverteDuCaissierAsync(courant.RequireId(), cancellationToken) : null;
+        var guichet = session is not null;
+        if (!guichet && !courant.A(Roles.Parent))
+        {
+            return FinanceErrors.CaisseFermee;
+        }
+
         var echeancier = await echeanciers.GetAsync(new EcheancierId(request.EcheancierId), cancellationToken);
         // Un parent ne paie que pour ses enfants (élèves du jeton) ; le caissier, pour tout élève de l'école.
         if (echeancier is null || (!guichet && courant.ElevesAccessibles is { } enfants && !enfants.Contains(echeancier.Eleve)))
@@ -32,13 +40,6 @@ internal sealed class InitierPaiementMobileMoneyHandler(
         if (numero.IsFailure)
         {
             return numero.Error;
-        }
-
-        // Au guichet : rattaché à la caisse ouverte du caissier (hors espèces du tiroir).
-        var session = guichet ? await sessions.OuverteDuCaissierAsync(courant.RequireId(), cancellationToken) : null;
-        if (guichet && session is null)
-        {
-            return FinanceErrors.CaisseFermee;
         }
 
         var ecole = new EcoleId(echeancier.TenantId);
